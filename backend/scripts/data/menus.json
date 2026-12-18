@@ -1,0 +1,91 @@
+[
+  {
+    "code": "admin",
+    "name": "系统管理",
+    "path": "/admin",
+    "icon": "setting",
+    "menu_type": "catalog",
+    "sort_order": 10
+  },
+  {
+    "code": "admin.accounts",
+    "parent_code": "admin",
+    "name": "管理员账号",
+    "path": "/admin/accounts",
+    "icon": "user",
+    "menu_type": "menu",
+    "sort_order": 10
+  },
+  {
+    "code": "admin.permissions",
+    "parent_code": "admin",
+    "name": "权限管理",
+    "path": "/admin/permissions",
+    "icon": "safetyCertificate",
+    "menu_type": "catalog",
+    "sort_order": 20
+  },
+  {
+    "code": "admin.roles",
+    "parent_code": "admin.permissions",
+    "name": "角色管理",
+    "path": "/admin/roles",
+    "icon": "team",
+    "menu_type": "menu",
+    "sort_order": 10
+  },
+  {
+    "code": "admin.menus",
+    "parent_code": "admin.permissions",
+    "name": "菜单管理",
+    "path": "/admin/menus",
+    "icon": "menu",
+    "menu_type": "menu",
+    "sort_order": 20
+  },
+  {
+    "code": "admin.api_resources",
+    "parent_code": "admin.permissions",
+    "name": "API 权限资源",
+    "path": "/admin/policy-resources",
+    "icon": "api",
+    "menu_type": "menu",
+    "sort_order": 30
+  },
+  {
+    "code": "admin.policies",
+    "parent_code": "admin.permissions",
+    "name": "Casbin 策略",
+    "path": "/admin/policies",
+    "icon": "safety",
+    "menu_type": "menu",
+    "sort_order": 40
+  },
+  {
+    "code": "admin.logs",
+    "parent_code": "admin",
+    "name": "审计日志",
+    "path": "/admin/logs",
+    "icon": "fileSearch",
+    "menu_type": "catalog",
+    "sort_order": 30
+  },
+  {
+    "code": "admin.logs.login",
+    "parent_code": "admin.logs",
+    "name": "登录日志",
+    "path": "/admin/logs/login",
+    "icon": "login",
+    "menu_type": "menu",
+    "sort_order": 10
+  },
+  {
+    "code": "admin.logs.operation",
+    "parent_code": "admin.logs",
+    "name": "操作日志",
+    "path": "/admin/logs/operation",
+    "icon": "profile",
+    "menu_type": "menu",
+    "sort_order": 20
+  }
+]

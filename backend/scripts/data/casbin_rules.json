@@ -1,0 +1,26 @@
+[
+  {
+    "ptype": "p",
+    "v0": "super_admin",
+    "v1": "/api/v1/admin/*",
+    "v2": "*"
+  },
+  {
+    "ptype": "p",
+    "v0": "super_admin",
+    "v1": "/__menu__/*",
+    "v2": "MENU"
+  },
+  {
+    "ptype": "p",
+    "v0": "operator",
+    "v1": "/api/v1/admin/auth/me",
+    "v2": "GET"
+  },
+  {
+    "ptype": "p",
+    "v0": "operator",
+    "v1": "/api/v1/admin/auth/logout",
+    "v2": "POST"
+  }
+]

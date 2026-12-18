@@ -656,7 +656,7 @@ async def get_users():
 
 ### 7.5 菜单和 API 权限分离
 
-Ant Design Pro 的页面路由和组件保持静态配置；`admin_menu` 只存储动态导航数据。菜单 `code` 与前端静态路由 `name` 对应，`path` 与静态路由路径对应，数据库不负责下发组件。`GET /api/v1/admin/menus/current` 根据当前管理员的角色及 Casbin `MENU` 策略返回 ProLayout 菜单树；目录在至少有一个可见子项时可以自动显示，禁用或隐藏的菜单及其子树不会返回。角色菜单授权保存在 `casbin_rule`，API 方法授权也保存在同表，但使用不同的操作标识。隐藏菜单不构成安全控制；所有敏感 API 必须独立执行后端权限校验。
+Ant Design Pro 的页面路由和组件保持静态配置；`admin_menu` 只存储动态导航数据。菜单 `name` 保存中文显示名称，`code` 是 Casbin 菜单授权使用的稳定编码，`path` 与前端静态路由路径对应，数据库不负责下发组件。`GET /api/v1/admin/menus/current` 根据当前管理员的角色及 Casbin `MENU` 策略返回 ProLayout 菜单树；目录在至少有一个可见子项时可以自动显示，禁用或隐藏的菜单及其子树不会返回。角色菜单授权保存在 `casbin_rule`，API 方法授权也保存在同表，但使用不同的操作标识。隐藏菜单不构成安全控制；所有敏感 API 必须独立执行后端权限校验。
 
 ---
 

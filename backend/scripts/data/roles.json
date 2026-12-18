@@ -1,0 +1,12 @@
+[
+  {
+    "code": "super_admin",
+    "name": "超级管理员",
+    "status": "active"
+  },
+  {
+    "code": "operator",
+    "name": "普通管理员",
+    "status": "active"
+  }
+]

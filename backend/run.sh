@@ -50,6 +50,16 @@ prepare_app() {
   ensure_python
 }
 
+run_module() {
+  local module="$1"
+  shift
+  resolve_uv
+  "$UV_EXECUTABLE" run \
+    --python "$PYTHON_BIN" \
+    --no-sync \
+    "$PYTHON_BIN" -m "$module" "$@"
+}
+
 compile_deps() {
   ensure_python
   resolve_uv
@@ -93,6 +103,44 @@ upgrade() {
   exec "$ALEMBIC_BIN" upgrade head
 }
 
+init() {
+  prepare_app
+  info "创建本地数据库（如已存在则保留），应用数据库迁移并导入初始数据"
+  run_module scripts.create_database
+  "$ALEMBIC_BIN" upgrade head
+  run_module scripts.seed_data --env=dev
+}
+
+seed() {
+  prepare_app
+  shift
+  run_module scripts.seed_data "$@"
+}
+
+reset() {
+  prepare_app
+  shift
+  [[ $# -eq 0 ]] || die 'reset 不接受参数；要清理的目标固定为 env/.env.dev 中的开发数据库'
+
+  local environment database_name confirmation
+  environment="$("$PYTHON_BIN" -c 'from app.core.config import get_settings; print(get_settings().environment)')"
+  [[ "$environment" == "dev" ]] || die "拒绝重置：当前 ENVIRONMENT=$environment，reset 仅允许开发环境"
+  database_name="$("$PYTHON_BIN" -c 'from app.core.config import get_settings; print(get_settings().database_name)')"
+
+  warn "将删除开发数据库 ${database_name} 中由 Alembic 管理的表和全部数据，然后重建表并导入初始数据。"
+  printf '如确认继续，请输入 RESET：'
+  read -r confirmation
+  [[ "$confirmation" == "RESET" ]] || die "未输入 RESET，已取消。"
+
+  run_module scripts.create_database
+  info "删除 Alembic 管理的数据库表"
+  "$ALEMBIC_BIN" downgrade base
+  info "重新创建数据库表"
+  "$ALEMBIC_BIN" upgrade head
+  run_module scripts.seed_data --env=dev
+  info "数据库重建及初始数据导入完成；请运行 ./run.sh admin-create 创建首个管理员。"
+}
+
 create_admin() {
   prepare_app
   shift
@@ -109,12 +157,16 @@ FastAPI Backend 本地开发命令
   ./run.sh sync                       将 requirements.txt 同步到 .venv
   ./run.sh dev                        启动本地开发 API
   ./run.sh db-create                  创建 DATABASE_NAME（不会清理已有数据）
+  ./run.sh init                       应用迁移并导入角色、菜单和 Casbin 初始数据
+  ./run.sh seed [--env=dev]           幂等导入缺失的初始角色、菜单和 Casbin 策略
   ./run.sh revision "说明"            生成 Alembic 迁移
   ./run.sh upgrade                    应用 Alembic 迁移
+  ./run.sh reset                      清空开发库表、重建 Schema 并重新导入初始数据
   ./run.sh admin-create --username admin
   ./run.sh help                       显示帮助
 
 MySQL 和 Redis 由本机服务管理方式启动；本脚本不会启动、停止或重置它们。
+reset 只允许 ENVIRONMENT=dev，并要求交互输入 RESET；该操作会删除开发库中的数据。
 EOF
 }
 
@@ -123,8 +175,11 @@ case "${1:-help}" in
   sync) sync_deps ;;
   dev) start_dev ;;
   db-create) create_database ;;
+  init) init ;;
+  seed) seed "$@" ;;
   revision) revision "$@" ;;
   upgrade) upgrade ;;
+  reset) reset "$@" ;;
   admin-create) create_admin "$@" ;;
   help|-h|--help) usage ;;
   *)
