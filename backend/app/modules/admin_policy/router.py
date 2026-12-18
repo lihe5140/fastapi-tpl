@@ -8,13 +8,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database.dependencies import get_db
 from app.modules.admin_auth.models import AdminAccount
 from app.modules.admin_policy.dependencies import require_admin_permission
-from app.modules.admin_policy.models import AdminRole, CasbinRule, PolicyRevision
-from app.modules.admin_policy.resources import PERMISSION_RESOURCES, resource_key
+from app.modules.admin_policy.models import AdminMenu, AdminRole, CasbinRule, PolicyRevision
+from app.modules.admin_policy.resources import (
+    MENU_POLICY_ACTION,
+    PERMISSION_RESOURCES,
+    menu_policy_path,
+    resource_key,
+)
 from app.modules.admin_policy.schemas import (
     CasbinRuleResponse,
     PermissionResourceResponse,
     RoleBindingsUpdate,
     RoleCreate,
+    RoleMenusResponse,
+    RoleMenusUpdate,
     RolePermissionsUpdate,
     RoleResponse,
     RoleUpdate,
@@ -296,7 +303,11 @@ async def set_role_permissions(
             ) from None
 
     await session.execute(
-        delete(CasbinRule).where(CasbinRule.ptype == "p", CasbinRule.v0 == role.code)
+        delete(CasbinRule).where(
+            CasbinRule.ptype == "p",
+            CasbinRule.v0 == role.code,
+            CasbinRule.v2 != MENU_POLICY_ACTION,
+        )
     )
     session.add_all(
         CasbinRule(ptype="p", v0=role.code, v1=path, v2=method)
@@ -311,6 +322,118 @@ async def set_role_permissions(
         description=f"Changed API permissions for role {role.code}",
         params={"role_id": role_id, "permission_count": len(permissions)},
         response_status=204,
+    )
+    await session.commit()
+    await _notify_policy_change(request)
+
+
+@router.get(
+    "/roles/{role_id}/menus",
+    response_model=RoleMenusResponse,
+    summary="查询角色菜单权限",
+    description="返回指定角色已授权的菜单编码，可用于回显菜单授权配置。",
+)
+async def get_role_menus(
+    role_id: int,
+    session: AsyncSession = Depends(get_db),
+    _admin: AdminAccount = Depends(require_admin_permission()),
+) -> RoleMenusResponse:
+    role = await session.get(AdminRole, role_id)
+    if role is None:
+        raise HTTPException(status_code=404, detail="角色不存在")
+
+    if role.code == "super_admin":
+        codes = (
+            await session.scalars(select(AdminMenu.code).order_by(AdminMenu.code))
+        ).all()
+        return RoleMenusResponse(
+            role_id=role.id,
+            role_code=role.code,
+            menu_codes=list(codes),
+        )
+
+    paths = (
+        await session.scalars(
+            select(CasbinRule.v1).where(
+                CasbinRule.ptype == "p",
+                CasbinRule.v0 == role.code,
+                CasbinRule.v2 == MENU_POLICY_ACTION,
+            )
+        )
+    ).all()
+    prefix = "/__menu__/"
+    return RoleMenusResponse(
+        role_id=role.id,
+        role_code=role.code,
+        menu_codes=sorted(path.removeprefix(prefix) for path in paths if path.startswith(prefix)),
+    )
+
+
+@router.put(
+    "/roles/{role_id}/menus",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="设置角色菜单权限",
+    description=(
+        "整体替换指定角色的菜单可见权限，菜单编码来自菜单管理；"
+        "超级管理员的内置菜单授权不可修改。"
+    ),
+)
+async def set_role_menus(
+    role_id: int,
+    body: RoleMenusUpdate,
+    request: Request,
+    session: AsyncSession = Depends(get_db),
+    admin: AdminAccount = Depends(require_admin_permission()),
+) -> None:
+    role = await session.get(AdminRole, role_id, with_for_update=True)
+    if role is None:
+        raise HTTPException(status_code=404, detail="角色不存在")
+    if role.status != "active":
+        raise HTTPException(status_code=409, detail="不能为已停用角色分配菜单")
+    if role.code == "super_admin":
+        raise HTTPException(status_code=409, detail="超级管理员的内置菜单授权不可修改")
+
+    menu_codes = sorted(set(body.menu_codes))
+    if menu_codes:
+        existing_codes = set(
+            (
+                await session.scalars(
+                    select(AdminMenu.code).where(AdminMenu.code.in_(menu_codes))
+                )
+            ).all()
+        )
+        if existing_codes != set(menu_codes):
+            unknown_codes = sorted(set(menu_codes) - existing_codes)
+            raise HTTPException(
+                status_code=422,
+                detail=f"菜单编码不存在：{', '.join(unknown_codes)}",
+            )
+
+    await session.execute(
+        delete(CasbinRule).where(
+            CasbinRule.ptype == "p",
+            CasbinRule.v0 == role.code,
+            CasbinRule.v2 == MENU_POLICY_ACTION,
+        )
+    )
+    session.add_all(
+        CasbinRule(
+            ptype="p",
+            v0=role.code,
+            v1=menu_policy_path(code),
+            v2=MENU_POLICY_ACTION,
+        )
+        for code in menu_codes
+    )
+    await _bump_policy_revision(session)
+    add_operation_log(
+        session,
+        request,
+        admin,
+        operation="set_role_menus",
+        description=f"Changed menu permissions for role {role.code}",
+        params={"role_id": role_id, "menu_count": len(menu_codes)},
+        response_status=status.HTTP_204_NO_CONTENT,
     )
     await session.commit()
     await _notify_policy_change(request)

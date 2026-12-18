@@ -1,23 +1,43 @@
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy import select
+from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.dependencies import get_db
+from app.modules.admin_auth.dependencies import get_current_admin
 from app.modules.admin_auth.models import AdminAccount
-from app.modules.admin_menu.schemas import AdminMenuCreate, AdminMenuResponse, AdminMenuUpdate
+from app.modules.admin_menu.schemas import (
+    AdminMenuCreate,
+    AdminMenuResponse,
+    AdminMenuUpdate,
+    ProMenuItem,
+)
 from app.modules.admin_policy.dependencies import require_admin_permission
-from app.modules.admin_policy.models import AdminMenu
+from app.modules.admin_policy.models import AdminMenu, CasbinRule, PolicyRevision
+from app.modules.admin_policy.resources import MENU_POLICY_ACTION, menu_policy_path
 from app.modules.system_log.service import add_operation_log
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/admin/menus", tags=["菜单管理"])
 
 
 def _to_response(menu: AdminMenu) -> AdminMenuResponse:
     return AdminMenuResponse(
         id=menu.id,
+        code=menu.code,
         parent_id=menu.parent_id,
         name=menu.name,
         path=menu.path,
+        icon=menu.icon,
+        menu_type=menu.menu_type,
+        is_visible=menu.is_visible,
+        external_url=menu.external_url,
+        target=menu.target,
+        hide_children_in_menu=menu.hide_children_in_menu,
+        flat_menu=menu.flat_menu,
+        hide_in_breadcrumb=menu.hide_in_breadcrumb,
         component=menu.component,
         permission_path=menu.permission_path,
         permission_method=menu.permission_method,
@@ -35,7 +55,7 @@ def _build_tree(menus: list[AdminMenu]) -> list[AdminMenuResponse]:
         parent_id = menu.parent_id
         while parent_id is not None and parent_id in by_id:
             if parent_id in seen:
-                raise HTTPException(status_code=409, detail="Menu hierarchy contains a cycle")
+                raise HTTPException(status_code=409, detail="菜单层级存在循环引用")
             seen.add(parent_id)
             parent_id = by_id[parent_id].parent_id
 
@@ -71,7 +91,7 @@ async def _get_menu_response(session: AsyncSession, menu_id: int) -> AdminMenuRe
         if menu.id == menu_id:
             return menu
         pending.extend(menu.children)
-    raise HTTPException(status_code=404, detail="Menu not found")
+    raise HTTPException(status_code=404, detail="菜单不存在")
 
 
 async def _validate_parent(
@@ -88,31 +108,130 @@ async def _validate_parent(
         if cursor_id == current_menu_id:
             raise HTTPException(
                 status_code=409,
-                detail="A menu cannot be moved under itself or one of its children",
+                detail="菜单不能移动到自身或其子菜单下面",
             )
         if cursor_id in seen:
-            raise HTTPException(status_code=409, detail="Menu hierarchy contains a cycle")
+            raise HTTPException(status_code=409, detail="菜单层级存在循环引用")
         seen.add(cursor_id)
 
         parent = await session.get(AdminMenu, cursor_id)
         if parent is None:
-            raise HTTPException(status_code=404, detail="Parent menu not found")
+            raise HTTPException(status_code=404, detail="父级菜单不存在")
         cursor_id = parent.parent_id
+
+
+def _validate_menu_target(
+    menu_type: str,
+    path: str | None,
+    external_url: str | None,
+) -> None:
+    if menu_type == "menu" and not path:
+        raise HTTPException(status_code=422, detail="页面菜单必须关联静态路由 path")
+    if menu_type == "link" and not external_url:
+        raise HTTPException(status_code=422, detail="外链菜单必须填写 external_url")
+    if menu_type != "link" and external_url:
+        raise HTTPException(status_code=422, detail="只有外链菜单可以填写 external_url")
 
 
 def _validate_permission_pair(permission_path: str | None, permission_method: str | None) -> None:
     if (permission_path is None) != (permission_method is None):
         raise HTTPException(
             status_code=422,
-            detail="permission_path and permission_method must be provided together",
+            detail="旧 API 权限关联字段 permission_path 和 permission_method 必须同时填写",
         )
+
+
+async def _bump_policy_revision(session: AsyncSession) -> None:
+    revision = await session.scalar(
+        select(PolicyRevision).where(PolicyRevision.id == 1).with_for_update()
+    )
+    if revision is None:
+        session.add(PolicyRevision(id=1, version=1))
+    else:
+        revision.version += 1
+
+
+async def _notify_policy_change(request: Request) -> None:
+    manager = request.app.state.policy_manager
+    await manager.reload()
+    try:
+        await request.app.state.redis.publish(
+            "fastapi-template:policy:changed", str(manager.revision)
+        )
+    except Exception:
+        logger.exception("无法发布菜单权限变更通知")
+
+
+def _filter_runtime_menu(
+    menu: AdminMenuResponse,
+    subject: str,
+    policy_manager,
+) -> ProMenuItem | None:
+    if menu.status != "active" or not menu.is_visible:
+        return None
+
+    children = [
+        visible
+        for child in menu.children
+        if (visible := _filter_runtime_menu(child, subject, policy_manager)) is not None
+    ]
+    allowed = policy_manager.enforce(
+        subject,
+        menu_policy_path(menu.code),
+        MENU_POLICY_ACTION,
+    )
+
+    if menu.menu_type == "catalog":
+        if not allowed and not children:
+            return None
+    elif not allowed:
+        return None
+
+    path = menu.external_url if menu.menu_type == "link" else menu.path
+    target = menu.target or ("_blank" if menu.menu_type == "link" else None)
+    return ProMenuItem(
+        code=menu.code,
+        name=menu.name,
+        path=path,
+        icon=menu.icon,
+        target=target,
+        hide_children_in_menu=menu.hide_children_in_menu,
+        flat_menu=menu.flat_menu,
+        hide_in_breadcrumb=menu.hide_in_breadcrumb,
+        children=children,
+    )
+
+
+@router.get(
+    "/current",
+    response_model=list[ProMenuItem],
+    summary="获取当前管理员菜单",
+    description=(
+        "返回当前管理员通过 Casbin 菜单策略可访问的菜单树，"
+        "数据结构可由 ProLayout 的 menu.request 使用。"
+    ),
+)
+async def get_current_menus(
+    request: Request,
+    admin: AdminAccount = Depends(get_current_admin),
+    session: AsyncSession = Depends(get_db),
+) -> list[ProMenuItem]:
+    tree = await _load_menu_tree(session)
+    policy_manager = request.app.state.policy_manager
+    return [
+        visible
+        for menu in tree
+        if (
+            visible := _filter_runtime_menu(menu, str(admin.id), policy_manager)
+        ) is not None
+    ]
 
 
 @router.get(
     "",
     response_model=list[AdminMenuResponse],
     summary="查询菜单树",
-    description="按同级排序值返回完整菜单树，包含启用和禁用状态的菜单。",
+    description="查询所有菜单项供管理员维护，包含禁用和隐藏状态的菜单。",
 )
 async def list_menus(
     session: AsyncSession = Depends(get_db),
@@ -141,8 +260,7 @@ async def get_menu(
     status_code=status.HTTP_201_CREATED,
     summary="创建菜单",
     description=(
-        "创建菜单并可指定父级、路由和组件，"
-        "也可填写关联 API 权限、排序值及状态。"
+        "创建菜单并绑定前端静态路由编码；页面、目录和外链菜单的字段要求不同。"
     ),
 )
 async def create_menu(
@@ -154,18 +272,24 @@ async def create_menu(
     await _validate_parent(session, body.parent_id)
     menu = AdminMenu(**body.model_dump())
     session.add(menu)
-    await session.flush()
-    add_operation_log(
-        session,
-        request,
-        admin,
-        module="admin_menu",
-        operation="create_menu",
-        description=f"Created menu {menu.name}",
-        params=body.model_dump(),
-        response_status=status.HTTP_201_CREATED,
-    )
-    await session.commit()
+    try:
+        await session.flush()
+        add_operation_log(
+            session,
+            request,
+            admin,
+            module="admin_menu",
+            operation="create_menu",
+            description=f"Created menu {menu.code}",
+            params={"code": menu.code, "menu_type": menu.menu_type},
+            response_status=status.HTTP_201_CREATED,
+        )
+        await session.commit()
+    except IntegrityError as exc:
+        await session.rollback()
+        if "uq_admin_menu_code" in str(exc):
+            raise HTTPException(status_code=409, detail="菜单编码已存在") from None
+        raise
     return await _get_menu_response(session, menu.id)
 
 
@@ -174,8 +298,7 @@ async def create_menu(
     response_model=AdminMenuResponse,
     summary="更新菜单",
     description=(
-        "按请求中提供的字段更新菜单；"
-        "修改父级时会检查菜单树是否形成循环。"
+        "更新菜单展示属性、静态路由映射或父级关系；修改菜单编码时会同步迁移对应的 Casbin 菜单授权。"
     ),
 )
 async def update_menu(
@@ -187,36 +310,88 @@ async def update_menu(
 ) -> AdminMenuResponse:
     menu = await session.get(AdminMenu, menu_id, with_for_update=True)
     if menu is None:
-        raise HTTPException(status_code=404, detail="Menu not found")
+        raise HTTPException(status_code=404, detail="菜单不存在")
 
     changes = body.model_dump(exclude_unset=True)
     if not changes:
-        raise HTTPException(status_code=422, detail="At least one menu field must be provided")
-    if any(
-        field in changes and changes[field] is None
-        for field in ("name", "sort_order", "status")
-    ):
-        raise HTTPException(status_code=422, detail="name, sort_order and status cannot be null")
+        raise HTTPException(status_code=422, detail="至少提供一个要更新的菜单字段")
+    non_nullable_fields = (
+        "code",
+        "name",
+        "menu_type",
+        "is_visible",
+        "hide_children_in_menu",
+        "flat_menu",
+        "hide_in_breadcrumb",
+        "sort_order",
+        "status",
+    )
+    if any(field in changes and changes[field] is None for field in non_nullable_fields):
+        raise HTTPException(status_code=422, detail="必填菜单字段不能设置为 null")
 
     if "parent_id" in changes:
         await _validate_parent(session, changes["parent_id"], current_menu_id=menu.id)
 
-    final_permission_path = changes.get("permission_path", menu.permission_path)
-    final_permission_method = changes.get("permission_method", menu.permission_method)
-    _validate_permission_pair(final_permission_path, final_permission_method)
+    final_menu_type = changes.get("menu_type", menu.menu_type)
+    final_path = changes.get("path", menu.path)
+    final_external_url = changes.get("external_url", menu.external_url)
+    _validate_menu_target(final_menu_type, final_path, final_external_url)
+    _validate_permission_pair(
+        changes.get("permission_path", menu.permission_path),
+        changes.get("permission_method", menu.permission_method),
+    )
 
+    old_code = menu.code
     for field, value in changes.items():
         setattr(menu, field, value)
+    policy_changed = False
+    if menu.code != old_code:
+        old_path = menu_policy_path(old_code)
+        new_path = menu_policy_path(menu.code)
+        old_grants = (
+            await session.scalars(
+                select(CasbinRule).where(
+                    CasbinRule.ptype == "p",
+                    CasbinRule.v1 == old_path,
+                    CasbinRule.v2 == MENU_POLICY_ACTION,
+                )
+            )
+        ).all()
+        for grant in old_grants:
+            duplicate = await session.scalar(
+                select(CasbinRule.id).where(
+                    CasbinRule.ptype == "p",
+                    CasbinRule.v0 == grant.v0,
+                    CasbinRule.v1 == new_path,
+                    CasbinRule.v2 == MENU_POLICY_ACTION,
+                )
+            )
+            if duplicate is None:
+                grant.v1 = new_path
+            else:
+                await session.delete(grant)
+        policy_changed = bool(old_grants)
+        if policy_changed:
+            await _bump_policy_revision(session)
+
     add_operation_log(
         session,
         request,
         admin,
         module="admin_menu",
         operation="update_menu",
-        description=f"Updated menu {menu.name}",
+        description=f"Updated menu {old_code} to {menu.code}",
         params={"menu_id": menu.id, **changes},
     )
-    await session.commit()
+    try:
+        await session.commit()
+    except IntegrityError as exc:
+        await session.rollback()
+        if "uq_admin_menu_code" in str(exc):
+            raise HTTPException(status_code=409, detail="菜单编码已存在") from None
+        raise
+    if policy_changed:
+        await _notify_policy_change(request)
     return await _get_menu_response(session, menu.id)
 
 
@@ -224,10 +399,7 @@ async def update_menu(
     "/{menu_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="删除菜单",
-    description=(
-        "删除没有子菜单的菜单；"
-        "删除父级菜单前，请先移动或删除其子菜单。"
-    ),
+    description="删除没有子菜单的菜单，并清理关联的 Casbin 菜单授权。",
 )
 async def delete_menu(
     menu_id: int,
@@ -237,7 +409,7 @@ async def delete_menu(
 ) -> None:
     menu = await session.get(AdminMenu, menu_id, with_for_update=True)
     if menu is None:
-        raise HTTPException(status_code=404, detail="Menu not found")
+        raise HTTPException(status_code=404, detail="菜单不存在")
 
     has_children = await session.scalar(
         select(AdminMenu.id).where(AdminMenu.parent_id == menu.id).limit(1)
@@ -245,18 +417,29 @@ async def delete_menu(
     if has_children is not None:
         raise HTTPException(
             status_code=409,
-            detail="Move or delete child menus before deleting this menu",
+            detail="删除父级菜单前，请先移动或删除其子菜单",
         )
 
+    deleted_policies = await session.execute(
+        delete(CasbinRule).where(
+            CasbinRule.ptype == "p",
+            CasbinRule.v1 == menu_policy_path(menu.code),
+            CasbinRule.v2 == MENU_POLICY_ACTION,
+        )
+    )
+    if deleted_policies.rowcount:
+        await _bump_policy_revision(session)
     add_operation_log(
         session,
         request,
         admin,
         module="admin_menu",
         operation="delete_menu",
-        description=f"Deleted menu {menu.name}",
-        params={"menu_id": menu.id, "name": menu.name},
+        description=f"Deleted menu {menu.code}",
+        params={"menu_id": menu.id, "code": menu.code},
         response_status=status.HTTP_204_NO_CONTENT,
     )
     await session.delete(menu)
     await session.commit()
+    if deleted_policies.rowcount:
+        await _notify_policy_change(request)

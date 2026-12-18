@@ -8,34 +8,44 @@ class PermissionResource:
     name: str
 
 
+MENU_POLICY_ACTION = "MENU"
+
+
+def menu_policy_path(code: str) -> str:
+    """Return the Casbin resource used to grant visibility for one menu."""
+    return f"/__menu__/{code}"
+
+
 # This version-controlled registry replaces a permission-resource database table.
 PERMISSION_RESOURCES = (
-    PermissionResource("GET", "/api/v1/admin/auth/me", "View current administrator"),
-    PermissionResource("POST", "/api/v1/admin/auth/logout", "Log out administrator"),
-    PermissionResource("GET", "/api/v1/admin/accounts", "List administrators"),
-    PermissionResource("POST", "/api/v1/admin/accounts", "Create administrator"),
+    PermissionResource("GET", "/api/v1/admin/auth/me", "查询当前管理员"),
+    PermissionResource("POST", "/api/v1/admin/auth/logout", "管理员退出登录"),
+    PermissionResource("GET", "/api/v1/admin/accounts", "查询管理员账号"),
+    PermissionResource("POST", "/api/v1/admin/accounts", "创建管理员账号"),
     PermissionResource(
-        "PATCH", "/api/v1/admin/accounts/{account_id}/status", "Enable or disable administrator"
+        "PATCH", "/api/v1/admin/accounts/{account_id}/status", "启用或停用管理员账号"
     ),
-    PermissionResource("DELETE", "/api/v1/admin/accounts/{account_id}", "Delete administrator"),
-    PermissionResource("GET", "/api/v1/admin/menus", "List menu tree"),
-    PermissionResource("POST", "/api/v1/admin/menus", "Create menu"),
-    PermissionResource("GET", "/api/v1/admin/menus/{menu_id}", "View menu"),
-    PermissionResource("PATCH", "/api/v1/admin/menus/{menu_id}", "Update menu"),
-    PermissionResource("DELETE", "/api/v1/admin/menus/{menu_id}", "Delete menu"),
-    PermissionResource("GET", "/api/v1/admin/roles", "List roles"),
-    PermissionResource("POST", "/api/v1/admin/roles", "Create role"),
-    PermissionResource("GET", "/api/v1/admin/roles/{role_id}", "View role"),
-    PermissionResource("PATCH", "/api/v1/admin/roles/{role_id}", "Update role"),
-    PermissionResource("DELETE", "/api/v1/admin/roles/{role_id}", "Delete role"),
-    PermissionResource("PUT", "/api/v1/admin/roles/{role_id}/bindings", "Set role members"),
+    PermissionResource("DELETE", "/api/v1/admin/accounts/{account_id}", "删除管理员账号"),
+    PermissionResource("GET", "/api/v1/admin/menus", "查询菜单树"),
+    PermissionResource("POST", "/api/v1/admin/menus", "创建菜单"),
+    PermissionResource("GET", "/api/v1/admin/menus/{menu_id}", "查询菜单详情"),
+    PermissionResource("PATCH", "/api/v1/admin/menus/{menu_id}", "更新菜单"),
+    PermissionResource("DELETE", "/api/v1/admin/menus/{menu_id}", "删除菜单"),
+    PermissionResource("GET", "/api/v1/admin/roles", "查询管理员角色"),
+    PermissionResource("POST", "/api/v1/admin/roles", "创建管理员角色"),
+    PermissionResource("GET", "/api/v1/admin/roles/{role_id}", "查询管理员角色详情"),
+    PermissionResource("PATCH", "/api/v1/admin/roles/{role_id}", "更新管理员角色"),
+    PermissionResource("DELETE", "/api/v1/admin/roles/{role_id}", "删除管理员角色"),
+    PermissionResource("PUT", "/api/v1/admin/roles/{role_id}/bindings", "设置角色成员"),
     PermissionResource(
-        "PUT", "/api/v1/admin/roles/{role_id}/permissions", "Set role API permissions"
+        "PUT", "/api/v1/admin/roles/{role_id}/permissions", "设置角色 API 权限"
     ),
-    PermissionResource("GET", "/api/v1/admin/policies", "List Casbin policies"),
-    PermissionResource("GET", "/api/v1/admin/policy-resources", "List permission resources"),
-    PermissionResource("GET", "/api/v1/admin/logs/login", "List login audit logs"),
-    PermissionResource("GET", "/api/v1/admin/logs/operation", "List operation audit logs"),
+    PermissionResource("GET", "/api/v1/admin/roles/{role_id}/menus", "查询角色菜单权限"),
+    PermissionResource("PUT", "/api/v1/admin/roles/{role_id}/menus", "设置角色菜单权限"),
+    PermissionResource("GET", "/api/v1/admin/policies", "查询 Casbin 策略"),
+    PermissionResource("GET", "/api/v1/admin/policy-resources", "查询可授权 API 资源"),
+    PermissionResource("GET", "/api/v1/admin/logs/login", "查询登录审计日志"),
+    PermissionResource("GET", "/api/v1/admin/logs/operation", "查询操作审计日志"),
 )
 
 

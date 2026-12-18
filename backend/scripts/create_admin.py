@@ -65,6 +65,23 @@ async def create_admin(username: str, password: str, requested_role_code: str | 
                         v2="*",
                     )
                 )
+            menu_policy = await session.scalar(
+                select(CasbinRule).where(
+                    CasbinRule.ptype == "p",
+                    CasbinRule.v0 == "super_admin",
+                    CasbinRule.v1 == "/__menu__/*",
+                    CasbinRule.v2 == "MENU",
+                )
+            )
+            if menu_policy is None:
+                session.add(
+                    CasbinRule(
+                        ptype="p",
+                        v0="super_admin",
+                        v1="/__menu__/*",
+                        v2="MENU",
+                    )
+                )
         revision = await session.get(PolicyRevision, 1, with_for_update=True)
         if revision is None:
             session.add(PolicyRevision(id=1, version=1))

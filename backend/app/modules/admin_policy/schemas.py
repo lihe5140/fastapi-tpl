@@ -41,6 +41,19 @@ class RolePermissionsUpdate(BaseModel):
     permissions: list[PermissionGrant] = Field(max_length=1000)
 
 
+class RoleMenusUpdate(BaseModel):
+    menu_codes: list[str] = Field(
+        max_length=1000,
+        description="该角色可见的菜单编码；提交后整体替换已有菜单授权",
+    )
+
+
+class RoleMenusResponse(BaseModel):
+    role_id: int = Field(description="角色 ID")
+    role_code: str = Field(description="角色编码")
+    menu_codes: list[str] = Field(description="该角色已授权的菜单编码")
+
+
 class CasbinRuleResponse(BaseModel):
     id: int
     ptype: str

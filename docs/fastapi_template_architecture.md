@@ -291,10 +291,10 @@ backend/
 | 表名 | 用途 | 关键字段 |
 |---|---|---|
 | `admin_role` | 管理端角色元数据 | id、name、code、status |
-| `admin_menu` | 管理端菜单展示数据 | id、parent_id、name、path、component |
+| `admin_menu` | 管理端动态菜单展示数据及静态路由映射 | id、parent_id、code、name、path、icon、menu_type、is_visible、sort_order |
 | `casbin_rule` | Casbin 角色关系和授权策略 | ptype、v0、v1、v2 等 |
 
-角色编码 `admin_role.code` 必须唯一，并作为 Casbin 规则中的角色标识。管理员与角色的关联写入 `casbin_rule` 的 `g` 规则；角色与 API 路径、HTTP 方法的授权写入 `p` 规则。`casbin_rule` 是授权关系的唯一事实来源，`admin_role` 只保存角色名称、状态等管理元数据，不另设账号角色、权限资源或角色权限关联表。删除权限资源表后，管理界面的可授权资源清单由代码中的路由权限注册表提供（可由路由元数据生成），每项包含稳定标识、说明、路径和 HTTP 方法；授权关系仍只写入 Casbin `p` 规则。角色禁用时，Policy Service 在同一数据库事务中更新角色状态并清理相关 `g` 绑定；角色删除时同时清理对应 `g`、`p` 规则。事务提交后发布策略版本通知；失败时不得只更新其中一处。Casbin 规则应设置适配器兼容的唯一约束，避免重复策略。
+角色编码 `admin_role.code` 必须唯一，并作为 Casbin 规则中的角色标识。管理员与角色的关联写入 `casbin_rule` 的 `g` 规则；角色 API 权限和菜单可见权限写入 `p` 规则，API 操作是 HTTP 方法，菜单操作固定为 `MENU`，菜单资源为 `/__menu__/{code}`。`casbin_rule` 是授权关系的唯一事实来源，`admin_role` 只保存角色名称、状态等管理元数据，不另设账号角色、权限资源或角色权限关联表。删除权限资源表后，管理界面的可授权 API 资源清单由代码中的路由权限注册表提供；菜单授权则通过角色菜单接口读写 Casbin 策略。角色禁用时清理相关 `g` 绑定；角色删除时同时清理对应 `g`、`p` 规则。事务提交后发布策略版本通知；失败时不得只更新其中一处。Casbin 规则应设置适配器兼容的唯一约束，避免重复策略。
 
 ### 5.4 用户端核心表
 
@@ -656,7 +656,7 @@ async def get_users():
 
 ### 7.5 菜单和 API 权限分离
 
-菜单控制前端导航展示，Casbin/API 权限控制后端访问。菜单可配置其关联的路径和 HTTP 方法，并依据当前管理员的 Casbin 授权结果决定是否展示。隐藏按钮或菜单不构成安全控制；所有敏感 API 必须在后端校验。
+Ant Design Pro 的页面路由和组件保持静态配置；`admin_menu` 只存储动态导航数据。菜单 `code` 与前端静态路由 `name` 对应，`path` 与静态路由路径对应，数据库不负责下发组件。`GET /api/v1/admin/menus/current` 根据当前管理员的角色及 Casbin `MENU` 策略返回 ProLayout 菜单树；目录在至少有一个可见子项时可以自动显示，禁用或隐藏的菜单及其子树不会返回。角色菜单授权保存在 `casbin_rule`，API 方法授权也保存在同表，但使用不同的操作标识。隐藏菜单不构成安全控制；所有敏感 API 必须独立执行后端权限校验。
 
 ---
 

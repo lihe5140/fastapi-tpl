@@ -101,12 +101,12 @@ def create_app() -> FastAPI:
             },
             {
                 "name": "菜单管理",
-                "description": "后台菜单树及菜单项的增删改查。",
+                "description": "后台菜单维护、静态路由映射及当前管理员的动态菜单。",
             },
             {
                 "name": "角色与权限",
                 "description": (
-                    "管理员角色、角色成员、Casbin 策略和 API 授权资源。"
+                    "管理员角色、角色成员、Casbin 菜单授权、API 授权资源和策略查询。"
                 ),
             },
             {

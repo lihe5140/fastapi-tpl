@@ -47,15 +47,23 @@ OpenAPI 文档：<http://127.0.0.1:8000/docs>
 
 - `GET /health/live` 与 `GET /health/ready`
 - 管理员登录、刷新、退出、当前账号：`/api/v1/admin/auth/*`
-- 管理后台菜单树查询、详情、新增、编辑和删除：`/api/v1/admin/menus`
+- 管理后台菜单维护和当前管理员动态菜单：`/api/v1/admin/menus`；`GET /api/v1/admin/menus/current` 返回 ProLayout 菜单树
 - 用户邮箱/手机号密码注册、登录、刷新、退出、当前账号：`/api/v1/app/auth/*`
 - 用户本人资料读取和更新：`/api/v1/app/profile`
-- 管理员角色、Casbin `g` 角色绑定、`p` API 权限及代码权限资源清单：`/api/v1/admin/*`
+- 管理员角色、Casbin `g` 角色绑定、`p` API/菜单权限及代码权限资源清单：`/api/v1/admin/*`
 - 管理员账号创建/禁用、登录日志和操作审计查询：`/api/v1/admin/accounts`、`/api/v1/admin/logs/*`
 - 两套独立 JWT 签发配置和 Refresh Token 表；Refresh Token 轮换、重放检测和登录审计
 - Casbin 策略版本写入 MySQL，Redis Pub/Sub 快速通知，多实例定期从 MySQL 校准
 
 用户侧短信验证码和微信登录需要供应商凭据及回调配置，本版本只实现本地密码身份，不会假装这些外部登录已经接通。当前注册会保存邮箱/手机号标识，但不验证标识归属；仅供本地开发使用。生产配置默认关闭注册，接通邮箱/短信验证流程后再开放。Access Token 是短时 JWT；退出会撤销 Refresh Token，已签发 Access Token 最迟在其过期时失效。
+
+### Ant Design Pro 动态菜单与静态路由
+
+前端路由和页面组件仍由 Ant Design Pro 的静态路由配置维护；后台菜单只提供导航数据，不下发或动态加载组件。创建菜单时，`code` 建议对应静态路由的 `name`，`path` 应与静态路由路径一致。`GET /api/v1/admin/menus/current` 会按管理员所属角色的 Casbin `MENU` 策略过滤菜单，并返回 `name`、`path`、`icon`、`children`、`target`、`hideChildrenInMenu`、`flatMenu` 和 `hideInBreadcrumb` 等 ProLayout 菜单字段。
+
+当前 `frontend-admin` 仍使用模板 Mock 登录，尚未携带后端 JWT 调用此接口；前端正式接入时，需要先切换到管理员登录接口，再在 ProLayout 的 `menu.request` 中请求当前菜单。ProLayout 的远程菜单仍需与前端已配置的静态路由路径对应。
+
+菜单授权通过 `GET/PUT /api/v1/admin/roles/{role_id}/menus` 查询和整体替换，策略写入 `casbin_rule` 的 `p` 规则，操作值为 `MENU`；API 权限仍使用 HTTP 方法作为操作值，两类授权共用策略表但不会互相覆盖。现有菜单迁移时会获得 `legacy_menu_{id}` 编码，可在菜单编辑接口中改成静态路由编码，原角色菜单授权会随编码迁移。完成升级后，首次超级管理员账号可见全部启用且可见的菜单。
 
 ## 本地依赖配置
 
