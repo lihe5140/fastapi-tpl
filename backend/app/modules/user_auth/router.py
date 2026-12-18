@@ -21,11 +21,19 @@ from app.modules.user_auth.schemas import (
     UserResponse,
 )
 
-router = APIRouter(prefix="/app/auth", tags=["user-auth"])
-profile_router = APIRouter(prefix="/app/profile", tags=["user-profile"])
+router = APIRouter(prefix="/app/auth", tags=["用户认证"])
+profile_router = APIRouter(prefix="/app/profile", tags=["用户资料"])
 
 
-@router.post("/register", response_model=TokenResponse)
+@router.post(
+    "/register",
+    response_model=TokenResponse,
+    summary="用户注册",
+    description=(
+        "创建用户账号并签发访问令牌和刷新令牌；"
+        "注册功能关闭时返回 403。"
+    ),
+)
 async def register(
     body: UserRegisterRequest,
     request: Request,
@@ -45,7 +53,15 @@ async def register(
     return TokenResponse(**tokens)
 
 
-@router.post("/login", response_model=TokenResponse)
+@router.post(
+    "/login",
+    response_model=TokenResponse,
+    summary="用户登录",
+    description=(
+        "使用邮箱或手机号及密码验证身份，"
+        "成功后返回访问令牌和刷新令牌。"
+    ),
+)
 async def login(
     body: UserLoginRequest,
     request: Request,
@@ -57,7 +73,12 @@ async def login(
     return TokenResponse(**tokens)
 
 
-@router.post("/refresh", response_model=TokenResponse)
+@router.post(
+    "/refresh",
+    response_model=TokenResponse,
+    summary="刷新用户令牌",
+    description="使用有效的刷新令牌轮换签发用户访问令牌和新的刷新令牌。",
+)
 async def refresh(
     body: RefreshRequest,
     request: Request,
@@ -67,7 +88,12 @@ async def refresh(
     return TokenResponse(**tokens)
 
 
-@router.post("/logout", status_code=204)
+@router.post(
+    "/logout",
+    status_code=204,
+    summary="用户退出登录",
+    description="撤销本次会话的刷新令牌；此接口需要用户访问令牌。",
+)
 async def logout(
     request: Request,
     body: RefreshRequest,
@@ -84,12 +110,22 @@ async def logout(
     )
 
 
-@router.get("/me", response_model=UserResponse)
+@router.get(
+    "/me",
+    response_model=UserResponse,
+    summary="获取当前用户信息",
+    description="根据当前访问令牌返回已登录用户的基本信息。",
+)
 async def me(user: UserAccount = Depends(get_current_user)) -> UserResponse:
     return UserResponse.model_validate(user)
 
 
-@profile_router.get("", response_model=UserProfileResponse)
+@profile_router.get(
+    "",
+    response_model=UserProfileResponse,
+    summary="查询个人资料",
+    description="查询当前登录用户的资料；尚无资料记录时返回空资料对象。",
+)
 async def get_profile(
     user: UserAccount = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
@@ -100,7 +136,14 @@ async def get_profile(
     return UserProfileResponse.model_validate(profile)
 
 
-@profile_router.patch("", response_model=UserProfileResponse)
+@profile_router.patch(
+    "",
+    response_model=UserProfileResponse,
+    summary="更新个人资料",
+    description=(
+        "按请求中提供的字段更新当前登录用户的资料，不传字段保持原值。"
+    ),
+)
 async def update_profile(
     body: UserProfileUpdate,
     user: UserAccount = Depends(get_current_user),

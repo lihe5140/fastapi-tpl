@@ -22,7 +22,7 @@ from app.modules.admin_policy.schemas import (
 from app.modules.system_log.service import add_operation_log
 
 logger = logging.getLogger(__name__)
-router = APIRouter(prefix="/admin", tags=["admin-policy"])
+router = APIRouter(prefix="/admin", tags=["角色与权限"])
 
 
 async def _bump_policy_revision(session: AsyncSession) -> None:
@@ -48,7 +48,12 @@ async def _notify_policy_change(request: Request) -> None:
         logger.exception("Could not publish policy-change notification")
 
 
-@router.get("/roles", response_model=list[RoleResponse])
+@router.get(
+    "/roles",
+    response_model=list[RoleResponse],
+    summary="查询管理员角色",
+    description="按角色 ID 顺序返回系统中已配置的管理员角色。",
+)
 async def list_roles(
     session: AsyncSession = Depends(get_db),
     _admin: AdminAccount = Depends(require_admin_permission()),
@@ -57,7 +62,13 @@ async def list_roles(
     return [RoleResponse.model_validate(role) for role in roles]
 
 
-@router.post("/roles", response_model=RoleResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/roles",
+    response_model=RoleResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="创建管理员角色",
+    description="创建一个新的管理员角色；角色编码必须唯一。",
+)
 async def create_role(
     body: RoleCreate,
     request: Request,
@@ -84,7 +95,12 @@ async def create_role(
     return RoleResponse.model_validate(role)
 
 
-@router.get("/roles/{role_id}", response_model=RoleResponse)
+@router.get(
+    "/roles/{role_id}",
+    response_model=RoleResponse,
+    summary="查询管理员角色详情",
+    description="根据角色 ID 返回角色名称、编码、状态和创建时间。",
+)
 async def get_role(
     role_id: int,
     session: AsyncSession = Depends(get_db),
@@ -96,7 +112,12 @@ async def get_role(
     return RoleResponse.model_validate(role)
 
 
-@router.patch("/roles/{role_id}", response_model=RoleResponse)
+@router.patch(
+    "/roles/{role_id}",
+    response_model=RoleResponse,
+    summary="更新管理员角色",
+    description="修改角色名称或启用状态；内置超级管理员角色不能被禁用。",
+)
 async def update_role(
     role_id: int,
     body: RoleUpdate,
@@ -137,7 +158,15 @@ async def update_role(
     return RoleResponse.model_validate(role)
 
 
-@router.delete("/roles/{role_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/roles/{role_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="删除管理员角色",
+    description=(
+        "删除角色及其 Casbin 成员关系和权限策略；"
+        "内置超级管理员角色不能删除。"
+    ),
+)
 async def delete_role(
     role_id: int,
     request: Request,
@@ -170,7 +199,15 @@ async def delete_role(
     await _notify_policy_change(request)
 
 
-@router.put("/roles/{role_id}/bindings", status_code=status.HTTP_204_NO_CONTENT)
+@router.put(
+    "/roles/{role_id}/bindings",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="设置角色成员",
+    description=(
+        "整体替换角色绑定的管理员账号；"
+        "超级管理员角色必须至少保留一名成员。"
+    ),
+)
 async def set_role_bindings(
     role_id: int,
     body: RoleBindingsUpdate,
@@ -221,7 +258,15 @@ async def set_role_bindings(
     await _notify_policy_change(request)
 
 
-@router.put("/roles/{role_id}/permissions", status_code=status.HTTP_204_NO_CONTENT)
+@router.put(
+    "/roles/{role_id}/permissions",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="设置角色 API 权限",
+    description=(
+        "整体替换角色可访问的 API 权限；权限必须来自已注册的 API 资源，"
+        "超级管理员策略不可修改。"
+    ),
+)
 async def set_role_permissions(
     role_id: int,
     body: RolePermissionsUpdate,
@@ -271,7 +316,12 @@ async def set_role_permissions(
     await _notify_policy_change(request)
 
 
-@router.get("/policies", response_model=list[CasbinRuleResponse])
+@router.get(
+    "/policies",
+    response_model=list[CasbinRuleResponse],
+    summary="查询 Casbin 策略",
+    description="读取数据库中保存的 Casbin 权限策略和角色继承关系。",
+)
 async def list_policies(
     session: AsyncSession = Depends(get_db),
     _admin: AdminAccount = Depends(require_admin_permission()),
@@ -287,7 +337,15 @@ async def list_policies(
     ]
 
 
-@router.get("/policy-resources", response_model=list[PermissionResourceResponse])
+@router.get(
+    "/policy-resources",
+    response_model=list[PermissionResourceResponse],
+    summary="查询可授权 API 资源",
+    description=(
+        "返回代码中注册的 API 方法、路径和名称，"
+        "角色权限配置只能选择这些资源。"
+    ),
+)
 async def list_policy_resources(
     _admin: AdminAccount = Depends(require_admin_permission()),
 ) -> list[PermissionResourceResponse]:

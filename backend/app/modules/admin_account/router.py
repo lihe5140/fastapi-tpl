@@ -19,7 +19,7 @@ from app.modules.admin_account.schemas import (
 )
 from app.modules.system_log.service import add_operation_log
 
-router = APIRouter(prefix="/admin/accounts", tags=["admin-accounts"])
+router = APIRouter(prefix="/admin/accounts", tags=["管理员账号"])
 logger = logging.getLogger(__name__)
 
 
@@ -82,10 +82,17 @@ async def _notify_policy_change(request: Request) -> None:
         logger.exception("Could not publish administrator policy-change notification")
 
 
-@router.get("", response_model=AdminAccountPage)
+@router.get(
+    "",
+    response_model=AdminAccountPage,
+    summary="分页查询管理员账号",
+    description="按管理员 ID 倒序返回未删除的账号，包含启用和禁用状态。",
+)
 async def list_accounts(
-    page: int = Query(default=1, ge=1),
-    page_size: int = Query(default=20, ge=1, le=100),
+    page: int = Query(default=1, ge=1, description="页码，从 1 开始"),
+    page_size: int = Query(
+        default=20, ge=1, le=100, description="每页记录数，范围为 1 到 100"
+    ),
     session: AsyncSession = Depends(get_db),
     _admin: AdminAccount = Depends(require_admin_permission()),
 ) -> AdminAccountPage:
@@ -108,7 +115,13 @@ async def list_accounts(
     )
 
 
-@router.post("", response_model=AdminAccountResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=AdminAccountResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="创建管理员账号",
+    description="创建新的后台管理员账号；初始密码至少为 8 位。",
+)
 async def create_account(
     body: AdminCreate,
     request: Request,
@@ -143,7 +156,14 @@ async def create_account(
     return AdminAccountResponse.model_validate(account)
 
 
-@router.patch("/{account_id}/status", response_model=AdminAccountResponse)
+@router.patch(
+    "/{account_id}/status",
+    response_model=AdminAccountResponse,
+    summary="启用或禁用管理员账号",
+    description=(
+        "更新管理员账号状态；禁用账号时会撤销该账号现有的刷新令牌。"
+    ),
+)
 async def update_account_status(
     account_id: int,
     body: AdminStatusUpdate,
@@ -179,7 +199,15 @@ async def update_account_status(
     return AdminAccountResponse.model_validate(account)
 
 
-@router.delete("/{account_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{account_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="删除管理员账号",
+    description=(
+        "软删除管理员并撤销刷新令牌；"
+        "不可删除当前账号或唯一的超级管理员。"
+    ),
+)
 async def delete_account(
     account_id: int,
     request: Request,

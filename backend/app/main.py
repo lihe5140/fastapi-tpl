@@ -82,9 +82,48 @@ def create_app() -> FastAPI:
 
     application = FastAPI(
         title=settings.app_name,
+        description="单企业 API 文档；接口说明和分组标签均为中文。",
         debug=settings.debug,
         version="0.1.0",
         lifespan=lifespan,
+        openapi_tags=[
+            {
+                "name": "健康检查",
+                "description": "检查 API 进程及其运行依赖的状态。",
+            },
+            {
+                "name": "管理员认证",
+                "description": "管理员登录、令牌刷新、退出及当前账号信息。",
+            },
+            {
+                "name": "管理员账号",
+                "description": "后台管理员账号的查询、创建、状态管理和删除。",
+            },
+            {
+                "name": "菜单管理",
+                "description": "后台菜单树及菜单项的增删改查。",
+            },
+            {
+                "name": "角色与权限",
+                "description": (
+                    "管理员角色、角色成员、Casbin 策略和 API 授权资源。"
+                ),
+            },
+            {
+                "name": "审计日志",
+                "description": "管理员与用户的登录日志及后台操作日志。",
+            },
+            {
+                "name": "用户认证",
+                "description": (
+                    "用户注册、登录、令牌刷新、退出及当前账号信息。"
+                ),
+            },
+            {
+                "name": "用户资料",
+                "description": "当前登录用户个人资料的查询和更新。",
+            },
+        ],
     )
     application.add_middleware(
         CORSMiddleware,

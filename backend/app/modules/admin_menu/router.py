@@ -9,7 +9,7 @@ from app.modules.admin_policy.dependencies import require_admin_permission
 from app.modules.admin_policy.models import AdminMenu
 from app.modules.system_log.service import add_operation_log
 
-router = APIRouter(prefix="/admin/menus", tags=["admin-menus"])
+router = APIRouter(prefix="/admin/menus", tags=["菜单管理"])
 
 
 def _to_response(menu: AdminMenu) -> AdminMenuResponse:
@@ -108,7 +108,12 @@ def _validate_permission_pair(permission_path: str | None, permission_method: st
         )
 
 
-@router.get("", response_model=list[AdminMenuResponse], summary="查询菜单树")
+@router.get(
+    "",
+    response_model=list[AdminMenuResponse],
+    summary="查询菜单树",
+    description="按同级排序值返回完整菜单树，包含启用和禁用状态的菜单。",
+)
 async def list_menus(
     session: AsyncSession = Depends(get_db),
     _admin: AdminAccount = Depends(require_admin_permission()),
@@ -116,7 +121,12 @@ async def list_menus(
     return await _load_menu_tree(session)
 
 
-@router.get("/{menu_id}", response_model=AdminMenuResponse, summary="查询菜单详情")
+@router.get(
+    "/{menu_id}",
+    response_model=AdminMenuResponse,
+    summary="查询菜单详情",
+    description="根据菜单 ID 返回菜单信息及其所有子菜单。",
+)
 async def get_menu(
     menu_id: int,
     session: AsyncSession = Depends(get_db),
@@ -130,6 +140,10 @@ async def get_menu(
     response_model=AdminMenuResponse,
     status_code=status.HTTP_201_CREATED,
     summary="创建菜单",
+    description=(
+        "创建菜单并可指定父级、路由和组件，"
+        "也可填写关联 API 权限、排序值及状态。"
+    ),
 )
 async def create_menu(
     body: AdminMenuCreate,
@@ -156,7 +170,13 @@ async def create_menu(
 
 
 @router.patch(
-    "/{menu_id}", response_model=AdminMenuResponse, summary="更新菜单"
+    "/{menu_id}",
+    response_model=AdminMenuResponse,
+    summary="更新菜单",
+    description=(
+        "按请求中提供的字段更新菜单；"
+        "修改父级时会检查菜单树是否形成循环。"
+    ),
 )
 async def update_menu(
     menu_id: int,
@@ -204,6 +224,10 @@ async def update_menu(
     "/{menu_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="删除菜单",
+    description=(
+        "删除没有子菜单的菜单；"
+        "删除父级菜单前，请先移动或删除其子菜单。"
+    ),
 )
 async def delete_menu(
     menu_id: int,
