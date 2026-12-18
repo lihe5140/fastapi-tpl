@@ -1,0 +1,30 @@
+[project]
+name = "fastapi-template"
+version = "0.1.0"
+description = "Single-company FastAPI backend template"
+requires-python = ">=3.12.15,<3.13"
+dependencies = [
+    "alembic>=1.14,<2",
+    "asyncmy>=0.2.10,<1",
+    "casbin>=1.39,<2",
+    "fastapi>=0.115,<1",
+    "pydantic-settings>=2.7,<3",
+    "PyJWT>=2.10,<3",
+    "pwdlib[argon2]>=0.2,<1",
+    "redis>=5,<7",
+    "sqlalchemy[asyncio]>=2.0.36,<3",
+    "typer>=0.15,<1",
+    "uvicorn[standard]>=0.34,<1",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.mypy]
+python_version = "3.12"
+plugins = ["pydantic.mypy"]
+ignore_missing_imports = true

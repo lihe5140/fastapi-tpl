@@ -1,0 +1,134 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SCRIPT_DIR"
+
+PYTHON_BIN="$SCRIPT_DIR/.venv/bin/python"
+ALEMBIC_BIN="$SCRIPT_DIR/.venv/bin/alembic"
+UV_EXECUTABLE="${UV_BIN:-uv}"
+
+info() { printf '[OK] %s\n' "$*"; }
+warn() { printf '[WARN] %s\n' "$*" >&2; }
+error() { printf '[ERROR] %s\n' "$*" >&2; }
+die() {
+  error "$*"
+  exit 1
+}
+
+resolve_uv() {
+  if [[ "$UV_EXECUTABLE" == */* ]]; then
+    [[ -x "$UV_EXECUTABLE" ]] || die "uv 不可执行：$UV_EXECUTABLE"
+  else
+    command -v "$UV_EXECUTABLE" >/dev/null 2>&1 || die "找不到 uv，请先安装并确保它在 PATH 中"
+    UV_EXECUTABLE="$(command -v "$UV_EXECUTABLE")"
+  fi
+}
+
+ensure_python() {
+  [[ -x "$PYTHON_BIN" ]] || die "未找到 backend/.venv；请先创建 Python 3.12.15 虚拟环境"
+  local version
+  version="$("$PYTHON_BIN" -c 'import platform; print(platform.python_version())')"
+  [[ "$version" == "3.12.15" ]] || die "backend/.venv 使用 Python $version，要求 3.12.15"
+}
+
+ensure_env() {
+  if [[ ! -f "env/.env.dev" ]]; then
+    if [[ ! -f "env/.env.dev.example" ]]; then
+      die "找不到 env/.env.dev 或 env/.env.dev.example"
+    fi
+    cp "env/.env.dev.example" "env/.env.dev"
+    chmod 600 "env/.env.dev"
+    warn "已从示例创建 env/.env.dev；请填写本地配置后重新运行"
+    return 1
+  fi
+  chmod 600 "env/.env.dev"
+}
+
+prepare_app() {
+  ensure_env || exit 1
+  ensure_python
+}
+
+compile_deps() {
+  ensure_python
+  resolve_uv
+  info "根据 pyproject.toml 锁定依赖到 requirements.txt"
+  "$UV_EXECUTABLE" pip compile pyproject.toml \
+    --python "$PYTHON_BIN" \
+    -o requirements.txt
+}
+
+sync_deps() {
+  ensure_python
+  resolve_uv
+  [[ -f requirements.txt ]] || die "缺少 requirements.txt；先运行 ./run.sh compile"
+  info "同步依赖到 backend/.venv"
+  "$UV_EXECUTABLE" pip sync --python "$PYTHON_BIN" requirements.txt
+}
+
+start_dev() {
+  prepare_app
+  local app_host app_port
+  app_host="${APP_HOST:-127.0.0.1}"
+  app_port="${APP_PORT:-8000}"
+  info "启动 FastAPI；需要本机 MySQL 和 Redis 已运行"
+  exec "$PYTHON_BIN" -m uvicorn app.main:app --reload --host "$app_host" --port "$app_port"
+}
+
+create_database() {
+  prepare_app
+  exec "$PYTHON_BIN" -m scripts.create_database
+}
+
+revision() {
+  prepare_app
+  shift
+  [[ $# -gt 0 ]] || die '请提供迁移说明，例如：./run.sh revision "add user profile"'
+  exec "$ALEMBIC_BIN" revision --autogenerate -m "$*"
+}
+
+upgrade() {
+  prepare_app
+  exec "$ALEMBIC_BIN" upgrade head
+}
+
+create_admin() {
+  prepare_app
+  shift
+  [[ $# -gt 0 ]] || die '请传入管理员参数，例如：./run.sh admin-create --username admin'
+  exec "$PYTHON_BIN" -m scripts.create_admin "$@"
+}
+
+usage() {
+  cat <<'EOF'
+FastAPI Backend 本地开发命令
+
+用法：
+  ./run.sh compile                    生成/更新 requirements.txt
+  ./run.sh sync                       将 requirements.txt 同步到 .venv
+  ./run.sh dev                        启动本地开发 API
+  ./run.sh db-create                  创建 DATABASE_NAME（不会清理已有数据）
+  ./run.sh revision "说明"            生成 Alembic 迁移
+  ./run.sh upgrade                    应用 Alembic 迁移
+  ./run.sh admin-create --username admin
+  ./run.sh help                       显示帮助
+
+MySQL 和 Redis 由本机服务管理方式启动；本脚本不会启动、停止或重置它们。
+EOF
+}
+
+case "${1:-help}" in
+  compile) compile_deps ;;
+  sync) sync_deps ;;
+  dev) start_dev ;;
+  db-create) create_database ;;
+  revision) revision "$@" ;;
+  upgrade) upgrade ;;
+  admin-create) create_admin "$@" ;;
+  help|-h|--help) usage ;;
+  *)
+    usage >&2
+    die "未知命令：$1"
+    ;;
+esac

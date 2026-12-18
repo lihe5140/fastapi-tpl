@@ -1,0 +1,22 @@
+"""Import all mapped models for Alembic metadata discovery."""
+
+from app.modules.admin_auth.models import AdminAccount, AdminProfile, AdminRefreshToken
+from app.modules.admin_policy.models import AdminMenu, AdminRole, CasbinRule, PolicyRevision
+from app.modules.system_log.models import LoginLog, OperationLog
+from app.modules.user_auth.models import UserAccount, UserAuthIdentity, UserProfile, UserRefreshToken
+
+__all__ = [
+    "AdminAccount",
+    "AdminMenu",
+    "AdminProfile",
+    "AdminRefreshToken",
+    "AdminRole",
+    "CasbinRule",
+    "LoginLog",
+    "OperationLog",
+    "PolicyRevision",
+    "UserAccount",
+    "UserAuthIdentity",
+    "UserProfile",
+    "UserRefreshToken",
+]

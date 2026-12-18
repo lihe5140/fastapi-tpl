@@ -1,0 +1,219 @@
+import logging
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from sqlalchemy import String, cast, delete, func, select, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.security import hash_password
+from app.core.time import utcnow
+from app.database.dependencies import get_db
+from app.modules.admin_auth.models import AdminAccount, AdminRefreshToken
+from app.modules.admin_policy.dependencies import require_admin_permission
+from app.modules.admin_policy.models import AdminRole, CasbinRule, PolicyRevision
+from app.modules.admin_account.schemas import (
+    AdminAccountPage,
+    AdminAccountResponse,
+    AdminCreate,
+    AdminStatusUpdate,
+)
+from app.modules.system_log.service import add_operation_log
+
+router = APIRouter(prefix="/admin/accounts", tags=["admin-accounts"])
+logger = logging.getLogger(__name__)
+
+
+async def _bump_policy_revision(session: AsyncSession) -> None:
+    revision = await session.scalar(
+        select(PolicyRevision).where(PolicyRevision.id == 1).with_for_update()
+    )
+    if revision is None:
+        session.add(PolicyRevision(id=1, version=1))
+    else:
+        revision.version += 1
+    await session.flush()
+
+
+async def _has_super_admin_role(session: AsyncSession, account_id: int) -> bool:
+    return (
+        await session.scalar(
+            select(CasbinRule.id)
+            .where(
+                CasbinRule.ptype == "g",
+                CasbinRule.v0 == str(account_id),
+                CasbinRule.v1 == "super_admin",
+            )
+            .limit(1)
+        )
+    ) is not None
+
+
+async def _ensure_another_super_admin(session: AsyncSession, account_id: int) -> None:
+    super_role = await session.scalar(
+        select(AdminRole).where(AdminRole.code == "super_admin").with_for_update()
+    )
+    if super_role is None:
+        return
+    if not await _has_super_admin_role(session, account_id):
+        return
+    count = await session.scalar(
+        select(func.count(AdminAccount.id))
+        .join(CasbinRule, CasbinRule.v0 == cast(AdminAccount.id, String))
+        .where(
+            CasbinRule.ptype == "g",
+            CasbinRule.v1 == "super_admin",
+            AdminAccount.id != account_id,
+            AdminAccount.status == "active",
+            AdminAccount.deleted_at.is_(None),
+        )
+    )
+    if not count:
+        raise HTTPException(status_code=409, detail="At least one active super administrator is required")
+
+
+async def _notify_policy_change(request: Request) -> None:
+    manager = request.app.state.policy_manager
+    await manager.reload()
+    try:
+        await request.app.state.redis.publish(
+            "fastapi-template:policy:changed", str(manager.revision)
+        )
+    except Exception:
+        logger.exception("Could not publish administrator policy-change notification")
+
+
+@router.get("", response_model=AdminAccountPage)
+async def list_accounts(
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    session: AsyncSession = Depends(get_db),
+    _admin: AdminAccount = Depends(require_admin_permission()),
+) -> AdminAccountPage:
+    filters = [AdminAccount.deleted_at.is_(None)]
+    total = await session.scalar(select(func.count()).select_from(AdminAccount).where(*filters))
+    accounts = (
+        await session.scalars(
+            select(AdminAccount)
+            .where(*filters)
+            .order_by(AdminAccount.id.desc())
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+        )
+    ).all()
+    return AdminAccountPage(
+        items=[AdminAccountResponse.model_validate(account) for account in accounts],
+        total=total or 0,
+        page=page,
+        page_size=page_size,
+    )
+
+
+@router.post("", response_model=AdminAccountResponse, status_code=status.HTTP_201_CREATED)
+async def create_account(
+    body: AdminCreate,
+    request: Request,
+    session: AsyncSession = Depends(get_db),
+    actor: AdminAccount = Depends(require_admin_permission()),
+) -> AdminAccountResponse:
+    account = AdminAccount(
+        username=body.username.strip(),
+        password_hash=hash_password(body.password),
+        email=body.email.strip().casefold() if body.email else None,
+        mobile=body.mobile.strip() if body.mobile else None,
+        status="active",
+        password_changed_at=utcnow(),
+    )
+    session.add(account)
+    await session.flush()
+    add_operation_log(
+        session,
+        request,
+        actor,
+        operation="create_admin_account",
+        description=f"Created administrator {account.username}",
+        params={"username": account.username},
+        response_status=201,
+    )
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        raise HTTPException(status_code=409, detail="Username already exists") from None
+    await session.refresh(account)
+    return AdminAccountResponse.model_validate(account)
+
+
+@router.patch("/{account_id}/status", response_model=AdminAccountResponse)
+async def update_account_status(
+    account_id: int,
+    body: AdminStatusUpdate,
+    request: Request,
+    session: AsyncSession = Depends(get_db),
+    actor: AdminAccount = Depends(require_admin_permission()),
+) -> AdminAccountResponse:
+    account = await session.get(AdminAccount, account_id, with_for_update=True)
+    if account is None or account.deleted_at is not None:
+        raise HTTPException(status_code=404, detail="Administrator not found")
+    if body.status == "disabled":
+        await _ensure_another_super_admin(session, account.id)
+    account.status = body.status
+    if body.status == "disabled":
+        await session.execute(
+            update(AdminRefreshToken)
+            .where(
+                AdminRefreshToken.account_id == account.id,
+                AdminRefreshToken.revoked_at.is_(None),
+            )
+            .values(revoked_at=utcnow())
+        )
+    add_operation_log(
+        session,
+        request,
+        actor,
+        operation="set_admin_status",
+        description=f"Set administrator {account.username} to {body.status}",
+        params={"account_id": account.id, "status": body.status},
+    )
+    await session.commit()
+    await session.refresh(account)
+    return AdminAccountResponse.model_validate(account)
+
+
+@router.delete("/{account_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_account(
+    account_id: int,
+    request: Request,
+    session: AsyncSession = Depends(get_db),
+    actor: AdminAccount = Depends(require_admin_permission()),
+) -> None:
+    account = await session.get(AdminAccount, account_id, with_for_update=True)
+    if account is None or account.deleted_at is not None:
+        raise HTTPException(status_code=404, detail="Administrator not found")
+    if account.id == actor.id:
+        raise HTTPException(status_code=409, detail="You cannot delete your own account")
+    await _ensure_another_super_admin(session, account.id)
+    account.deleted_at = utcnow()
+    account.status = "disabled"
+    await session.execute(
+        update(AdminRefreshToken)
+        .where(
+            AdminRefreshToken.account_id == account.id,
+            AdminRefreshToken.revoked_at.is_(None),
+        )
+        .values(revoked_at=utcnow())
+    )
+    await session.execute(
+        delete(CasbinRule).where(CasbinRule.ptype == "g", CasbinRule.v0 == str(account.id))
+    )
+    await _bump_policy_revision(session)
+    add_operation_log(
+        session,
+        request,
+        actor,
+        operation="delete_admin_account",
+        description=f"Deleted administrator {account.username}",
+        params={"account_id": account.id},
+        response_status=204,
+    )
+    await session.commit()
+    await _notify_policy_change(request)

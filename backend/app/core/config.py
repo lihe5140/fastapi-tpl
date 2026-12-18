@@ -1,0 +1,91 @@
+import os
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import Field, SecretStr, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import URL
+
+BACKEND_ROOT = Path(__file__).resolve().parents[2]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=BACKEND_ROOT / "env" / ".env.dev",
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        extra="ignore",
+    )
+
+    app_name: str = "FastAPI Template"
+    environment: str = "dev"
+    debug: bool = False
+
+    database_host: str = "127.0.0.1"
+    database_port: int = 3306
+    database_user: str = "root"
+    database_password: SecretStr
+    database_name: str = "app_db"
+    db_pool_size: int = 10
+    db_max_overflow: int = 10
+
+    redis_url: str
+
+    admin_jwt_secret_key: SecretStr
+    admin_jwt_algorithm: Literal["HS256", "HS384", "HS512"] = "HS256"
+    admin_jwt_issuer: str
+    admin_jwt_audience: str
+    admin_access_token_minutes: int = 15
+    admin_refresh_token_days: int = 1
+
+    user_jwt_secret_key: SecretStr
+    user_jwt_algorithm: Literal["HS256", "HS384", "HS512"] = "HS256"
+    user_jwt_issuer: str
+    user_jwt_audience: str
+    user_access_token_minutes: int = 30
+    user_refresh_token_days: int = 7
+    user_registration_enabled: bool = False
+
+    login_rate_limit: int = 10
+    login_rate_window_seconds: int = 60
+    admin_login_max_failures: int = 5
+    admin_login_lock_minutes: int = 15
+    cors_origins: list[str] = Field(default_factory=list)
+    log_level: str = "INFO"
+
+    @field_validator(
+        "admin_jwt_secret_key",
+        "user_jwt_secret_key",
+        mode="after",
+    )
+    @classmethod
+    def validate_jwt_secret(cls, value: SecretStr) -> SecretStr:
+        if len(value.get_secret_value()) < 32:
+            raise ValueError("JWT secret keys must contain at least 32 characters")
+        return value
+
+    @field_validator("database_name")
+    @classmethod
+    def validate_database_name(cls, value: str) -> str:
+        if not value.replace("_", "").isalnum():
+            raise ValueError("DATABASE_NAME may contain only letters, numbers, and underscores")
+        return value
+
+    @property
+    def database_url(self) -> URL:
+        return URL.create(
+            drivername="mysql+asyncmy",
+            username=self.database_user,
+            password=self.database_password.get_secret_value(),
+            host=self.database_host,
+            port=self.database_port,
+            database=self.database_name,
+            query={"charset": "utf8mb4"},
+        )
+
+
+@lru_cache
+def get_settings() -> Settings:
+    env_file = Path(os.getenv("APP_ENV_FILE", BACKEND_ROOT / "env" / ".env.dev"))
+    return Settings(_env_file=env_file, _env_file_encoding="utf-8")
