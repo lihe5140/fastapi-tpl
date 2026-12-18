@@ -47,6 +47,7 @@ OpenAPI 文档：<http://127.0.0.1:8000/docs>
 
 - `GET /health/live` 与 `GET /health/ready`
 - 管理员登录、刷新、退出、当前账号：`/api/v1/admin/auth/*`
+- 管理后台菜单树查询、详情、新增、编辑和删除：`/api/v1/admin/menus`
 - 用户邮箱/手机号密码注册、登录、刷新、退出、当前账号：`/api/v1/app/auth/*`
 - 用户本人资料读取和更新：`/api/v1/app/profile`
 - 管理员角色、Casbin `g` 角色绑定、`p` API 权限及代码权限资源清单：`/api/v1/admin/*`

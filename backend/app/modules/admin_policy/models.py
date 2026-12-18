@@ -9,37 +9,72 @@ from app.database.base import Base
 
 class AdminRole(Base):
     __tablename__ = "admin_role"
-    __table_args__ = (UniqueConstraint("code", name="uq_admin_role_code"),)
+    __table_args__ = (
+        UniqueConstraint("code", name="uq_admin_role_code"),
+        {"comment": "后台管理员角色"},
+    )
 
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
-    name: Mapped[str] = mapped_column(String(64), nullable=False)
-    code: Mapped[str] = mapped_column(String(64), nullable=False)
-    status: Mapped[str] = mapped_column(String(16), default="active", nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
+    id: Mapped[int] = mapped_column(
+        BigInteger, primary_key=True, autoincrement=True, comment="角色主键 ID"
+    )
+    name: Mapped[str] = mapped_column(String(64), nullable=False, comment="角色显示名称")
+    code: Mapped[str] = mapped_column(String(64), nullable=False, comment="角色唯一编码")
+    status: Mapped[str] = mapped_column(
+        String(16),
+        default="active",
+        nullable=False,
+        comment="角色状态：active 启用，disabled 禁用",
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, nullable=False, comment="角色创建时间"
+    )
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime, default=utcnow, onupdate=utcnow, nullable=False
+        DateTime,
+        default=utcnow,
+        onupdate=utcnow,
+        nullable=False,
+        comment="角色最后更新时间",
     )
 
 
 class AdminMenu(Base):
     __tablename__ = "admin_menu"
-    __table_args__ = (Index("ix_admin_menu_parent_sort", "parent_id", "sort_order"),)
+    __table_args__ = (
+        Index("ix_admin_menu_parent_sort", "parent_id", "sort_order"),
+        {"comment": "后台菜单"},
+    )
 
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    id: Mapped[int] = mapped_column(
+        BigInteger, primary_key=True, autoincrement=True, comment="菜单主键 ID"
+    )
     parent_id: Mapped[int | None] = mapped_column(
         BigInteger,
         ForeignKey("admin_menu.id", ondelete="SET NULL"),
+        comment="父级菜单 ID；为空表示顶级菜单",
     )
-    name: Mapped[str] = mapped_column(String(64), nullable=False)
-    path: Mapped[str | None] = mapped_column(String(255))
-    component: Mapped[str | None] = mapped_column(String(255))
-    permission_path: Mapped[str | None] = mapped_column(String(255))
-    permission_method: Mapped[str | None] = mapped_column(String(16))
-    sort_order: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-    status: Mapped[str] = mapped_column(String(16), default="active", nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
+    name: Mapped[str] = mapped_column(String(64), nullable=False, comment="菜单名称")
+    path: Mapped[str | None] = mapped_column(String(255), comment="前端路由路径")
+    component: Mapped[str | None] = mapped_column(String(255), comment="前端页面组件路径")
+    permission_path: Mapped[str | None] = mapped_column(
+        String(255), comment="关联的 API 权限路径"
+    )
+    permission_method: Mapped[str | None] = mapped_column(
+        String(16), comment="关联的 API HTTP 方法"
+    )
+    sort_order: Mapped[int] = mapped_column(
+        Integer, default=0, nullable=False, comment="同级菜单排序值，值越小越靠前"
+    )
+    status: Mapped[str] = mapped_column(
+        String(16),
+        default="active",
+        nullable=False,
+        comment="菜单状态：active 启用，disabled 禁用",
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, nullable=False, comment="创建时间"
+    )
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime, default=utcnow, onupdate=utcnow, nullable=False
+        DateTime, default=utcnow, onupdate=utcnow, nullable=False, comment="最后更新时间"
     )
 
 
@@ -50,35 +85,67 @@ class CasbinRule(Base):
             "ptype", "v0", "v1", "v2", "v3", "v4", "v5", name="uq_casbin_rule"
         ),
         Index("ix_casbin_rule_ptype_v0", "ptype", "v0"),
+        {"comment": "Casbin 权限策略规则"},
     )
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    ptype: Mapped[str] = mapped_column(String(16, collation="ascii_bin"), nullable=False)
+    id: Mapped[int] = mapped_column(
+        Integer, primary_key=True, autoincrement=True, comment="策略规则主键 ID"
+    )
+    ptype: Mapped[str] = mapped_column(
+        String(16, collation="ascii_bin"),
+        nullable=False,
+        comment="Casbin 规则类型：p 表示权限策略，g 表示角色关系",
+    )
     v0: Mapped[str] = mapped_column(
-        String(255, collation="ascii_bin"), default="", nullable=False
+        String(255, collation="ascii_bin"),
+        default="",
+        nullable=False,
+        comment="规则字段 v0：策略主体或角色成员",
     )
     v1: Mapped[str] = mapped_column(
-        String(255, collation="ascii_bin"), default="", nullable=False
+        String(255, collation="ascii_bin"),
+        default="",
+        nullable=False,
+        comment="规则字段 v1：策略资源或目标角色",
     )
     v2: Mapped[str] = mapped_column(
-        String(255, collation="ascii_bin"), default="", nullable=False
+        String(255, collation="ascii_bin"),
+        default="",
+        nullable=False,
+        comment="规则字段 v2：策略操作",
     )
     v3: Mapped[str] = mapped_column(
-        String(255, collation="ascii_bin"), default="", nullable=False
+        String(255, collation="ascii_bin"),
+        default="",
+        nullable=False,
+        comment="规则扩展字段 v3",
     )
     v4: Mapped[str] = mapped_column(
-        String(255, collation="ascii_bin"), default="", nullable=False
+        String(255, collation="ascii_bin"),
+        default="",
+        nullable=False,
+        comment="规则扩展字段 v4",
     )
     v5: Mapped[str] = mapped_column(
-        String(255, collation="ascii_bin"), default="", nullable=False
+        String(255, collation="ascii_bin"),
+        default="",
+        nullable=False,
+        comment="规则扩展字段 v5",
     )
 
 
 class PolicyRevision(Base):
     __tablename__ = "policy_revision"
+    __table_args__ = {"comment": "Casbin 权限策略版本"}
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    version: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, comment="版本记录主键 ID")
+    version: Mapped[int] = mapped_column(
+        BigInteger, default=0, nullable=False, comment="当前策略版本号"
+    )
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime, default=utcnow, onupdate=utcnow, nullable=False
+        DateTime,
+        default=utcnow,
+        onupdate=utcnow,
+        nullable=False,
+        comment="策略版本最后更新时间",
     )

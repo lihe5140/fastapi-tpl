@@ -18,6 +18,11 @@ PERMISSION_RESOURCES = (
         "PATCH", "/api/v1/admin/accounts/{account_id}/status", "Enable or disable administrator"
     ),
     PermissionResource("DELETE", "/api/v1/admin/accounts/{account_id}", "Delete administrator"),
+    PermissionResource("GET", "/api/v1/admin/menus", "List menu tree"),
+    PermissionResource("POST", "/api/v1/admin/menus", "Create menu"),
+    PermissionResource("GET", "/api/v1/admin/menus/{menu_id}", "View menu"),
+    PermissionResource("PATCH", "/api/v1/admin/menus/{menu_id}", "Update menu"),
+    PermissionResource("DELETE", "/api/v1/admin/menus/{menu_id}", "Delete menu"),
     PermissionResource("GET", "/api/v1/admin/roles", "List roles"),
     PermissionResource("POST", "/api/v1/admin/roles", "Create role"),
     PermissionResource("GET", "/api/v1/admin/roles/{role_id}", "View role"),
