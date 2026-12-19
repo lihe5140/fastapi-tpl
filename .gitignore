@@ -9,4 +9,4 @@ env/.env.*
 requirements.local.txt
 *.log
 .DS_Store
-frontend-admin
+pages-templete
