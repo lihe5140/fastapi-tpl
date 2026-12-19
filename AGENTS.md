@@ -12,7 +12,7 @@ This repository is a single-company FastAPI and Ant Design Pro administration te
 
 ## Frontend
 
-- Work in `frontend-admin/`; use Node.js 22+ and pnpm as declared by `package.json`.
+- Work in `frontend-admin/`; use Node.js 22+ and pnpm 10.30.3 or newer. `package.json` declares minimum versions without pinning an exact pnpm release.
 - The admin UI uses Umi Max, Ant Design 6, and ProComponents. API requests go through `src/services/backend.ts` so access-token refresh and redirects stay consistent.
 - `src/services/ant-design-pro/` is generated; do not edit it manually. Use `src/pages-templete/` as a visual reference where useful; it is upstream reference material, not the active page implementation.
 - The backend supplies dynamic menu data while routes remain statically declared in `config/routes.ts`. Keep menu paths and static routes aligned.

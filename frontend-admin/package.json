@@ -1,7 +1,6 @@
 {
   "name": "fastapi-admin-template",
   "version": "0.1.0",
-  "packageManager": "pnpm@10.30.3",
   "private": true,
   "description": "Ant Design Pro admin frontend for the FastAPI template",
   "repository": "git+https://gitee.com/meetinglihe/fastapi-tpl.git",
@@ -111,7 +110,8 @@
     "postcss": "^8.5.23"
   },
   "engines": {
-    "node": ">=22.0.0"
+    "node": ">=22.0.0",
+    "pnpm": ">=10.30.3"
   },
   "create-umi": {
     "ignoreScript": [

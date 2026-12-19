@@ -23,12 +23,10 @@ dayjs.extend(relativeTime);
 
 import {
   AvatarDropdown,
-  DocLink,
   ErrorBoundary,
   Footer,
   LangDropdown,
   OfflineBanner,
-  VersionDropdown,
 } from '@/components';
 import type { AdminUser, BackendMenu } from '@/services/backend';
 import {
@@ -145,11 +143,7 @@ export const layout: RunTimeLayoutConfig = ({
   actionsRender: () => {
     const localeEnabled =
       (initialState?.settings as { locale?: boolean })?.locale !== false;
-    return [
-      <DocLink key="doc" />,
-      <VersionDropdown key="version" />,
-      localeEnabled && <LangDropdown key="lang" />,
-    ].filter(Boolean);
+    return localeEnabled ? [<LangDropdown key="lang" />] : [];
   },
   avatarProps: {
     title: initialState?.currentUser?.username,

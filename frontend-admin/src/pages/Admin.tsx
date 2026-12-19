@@ -50,7 +50,6 @@ type PermissionResource = {
 
 type ModuleConfig = {
   title: string;
-  description: string;
   endpoint: string;
   paginated?: boolean;
   searchable?: boolean;
@@ -65,7 +64,6 @@ type EditorState = {
 const modules: Record<string, ModuleConfig> = {
   '/admin/accounts': {
     title: '管理员账号',
-    description: '创建和维护后台管理员账号。角色成员关系在角色授权中管理。',
     endpoint: '/api/v1/admin/accounts',
     paginated: true,
     columns: [
@@ -96,7 +94,6 @@ const modules: Record<string, ModuleConfig> = {
   },
   '/admin/roles': {
     title: '角色管理',
-    description: '维护角色、管理员成员，以及角色可访问的 API 和菜单。',
     endpoint: '/api/v1/admin/roles',
     columns: [
       { title: '角色名称', dataIndex: 'name' },
@@ -118,7 +115,6 @@ const modules: Record<string, ModuleConfig> = {
   },
   '/admin/menus': {
     title: '菜单管理',
-    description: '维护菜单树及其关联的前端静态路由。',
     endpoint: '/api/v1/admin/menus',
     columns: [
       { title: '菜单名称', dataIndex: 'name' },
@@ -146,7 +142,6 @@ const modules: Record<string, ModuleConfig> = {
   },
   '/admin/policy-resources': {
     title: 'API 权限资源',
-    description: '查看系统中可分配给角色的 API 权限资源。',
     endpoint: '/api/v1/admin/policy-resources',
     columns: [
       {
@@ -166,7 +161,6 @@ const modules: Record<string, ModuleConfig> = {
   },
   '/admin/policies': {
     title: 'Casbin 策略',
-    description: '查看当前保存的 Casbin 权限规则和角色继承关系。',
     endpoint: '/api/v1/admin/policies',
     columns: [
       {
@@ -190,7 +184,6 @@ const modules: Record<string, ModuleConfig> = {
   },
   '/admin/logs/login': {
     title: '登录日志',
-    description: '按时间倒序查看管理员和用户登录事件。',
     endpoint: '/api/v1/admin/logs/login',
     paginated: true,
     searchable: true,
@@ -224,7 +217,6 @@ const modules: Record<string, ModuleConfig> = {
   },
   '/admin/logs/operation': {
     title: '操作日志',
-    description: '按时间倒序查看后台操作审计记录。',
     endpoint: '/api/v1/admin/logs/operation',
     paginated: true,
     searchable: true,
@@ -568,7 +560,7 @@ const Admin: React.FC = () => {
     : '';
 
   return (
-    <PageContainer content={config.description}>
+    <PageContainer title={false}>
       <ProTable<AdminRecord>
         actionRef={actionRef}
         columns={actionColumn ? [...columns, actionColumn] : columns}
