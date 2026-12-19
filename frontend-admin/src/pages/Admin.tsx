@@ -20,8 +20,16 @@ import {
   Tree,
 } from 'antd';
 import type { DataNode } from 'antd/es/tree';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { adminRequest, getAdminModuleData } from '@/services/backend';
+import { pageContainerAffixProps } from '@/utils/pageContainer';
+import './Admin.css';
 
 type AdminRecord = {
   id?: number | string;
@@ -277,8 +285,21 @@ function permissionKey(method: string, path: string): string {
   return JSON.stringify([method, path]);
 }
 
+const compactSearchQuery = '(max-width: 767px), (max-height: 620px)';
+
+function subscribeToCompactSearch(onChange: () => void) {
+  const media = window.matchMedia(compactSearchQuery);
+  media.addEventListener('change', onChange);
+  return () => media.removeEventListener('change', onChange);
+}
+
 const Admin: React.FC = () => {
   const { pathname } = useLocation();
+  const compactSearch = useSyncExternalStore(
+    subscribeToCompactSearch,
+    () => window.matchMedia(compactSearchQuery).matches,
+    () => false,
+  );
   const config = modules[pathname];
   const actionRef = useRef<ActionType | undefined>(undefined);
   const [editor, setEditor] = useState<EditorState>();
@@ -543,7 +564,13 @@ const Admin: React.FC = () => {
 
   if (!config) {
     return (
-      <PageContainer title="管理模块">未找到对应的管理模块。</PageContainer>
+      <PageContainer
+        title="管理模块"
+        fixedHeader
+        affixProps={pageContainerAffixProps}
+      >
+        未找到对应的管理模块。
+      </PageContainer>
     );
   }
 
@@ -560,16 +587,21 @@ const Admin: React.FC = () => {
     : '';
 
   return (
-    <PageContainer title={false}>
+    <PageContainer className="admin-table-page" title={false}>
       <ProTable<AdminRecord>
         actionRef={actionRef}
+        className="admin-table"
+        cardProps={{ className: 'admin-table-card' }}
+        tableClassName="admin-table-data"
         columns={actionColumn ? [...columns, actionColumn] : columns}
         rowKey={(record) =>
           String(record.id ?? record.code ?? record.path ?? record.username)
         }
         search={
           config.searchable
-            ? { labelWidth: 88, defaultCollapsed: false }
+            ? compactSearch
+              ? { filterType: 'light' }
+              : { labelWidth: 88, defaultCollapsed: false }
             : false
         }
         pagination={config.paginated ? { defaultPageSize: 20 } : false}
@@ -606,7 +638,7 @@ const Admin: React.FC = () => {
         options={{ density: true, setting: true }}
         cardBordered
         bordered={false}
-        scroll={{ x: 'max-content' }}
+        scroll={{ x: 'max-content', y: '100%' }}
         expandable={pathname === '/admin/menus' ? {} : undefined}
       />
 

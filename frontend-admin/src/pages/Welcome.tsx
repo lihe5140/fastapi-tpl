@@ -11,6 +11,7 @@ import React from 'react';
 import 'highlight.js/styles/github.css';
 import './Welcome.css';
 import './Welcome-dark.css';
+import { pageContainerAffixProps } from '@/utils/pageContainer';
 
 interface InfoCardProps {
   title: string;
@@ -153,6 +154,8 @@ const Welcome: React.FC = () => {
 
   return (
     <PageContainer
+      fixedHeader
+      affixProps={pageContainerAffixProps}
       title={
         <>
           {intl.formatMessage(

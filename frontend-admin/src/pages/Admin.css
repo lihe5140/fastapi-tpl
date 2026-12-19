@@ -1,0 +1,44 @@
+.ant-pro-layout-content:has(> .admin-table-page) {
+  overflow: clip;
+}
+
+.admin-table-page {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* 让每层容器都能收缩，将筛选区和工具栏之外的高度留给表格。 */
+.admin-table-page > .ant-pro-grid-content,
+.admin-table-page > .ant-pro-grid-content > .ant-pro-grid-content-children,
+.admin-table-page .ant-pro-page-container-children-container,
+.admin-table,
+.admin-table-card,
+.admin-table-card > .ant-pro-card-body,
+.admin-table-data,
+.admin-table-data > .ant-spin,
+.admin-table-data .ant-spin-container,
+.admin-table-data .ant-table,
+.admin-table-data .ant-table-container {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.admin-table-page > .ant-pro-page-container-warp-page-header,
+.admin-table > :not(.admin-table-card),
+.admin-table-card > .ant-pro-card-body > :not(.admin-table-data),
+.admin-table-data .ant-table-header,
+.admin-table-data .ant-table-pagination {
+  flex: none;
+}
+
+.admin-table-data .ant-table-body {
+  min-height: 0;
+  /* biome-ignore lint/complexity/noImportantStyles: 覆盖固定表头模式下的内联 overflow-y: scroll。 */
+  overflow-y: auto !important;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+}
