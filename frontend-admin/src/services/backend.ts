@@ -1,0 +1,171 @@
+import { history, request } from '@umijs/max';
+import type { RequestOptions } from '@@/plugin-request/request';
+
+const TOKEN_STORAGE_KEY = 'fastapi-template.admin-tokens';
+
+export type AdminTokens = {
+  access_token: string;
+  refresh_token: string;
+  token_type: string;
+  expires_in: number;
+};
+
+export type AdminUser = {
+  id: number;
+  username: string;
+  email: string | null;
+  mobile: string | null;
+  status: string;
+  last_login_at: string | null;
+  name: string;
+  access: 'admin';
+};
+
+export type BackendMenu = {
+  code: string;
+  name: string;
+  path?: string | null;
+  icon?: string | null;
+  target?: string | null;
+  hideChildrenInMenu?: boolean;
+  flatMenu?: boolean;
+  hideInBreadcrumb?: boolean;
+  children?: BackendMenu[];
+};
+
+type BackendRequestOptions = Omit<RequestOptions, 'headers'> & {
+  headers?: Record<string, string>;
+};
+
+let refreshInProgress: Promise<AdminTokens | undefined> | undefined;
+
+export function getAdminTokens(): AdminTokens | undefined {
+  if (typeof window === 'undefined') return undefined;
+  const stored = window.localStorage.getItem(TOKEN_STORAGE_KEY);
+  if (!stored) return undefined;
+
+  try {
+    return JSON.parse(stored) as AdminTokens;
+  } catch {
+    clearAdminTokens();
+    return undefined;
+  }
+}
+
+export function saveAdminTokens(tokens: AdminTokens): void {
+  window.localStorage.setItem(TOKEN_STORAGE_KEY, JSON.stringify(tokens));
+}
+
+export function clearAdminTokens(): void {
+  if (typeof window !== 'undefined') {
+    window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+  }
+}
+
+async function refreshAdminTokens(): Promise<AdminTokens | undefined> {
+  if (refreshInProgress) return refreshInProgress;
+  const currentTokens = getAdminTokens();
+  if (!currentTokens?.refresh_token) return undefined;
+
+  refreshInProgress = request<AdminTokens>('/api/v1/admin/auth/refresh', {
+    method: 'POST',
+    data: { refresh_token: currentTokens.refresh_token },
+    skipErrorHandler: true,
+  } as RequestOptions)
+    .then((tokens) => {
+      saveAdminTokens(tokens);
+      return tokens;
+    })
+    .catch(() => {
+      clearAdminTokens();
+      return undefined;
+    })
+    .finally(() => {
+      refreshInProgress = undefined;
+    });
+  return refreshInProgress;
+}
+
+async function requestBackend<T>(
+  url: string,
+  options: BackendRequestOptions = {},
+  retryAfterRefresh = true,
+): Promise<T> {
+  const tokens = getAdminTokens();
+  const headers = {
+    ...options.headers,
+    ...(tokens?.access_token
+      ? { Authorization: `Bearer ${tokens.access_token}` }
+      : {}),
+  };
+
+  try {
+    return await request<T>(url, {
+      ...options,
+      headers,
+      skipErrorHandler: true,
+    });
+  } catch (error) {
+    const status = (error as { response?: { status?: number } }).response?.status;
+    const isAuthenticationEndpoint =
+      url.endsWith('/auth/login') ||
+      url.endsWith('/auth/refresh') ||
+      url.endsWith('/auth/logout');
+    const unauthorized = status === 401 && !isAuthenticationEndpoint;
+    if (unauthorized && retryAfterRefresh && (await refreshAdminTokens())) {
+      return requestBackend<T>(url, options, false);
+    }
+    if (unauthorized && typeof window !== 'undefined') {
+      clearAdminTokens();
+      const { pathname, search, hash } = history.location;
+      const redirect = encodeURIComponent(pathname + search + hash);
+      window.location.replace(`/user/login?redirect=${redirect}`);
+    }
+    throw error;
+  }
+}
+
+export async function loginAdmin(
+  username: string,
+  password: string,
+): Promise<AdminTokens> {
+  const tokens = await request<AdminTokens>('/api/v1/admin/auth/login', {
+    method: 'POST',
+    data: { username, password },
+    skipErrorHandler: true,
+  });
+  saveAdminTokens(tokens);
+  return tokens;
+}
+
+export async function getCurrentAdmin(): Promise<AdminUser> {
+  const admin = await requestBackend<Omit<AdminUser, 'name' | 'access'>>(
+    '/api/v1/admin/auth/me',
+  );
+  return { ...admin, name: admin.username, access: 'admin' };
+}
+
+export async function getCurrentAdminMenus(): Promise<BackendMenu[]> {
+  return requestBackend<BackendMenu[]>('/api/v1/admin/menus/current');
+}
+
+export async function logoutAdmin(): Promise<void> {
+  const tokens = getAdminTokens();
+  try {
+    if (tokens) {
+      await requestBackend<void>('/api/v1/admin/auth/logout', {
+        method: 'POST',
+        data: { refresh_token: tokens.refresh_token },
+      });
+    }
+  } finally {
+    clearAdminTokens();
+  }
+}
+
+export async function getAdminModuleData<T>(
+  url: string,
+  params?: Record<string, string | number>,
+): Promise<T> {
+  return requestBackend<T>(url, { method: 'GET', params });
+}

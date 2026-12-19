@@ -1,13 +1,9 @@
-import {
-  LogoutOutlined,
-  SettingOutlined,
-  SkinOutlined,
-} from '@ant-design/icons';
+import { LogoutOutlined, SkinOutlined } from '@ant-design/icons';
 import { history, useModel } from '@umijs/max';
 import type { MenuProps } from 'antd';
 import { Spin } from 'antd';
 import React, { startTransition } from 'react';
-import { outLogin } from '@/services/ant-design-pro/api';
+import { logoutAdmin } from '@/services/backend';
 import HeaderDropdown from '../HeaderDropdown';
 
 type GlobalHeaderRightProps = {
@@ -15,11 +11,6 @@ type GlobalHeaderRightProps = {
 };
 
 const menuItems: MenuProps['items'] = [
-  {
-    key: 'settings',
-    icon: <SettingOutlined />,
-    label: '个人设置',
-  },
   {
     key: 'theme',
     icon: <SkinOutlined />,
@@ -37,17 +28,15 @@ const menuItems: MenuProps['items'] = [
 
 const loginOut = async () => {
   try {
-    await outLogin();
+    await logoutAdmin();
   } catch {
-    // Local logout has already cleared user state; redirect should still proceed.
+    // The local session is cleared even if the backend is unavailable.
   }
-  const { search, pathname } = window.location;
-  const urlParams = new URL(window.location.href).searchParams;
+  const { pathname } = window.location;
   const searchParams = new URLSearchParams({
-    redirect: pathname + search,
+    redirect: '/welcome',
   });
-  const redirect = urlParams.get('redirect');
-  if (window.location.pathname !== '/user/login' && !redirect) {
+  if (pathname !== '/user/login') {
     history.replace({
       pathname: '/user/login',
       search: searchParams.toString(),
@@ -66,7 +55,7 @@ export const AvatarDropdown: React.FC<GlobalHeaderRightProps> = ({
       startTransition(() => {
         setInitialState((s) => ({ ...s, currentUser: undefined }));
       });
-      loginOut();
+      void loginOut();
       return;
     }
     if (key === 'theme') {
