@@ -33,7 +33,7 @@ export default {
   'pages.404.buttonText': 'ホームに戻る',
   'pages.admin.subPage.title': 'このページは管理者のみが表示できます',
   'pages.admin.subPage.alertMessage':
-    'Umi uiがリリースされました。npm run uiを使用して体験してください。',
+    'Umi uiがリリースされました。pnpm run uiを使用して体験してください。',
   'pages.searchTable.createForm.newRule': '新しいルール',
   'pages.searchTable.updateForm.ruleConfig': 'ルール構成',
   'pages.searchTable.updateForm.basicConfig': '基本情報',

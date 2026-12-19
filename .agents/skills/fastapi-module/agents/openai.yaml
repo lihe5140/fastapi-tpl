@@ -1,0 +1,3 @@
+interface:
+  display_name: "FastAPI Module"
+  short_description: "Add and maintain FastAPI backend modules"

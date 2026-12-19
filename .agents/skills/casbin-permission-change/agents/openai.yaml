@@ -1,0 +1,3 @@
+interface:
+  display_name: "Casbin Permission Change"
+  short_description: "Change Casbin roles and permission rules"

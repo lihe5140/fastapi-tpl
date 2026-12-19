@@ -31,7 +31,7 @@ export default {
   'pages.404.buttonText': '返回首頁',
   'pages.admin.subPage.title': '這個頁面只有 admin 權限才能查看',
   'pages.admin.subPage.alertMessage':
-    'umi ui 現已發佈，歡迎使用 npm run ui 啓動體驗。',
+    'umi ui 現已發佈，歡迎使用 pnpm run ui 啓動體驗。',
   'pages.searchTable.createForm.newRule': '新建規則',
   'pages.searchTable.updateForm.ruleConfig': '規則配置',
   'pages.searchTable.updateForm.basicConfig': '基本信息',

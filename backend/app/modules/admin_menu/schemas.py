@@ -6,6 +6,15 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 MenuType = Literal["catalog", "menu", "link"]
 
 
+def _normalize_menu_name(value: str) -> str:
+    normalized = value.strip()
+    if not normalized:
+        raise ValueError("菜单名称不能为空")
+    if not any("\u4e00" <= character <= "\u9fff" for character in normalized):
+        raise ValueError("菜单名称必须包含中文")
+    return normalized
+
+
 def _strip_optional_text(value: str | None) -> str | None:
     if value is None:
         return None
@@ -38,7 +47,7 @@ class AdminMenuCreate(BaseModel):
         pattern=r"^[A-Za-z][A-Za-z0-9_.:-]*$",
         description="稳定菜单编码；建议与前端静态路由 name 对应",
     )
-    name: str = Field(min_length=1, max_length=64, description="菜单显示名称")
+    name: str = Field(min_length=1, max_length=64, description="菜单中文显示名称")
     parent_id: int | None = Field(
         default=None, ge=1, description="父级菜单 ID；为空表示顶级菜单"
     )
@@ -82,10 +91,7 @@ class AdminMenuCreate(BaseModel):
     @field_validator("name")
     @classmethod
     def normalize_name(cls, value: str) -> str:
-        normalized = value.strip()
-        if not normalized:
-            raise ValueError("菜单名称不能为空")
-        return normalized
+        return _normalize_menu_name(value)
 
     @field_validator("path", "icon", "external_url", "component", "permission_path")
     @classmethod
@@ -115,7 +121,9 @@ class AdminMenuUpdate(BaseModel):
         pattern=r"^[A-Za-z][A-Za-z0-9_.:-]*$",
         description="稳定菜单编码，建议与前端静态路由 name 对应",
     )
-    name: str | None = Field(default=None, min_length=1, max_length=64, description="菜单显示名称")
+    name: str | None = Field(
+        default=None, min_length=1, max_length=64, description="菜单中文显示名称"
+    )
     parent_id: int | None = Field(
         default=None, ge=1, description="父级菜单 ID；为空表示顶级菜单"
     )
@@ -163,10 +171,7 @@ class AdminMenuUpdate(BaseModel):
     def normalize_name(cls, value: str | None) -> str | None:
         if value is None:
             return None
-        normalized = value.strip()
-        if not normalized:
-            raise ValueError("菜单名称不能为空")
-        return normalized
+        return _normalize_menu_name(value)
 
     @field_validator("path", "icon", "external_url", "component", "permission_path")
     @classmethod
@@ -185,7 +190,7 @@ class AdminMenuResponse(BaseModel):
     id: int = Field(description="菜单主键 ID")
     code: str = Field(description="稳定菜单编码")
     parent_id: int | None = Field(description="父级菜单 ID；为空表示顶级菜单")
-    name: str = Field(description="菜单显示名称")
+    name: str = Field(description="菜单中文显示名称")
     path: str | None = Field(description="前端静态路由路径")
     icon: str | None = Field(description="Ant Design 图标名称")
     menu_type: str = Field(description="菜单类型：catalog、menu 或 link")

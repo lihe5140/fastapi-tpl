@@ -52,7 +52,7 @@ OpenAPI 文档：<http://127.0.0.1:8000/docs>
 - 用户邮箱/手机号密码注册、登录、刷新、退出、当前账号：`/api/v1/app/auth/*`
 - 用户本人资料读取和更新：`/api/v1/app/profile`
 - 管理员角色、Casbin `g` 角色绑定、`p` API/菜单权限及代码权限资源清单：`/api/v1/admin/*`
-- 管理员账号创建/禁用、登录日志和操作审计查询：`/api/v1/admin/accounts`、`/api/v1/admin/logs/*`
+- 管理员账号创建/启停/软删除、登录日志和操作审计查询：`/api/v1/admin/accounts`、`/api/v1/admin/logs/*`
 - 两套独立 JWT 签发配置和 Refresh Token 表；Refresh Token 轮换、重放检测和登录审计
 - Casbin 策略版本写入 MySQL，Redis Pub/Sub 快速通知，多实例定期从 MySQL 校准
 
@@ -62,7 +62,7 @@ OpenAPI 文档：<http://127.0.0.1:8000/docs>
 
 前端路由和页面组件仍由 Ant Design Pro 的静态路由配置维护；后台菜单只提供导航数据，不下发或动态加载组件。菜单 `name` 是中文显示名称，`code` 是 Casbin 菜单授权使用的稳定编码，`path` 应与前端静态路由路径一致。`GET /api/v1/admin/menus/current` 会按管理员所属角色的 Casbin `MENU` 策略过滤菜单，并返回 `name`、`path`、`icon`、`children`、`target`、`hideChildrenInMenu`、`flatMenu` 和 `hideInBreadcrumb` 等 ProLayout 菜单字段。
 
-当前 `frontend-admin` 仍使用模板 Mock 登录，尚未携带后端 JWT 调用此接口；前端正式接入时，需要先切换到管理员登录接口，再在 ProLayout 的 `menu.request` 中请求当前菜单。ProLayout 的远程菜单仍需与前端已配置的静态路由路径对应。
+`frontend-admin` 使用管理员登录接口获取 JWT，并在 ProLayout 的 `menu.request` 中请求当前菜单。管理员账号、角色、菜单维护页面调用本后端管理 API；前端静态路由仍需与菜单配置中的路径对应。
 
 菜单授权通过 `GET/PUT /api/v1/admin/roles/{role_id}/menus` 查询和整体替换，策略写入 `casbin_rule` 的 `p` 规则，操作值为 `MENU`；API 权限仍使用 HTTP 方法作为操作值，两类授权共用策略表但不会互相覆盖。现有菜单迁移时会获得 `legacy_menu_{id}` 编码，可在菜单编辑接口中改成静态路由编码，原角色菜单授权会随编码迁移。完成升级后，首次超级管理员账号可见全部启用且可见的菜单。
 

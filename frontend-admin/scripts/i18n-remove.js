@@ -1,6 +1,6 @@
 /**
  * i18n 移除脚本 - 将国际化的文本替换为中文，移除 i18n 相关代码
- * 执行 npm run i18n-remove 运行此脚本
+ * 执行 pnpm run i18n-remove 运行此脚本
  *
  * 此操作不可逆，会执行以下变更：
  * - 读取 src/locales/zh-CN 的翻译映射
@@ -587,7 +587,7 @@ function main() {
 
   console.log('\n========================================');
   console.log('  i18n 移除完成！');
-  console.log('  请运行 npm install 并检查代码');
+  console.log('  请运行 pnpm install 并检查代码');
   console.log('========================================');
 }
 

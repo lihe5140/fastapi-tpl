@@ -23,7 +23,7 @@
 ```bash
 git clone --depth 1 https://github.com/ant-design/ant-design-pro.git my-project
 cd my-project
-npm install
+pnpm install
 ```
 
 The project offers two modes:
@@ -35,8 +35,8 @@ Switch to simple mode:
 
 ```bash
 git add -A && git commit -m "chore: save before simple"  # Commit first to allow revert
-npm run simple                                             # Remove demo pages and unused deps
-npm install                                                # Update dependencies
+pnpm run simple                                             # Remove demo pages and unused deps
+pnpm install                                                # Update dependencies
 ```
 
 > 💡 Start with full mode to learn the project structure, then switch to simple mode for development.
@@ -66,30 +66,30 @@ npm install                                                # Update dependencies
 
 | Command | Description |
 |---------|-------------|
-| `npm start` | Start dev server (UMI_ENV=dev, with Mock) |
-| `npm run dev` | Start dev server (UMI_ENV=dev, no Mock) |
-| `npm run start:no-mock` | Start without Mock |
-| `npm run start:pre` | Pre-production environment |
-| `npm run start:test` | Test environment |
-| `npm run build` | Build for production |
-| `npm run preview` | Preview built output (run `npm run build` first, port 8000) |
-| `npm run preview:build` | Build and preview (port 8000) |
-| `npm run deploy` | Build and deploy to GitHub Pages |
-| `npm run analyze` | Analyze bundle size |
-| `npm run lint` | Lint (Biome + TypeScript) |
-| `npm run biome` | Auto-fix with Biome |
-| `npm test` | Run tests |
-| `npm run test:coverage` | Test with coverage |
-| `npm run test:update` | Update test snapshots |
-| `npm run tsc` | Type check without emitting |
-| `npm run i18n-remove` | Remove i18n wrappers (locale=zh-CN) |
-| `npm run record` | Record request data for login scene |
-| `npm run openapi` | Generate API code from OpenAPI schema |
-| `npm run simple` | Strip demo pages and unused deps |
+| `pnpm start` | Start dev server (UMI_ENV=dev, with Mock) |
+| `pnpm run dev` | Start dev server (UMI_ENV=dev, no Mock) |
+| `pnpm run start:no-mock` | Start without Mock |
+| `pnpm run start:pre` | Pre-production environment |
+| `pnpm run start:test` | Test environment |
+| `pnpm run build` | Build for production |
+| `pnpm run preview` | Preview built output (run `pnpm run build` first, port 8000) |
+| `pnpm run preview:build` | Build and preview (port 8000) |
+| `pnpm run deploy` | Build and deploy to GitHub Pages |
+| `pnpm run analyze` | Analyze bundle size |
+| `pnpm run lint` | Lint (Biome + TypeScript) |
+| `pnpm run biome` | Auto-fix with Biome |
+| `pnpm test` | Run tests |
+| `pnpm run test:coverage` | Test with coverage |
+| `pnpm run test:update` | Update test snapshots |
+| `pnpm run tsc` | Type check without emitting |
+| `pnpm run i18n-remove` | Remove i18n wrappers (locale=zh-CN) |
+| `pnpm run record` | Record request data for login scene |
+| `pnpm run openapi` | Generate API code from OpenAPI schema |
+| `pnpm run simple` | Strip demo pages and unused deps |
 
 > 💡 `UMI_ENV` switches environment configs, mapping to different proxy rules in `config/proxy.ts`.
 
-> 💡 `npm run simple` removes demo pages (dashboard, form, list etc.) and unused dependencies (plots, etc.), replacing with minimal routes. Ideal for starting from scratch. **Commit your code first so you can revert if needed.**
+> 💡 `pnpm run simple` removes demo pages (dashboard, form, list etc.) and unused dependencies (plots, etc.), replacing with minimal routes. Ideal for starting from scratch. **Commit your code first so you can revert if needed.**
 
 **Build tool:** This project uses [utoopack](https://github.com/utooland/utoo) (a next-gen bundler powered by Turbopack) as the default build tool, configured via the `utoopack` field in `config/config.ts`. utoopack is Webpack-compatible and supports `module.rules` for custom loaders.
 
@@ -283,7 +283,7 @@ await request('/api/users', { method: 'POST', data: { name: 'test' } });
 **OpenAPI code generation:**
 
 ```bash
-npm run openapi
+pnpm run openapi
 ```
 
 Auto-generates API calling code under `src/services/` based on `config/oneapi.json`.
@@ -441,9 +441,9 @@ Use SettingDrawer in dev mode to switch themes in real-time.
 **Jest testing:**
 
 ```bash
-npm test                    # Run all tests
-npm run test:coverage       # With coverage report
-npm run test:update         # Update snapshots
+pnpm test                    # Run all tests
+pnpm run test:coverage       # With coverage report
+pnpm run test:update         # Update snapshots
 ```
 
 Test files go next to the component, named `*.test.ts(x)`.
@@ -474,14 +474,14 @@ export default {
 };
 ```
 
-> 💡 Use `MOCK=none` to skip mock and proxy to backend: `npm run start:no-mock`.
+> 💡 Use `MOCK=none` to skip mock and proxy to backend: `pnpm run start:no-mock`.
 
 → See [umi Testing](https://umijs.org/en-US/docs/guides/test), [umi Mock](https://umijs.org/en-US/docs/guides/mock)
 
 ## FAQ
 
 **Q: How to disable Mock?**
-`npm run start:no-mock` or `cross-env MOCK=none max dev`
+`pnpm run start:no-mock` or `cross-env MOCK=none max dev`
 
 **Q: How to change the primary color?**
 Edit `colorPrimary` in `config/defaultSettings.ts`. Use SettingDrawer for live preview in dev mode.
@@ -495,15 +495,15 @@ Create a file in `src/models/` exporting a custom Hook, then use `useModel('file
 **Q: How to upgrade the project?**
 First, install the pro-upgrade skill into your project:
 ```bash
-npx skills add ant-design/ant-design-pro
+pnpm dlx skills add ant-design/ant-design-pro
 ```
 Then run `/pro-upgrade` in Claude Code at the project root — AI will auto-diff the latest template and assist your upgrade (deps, config, code patterns, etc.), with conservative handling for ambiguous merges. For other AI assistants, paste the content of `.claude/skills/pro-upgrade/SKILL.md` to them.
 
 **Q: How to deploy?**
-`npm run build` generates `dist/`. Deploy to any static file server. Set `publicPath` for non-root deployments. `npm run deploy` builds and publishes to GitHub Pages automatically (pushes to gh-pages branch).
+`pnpm run build` generates `dist/`. Deploy to any static file server. Set `publicPath` for non-root deployments. `pnpm run deploy` builds and publishes to GitHub Pages automatically (pushes to gh-pages branch).
 
 **Q: How to use OpenAPI code generation?**
-1. Configure `openAPI` in `config/config.ts` 2. Run `npm run openapi` 3. Code is auto-generated under `src/services/`
+1. Configure `openAPI` in `config/config.ts` 2. Run `pnpm run openapi` 3. Code is auto-generated under `src/services/`
 
 → See [umi FAQ](https://umijs.org/en-US/docs/introduce/faq)
 
@@ -551,7 +551,7 @@ Then run `/pro-upgrade` in Claude Code at the project root — AI will auto-diff
 ```bash
 # 1. Edit OpenAPI config: config/oneapi.json
 # 2. Run generation (overwrites src/services/ant-design-pro/)
-npm run openapi
+pnpm run openapi
 # 3. Never edit generated code manually — modify oneapi.json and regenerate
 ```
 
@@ -559,8 +559,8 @@ npm run openapi
 
 ```bash
 git add -A && git commit -m "chore: save before simple"  # Must commit first
-npm run simple                                              # Irreversible
-npm install                                                 # Update dependencies
+pnpm run simple                                              # Irreversible
+pnpm install                                                 # Update dependencies
 ```
 
 ## AI Skills (Claude Code)
@@ -580,8 +580,8 @@ What it does:
 1. Clones the latest Pro template
 2. Classifies framework vs. business files
 3. Merges dependency updates, config changes, and code pattern migrations
-4. Runs `npx antd lint` to catch antd-specific issues
-5. Verifies with `npm run lint && npm run build`
+4. Runs `pnpm exec antd lint` to catch antd-specific issues
+5. Verifies with `pnpm run lint && pnpm run build`
 
 ### `/antd` — Ant Design CLI Helper
 
@@ -593,11 +593,11 @@ Query antd component APIs, debug issues, lint for deprecated usage, and assist m
 ```
 
 Key commands available:
-- `npx antd info <Component>` — props, types, version info
-- `npx antd demo <Component> <demo>` — working code examples
-- `npx antd lint ./src` — check for deprecated/problematic usage
-- `npx antd migrate <from> <to>` — migration checklist between versions
-- `npx antd doc <Component>` — full component documentation
+- `pnpm exec antd info <Component>` — props, types, version info
+- `pnpm exec antd demo <Component> <demo>` — working code examples
+- `pnpm exec antd lint ./src` — check for deprecated/problematic usage
+- `pnpm exec antd migrate <from> <to>` — migration checklist between versions
+- `pnpm exec antd doc <Component>` — full component documentation
 
 ### Installation & Updates
 
@@ -606,19 +606,19 @@ Key commands available:
 To get the latest skill definitions (or add them to an existing project):
 
 ```bash
-npx skills add ant-design/ant-design-pro
+pnpm dlx skills add ant-design/ant-design-pro
 ```
 
 For other AI assistants (Cursor, etc.), paste the content of `.claude/skills/pro-upgrade/SKILL.md` or `.claude/skills/antd/SKILL.md` into the assistant's context.
 
 ## Constraints & Gotchas
 
-- **`src/services/ant-design-pro/`** is auto-generated code. Do NOT edit manually. Modify `config/oneapi.json` and run `npm run openapi` to regenerate.
-- **`npm run simple` is irreversible**: It deletes demo pages and unused dependencies. Always commit before running.
+- **`src/services/ant-design-pro/`** is auto-generated code. Do NOT edit manually. Modify `config/oneapi.json` and run `pnpm run openapi` to regenerate.
+- **`pnpm run simple` is irreversible**: It deletes demo pages and unused dependencies. Always commit before running.
 - **`.umi` temp directory**: `src/.umi` is auto-generated by Umi. Delete it and restart the dev server if you encounter unexpected behavior.
 - **Biome over ESLint**: This project uses Biome for linting and formatting. Do not install ESLint or Prettier plugins.
 - **Commit convention**: Must follow [Conventional Commits](https://www.conventionalcommits.org/) (e.g., `feat:`, `fix:`, `chore:`).
-- **`npx antd lint ./src`**: Must pass with zero errors and warnings before committing.
+- **`pnpm exec antd lint ./src`**: Must pass with zero errors and warnings before committing.
 - **Mock priority**: `mock/` directory for global mocks, `src/pages/**/_mock.ts` for page-level mocks. Both are auto-registered by Umi.
 - **Styling priority**: Tailwind (layout) > antd-style (theme tokens) > CSS Modules (component styles) > Less (legacy global styles only).
 - **Path aliases**: `@/*` → `./src/*`, `@@/*` → `./src/.umi/*`

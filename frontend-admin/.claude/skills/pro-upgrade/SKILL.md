@@ -7,11 +7,11 @@ description: >
 allowed-tools:
   - Bash(git clone *)
   - Bash(diff *)
-  - Bash(npm install)
-  - Bash(npm run lint*)
-  - Bash(npm run build*)
-  - Bash(npm run tsc*)
-  - Bash(npx antd *)
+  - Bash(pnpm install)
+  - Bash(pnpm run lint*)
+  - Bash(pnpm run build*)
+  - Bash(pnpm run tsc*)
+  - Bash(pnpm exec antd *)
   - Bash(rm -rf /tmp/ant-design-pro-upgrade*)
   - Read
   - Edit
@@ -65,7 +65,7 @@ Separate the user's project files into **framework files** (Pro-owned, rarely cu
 | `biome.json` or `biome.jsonc` | linter config |
 | `.husky/` | git hooks |
 | `commitlint.config.*` | commit lint config |
-| `src/services/ant-design-pro/` | auto-generated — do NOT manually edit; regenerate with `npm run openapi` |
+| `src/services/ant-design-pro/` | auto-generated — do NOT manually edit; regenerate with `pnpm run openapi` |
 
 **Business files** — preserve these, only adjust imports/APIs if needed:
 
@@ -104,21 +104,21 @@ Apply changes with these rules:
 - Never rewrite business logic, restructure components, or change styling approaches unless the old approach is broken.
 
 **Auto-generated files:**
-- `src/services/ant-design-pro/`: do NOT edit. Tell the user to run `npm run openapi` after upgrade.
+- `src/services/ant-design-pro/`: do NOT edit. Tell the user to run `pnpm run openapi` after upgrade.
 
 ### Step 5 — Antd-specific migration checks
 
 Run these commands to catch antd API changes:
 
 ```bash
-npx antd env --format json
-npx antd lint ./src --format json --only deprecated
+pnpm exec antd env --format json
+pnpm exec antd lint ./src --format json --only deprecated
 ```
 
 If the user is upgrading across major antd versions, also run:
 
 ```bash
-npx antd migrate <current_major> <target_major> --format json
+pnpm exec antd migrate <current_major> <target_major> --format json
 ```
 
 Detect the current major version from the user's `package.json` and the target from the template's.
@@ -128,15 +128,15 @@ Address any findings by updating the flagged code.
 ### Step 6 — Install and verify
 
 ```bash
-npm install
-npm run lint
-npm run build
+pnpm install
+pnpm run lint
+pnpm run build
 ```
 
 Fix any errors. Common post-upgrade issues:
-- Type errors from changed APIs → check `npx antd info <Component>` for current APIs
-- New lint rules from Biome config changes → run `npm run biome` to auto-fix
-- Missing peer dependencies → check `npm install` warnings
+- Type errors from changed APIs → check `pnpm exec antd info <Component>` for current APIs
+- New lint rules from Biome config changes → run `pnpm run biome` to auto-fix
+- Missing peer dependencies → check `pnpm install` warnings
 
 ### Step 7 — Cleanup and summarize
 
@@ -153,7 +153,7 @@ Output a summary of all changes made, grouped by category:
 5. **Manual review needed** — anything you're unsure about or that requires user action
 
 Remind the user to:
-- Run `npm run openapi` if they use the auto-generated API services
+- Run `pnpm run openapi` if they use the auto-generated API services
 - Test their application thoroughly
 - Commit the changes
 

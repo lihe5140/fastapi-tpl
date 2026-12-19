@@ -31,7 +31,7 @@ export default {
   'pages.404.buttonText': 'প্রধান পাতায় ফিরে যান',
   'pages.admin.subPage.title': 'এই পৃষ্ঠাটি কেবল অ্যাডমিন দ্বারা দেখা যাবে',
   'pages.admin.subPage.alertMessage':
-    'UMI UI এখন প্রকাশিত হয়েছে, অভিজ্ঞতা শুরু করতে npm run ui ব্যবহার করতে স্বাগতম।',
+    'UMI UI এখন প্রকাশিত হয়েছে, অভিজ্ঞতা শুরু করতে pnpm run ui ব্যবহার করতে স্বাগতম।',
   'pages.searchTable.createForm.newRule': 'নতুন বিধি',
   'pages.searchTable.updateForm.ruleConfig': 'বিধি কনফিগারেশন',
   'pages.searchTable.updateForm.basicConfig': 'মৌলিক তথ্য',

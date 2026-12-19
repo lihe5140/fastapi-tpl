@@ -1,0 +1,37 @@
+# Repository guidance
+
+This repository is a single-company FastAPI and Ant Design Pro administration template. It has no tenant model. `department_id` is reserved for future use. MySQL and Redis are local development dependencies; Redis is required by the backend.
+
+## Backend
+
+- Work in `backend/`; use Python 3.12 and `uv` (`uv run`, `uv pip`).
+- Follow the existing async FastAPI, SQLAlchemy 2, Pydantic, and module router/service/schema/model patterns.
+- Database schema changes require an Alembic migration. Keep SQLAlchemy column comments and Pydantic field descriptions in Chinese.
+- Add or update registered API permission resources when adding protected endpoints. Mutations must retain operation audit logging and policy revision/reload behavior where applicable.
+- Use `backend/run.sh` for local commands. `reset` drops and recreates development data; never target a non-development database.
+
+## Frontend
+
+- Work in `frontend-admin/`; use Node.js 22+ and pnpm as declared by `package.json`.
+- The admin UI uses Umi Max, Ant Design 6, and ProComponents. API requests go through `src/services/backend.ts` so access-token refresh and redirects stay consistent.
+- `src/services/ant-design-pro/` is generated; do not edit it manually. Use `src/pages-templete/` as a visual reference where useful; it is upstream reference material, not the active page implementation.
+- The backend supplies dynamic menu data while routes remain statically declared in `config/routes.ts`. Keep menu paths and static routes aligned.
+- Run `pnpm run tsc`, `pnpm run biome:lint`, `pnpm run test`, and `pnpm run build` for frontend verification when relevant.
+
+## Versions and releases
+
+- `VERSION`, `backend/pyproject.toml`, and `frontend-admin/package.json` share the same template version.
+- Keep `frontend-admin/pnpm-lock.yaml` in sync with `package.json`. Backend dependency pins in `backend/requirements.txt` are generated from `pyproject.toml` and are not the template release version.
+- For schema changes, provide a forward migration and document upgrade/rollback implications. Preserve user-owned README or business changes unless the task explicitly requires changing them.
+
+## Project Skills
+
+Repository Skills live in `.agents/skills/` and are available to Codex when this repository is the workspace:
+
+Invoke one by name in Codex, for example `$fastapi-module` or `$casbin-permission-change`.
+
+- [fastapi-module](.agents/skills/fastapi-module/SKILL.md): backend feature and database changes.
+- [antd-pro-page](.agents/skills/antd-pro-page/SKILL.md): frontend pages, navigation, and API interactions.
+- [casbin-permission-change](.agents/skills/casbin-permission-change/SKILL.md): roles, Casbin rules, API grants, and menu grants.
+- [verify-change](.agents/skills/verify-change/SKILL.md): select and report focused checks.
+- [release-upgrade](.agents/skills/release-upgrade/SKILL.md): template versions, dependency upgrades, and downstream migrations.

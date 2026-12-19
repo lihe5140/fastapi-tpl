@@ -33,7 +33,7 @@ export default {
   'pages.404.buttonText': 'Voltar à página inicial',
   'pages.admin.subPage.title': 'Esta página só pode ser vista pelo Admin',
   'pages.admin.subPage.alertMessage':
-    'O Umi ui foi lançado, bem-vindo ao usar o npm run ui para iniciar a experiência.',
+    'O Umi ui foi lançado, bem-vindo ao usar o pnpm run ui para iniciar a experiência.',
   'pages.searchTable.createForm.newRule': 'Neva Regra',
   'pages.searchTable.updateForm.ruleConfig': 'Configuração de Regra',
   'pages.searchTable.updateForm.basicConfig': 'Informação básica',

@@ -32,7 +32,7 @@ export default {
   'pages.404.buttonText': 'بازگشت به صفحه اصلی',
   'pages.admin.subPage.title': 'این صفحه فقط توسط مدیر قابل مشاهده است',
   'pages.admin.subPage.alertMessage':
-    'رابط کاربری Umi اکنون منتشر شده است ، برای شروع تجربه استفاده از npm run ui خوش آمدید.',
+    'رابط کاربری Umi اکنون منتشر شده است ، برای شروع تجربه استفاده از pnpm run ui خوش آمدید.',
   'pages.searchTable.createForm.newRule': 'قانون جدید',
   'pages.searchTable.updateForm.ruleConfig': 'پیکربندی قانون',
   'pages.searchTable.updateForm.basicConfig': 'اطلاعات اولیه',

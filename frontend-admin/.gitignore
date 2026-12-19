@@ -16,7 +16,6 @@ yarn-error.log
 
 /coverage
 .idea
-yarn.lock
 *bak
 .vscode
 
@@ -33,6 +32,9 @@ functions/*
 # umi
 .umi
 .umi-production
+
+# package manager
+package-lock.json
 .umi-test
 .umi-undefined
 .turbopack

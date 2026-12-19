@@ -89,14 +89,14 @@ cd myapp
 ### 安装依赖
 
 ```bash
-npm install
+pnpm install
 ```
 
 ### 开发
 
 ```bash
 # 启动开发服务器（默认为完整版）
-npm start
+pnpm start
 ```
 
 ### 精简为简单版本
@@ -104,7 +104,7 @@ npm start
 本项目默认包含所有区块。如果你需要一个最小化的版本，运行：
 
 ```bash
-npm run simple
+pnpm run simple
 ```
 
 这将会：
@@ -118,7 +118,7 @@ npm run simple
 ### 构建
 
 ```bash
-npm run build
+pnpm run build
 ```
 
 更多信息请参考 [使用文档](./docs/cheatsheet.zh-CN.md)。
@@ -142,7 +142,7 @@ npm run build
 /antd
 ```
 
-> 💡 如果你的项目是从本仓库克隆的，这些 skill 已经内置，无需额外安装。如需获取最新 skill 定义，可以从模板拉取更新或运行 `npx skills add ant-design/ant-design-pro` 刷新。
+> 💡 如果你的项目是从本仓库克隆的，这些 skill 已经内置，无需额外安装。如需获取最新 skill 定义，可以从模板拉取更新或运行 `pnpm dlx skills add ant-design/ant-design-pro` 刷新。
 
 ## 支持环境
 

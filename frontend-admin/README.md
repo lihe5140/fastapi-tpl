@@ -90,14 +90,14 @@ cd myapp
 ### Installation
 
 ```bash
-npm install
+pnpm install
 ```
 
 ### Development
 
 ```bash
 # Start development server (full version by default)
-npm start
+pnpm start
 ```
 
 ### Simplify to Simple Version
@@ -105,7 +105,7 @@ npm start
 This project includes all blocks by default. If you need a minimal version, run:
 
 ```bash
-npm run simple
+pnpm run simple
 ```
 
 This will:
@@ -119,7 +119,7 @@ This will:
 ### Build
 
 ```bash
-npm run build
+pnpm run build
 ```
 
 ## AI Skills (Claude Code)
@@ -141,7 +141,7 @@ This project ships with two built-in [Claude Code Skills](https://docs.anthropic
 /antd
 ```
 
-> 💡 If your project was cloned from this repo, these skills are already included — no installation needed. To get the latest skill definitions, pull the updates from the template or run `npx skills add ant-design/ant-design-pro` to refresh them.
+> 💡 If your project was cloned from this repo, these skills are already included — no installation needed. To get the latest skill definitions, pull the updates from the template or run `pnpm dlx skills add ant-design/ant-design-pro` to refresh them.
 
 ## Browsers support
 

@@ -169,3 +169,10 @@ export async function getAdminModuleData<T>(
 ): Promise<T> {
   return requestBackend<T>(url, { method: 'GET', params });
 }
+
+export async function adminRequest<T>(
+  url: string,
+  options: BackendRequestOptions,
+): Promise<T> {
+  return requestBackend<T>(url, options);
+}

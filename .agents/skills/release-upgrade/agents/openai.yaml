@@ -1,0 +1,3 @@
+interface:
+  display_name: "Release Upgrade"
+  short_description: "Plan releases and safe template upgrades"

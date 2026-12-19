@@ -19,7 +19,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'npm start',
+    command: 'pnpm start',
     url: 'http://localhost:8000',
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

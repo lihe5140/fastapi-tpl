@@ -32,7 +32,7 @@ export default {
   'pages.404.buttonText': 'Kembali ke halaman utama',
   'pages.admin.subPage.title': 'Halaman ini hanya dapat dilihat oleh admin',
   'pages.admin.subPage.alertMessage':
-    'umi ui telah dirilis, silahkan gunakan npm run ui untuk memulai pengalaman.',
+    'umi ui telah dirilis, silahkan gunakan pnpm run ui untuk memulai pengalaman.',
   'pages.searchTable.createForm.newRule': 'Aturan baru',
   'pages.searchTable.updateForm.ruleConfig': 'Konfigurasi aturan',
   'pages.searchTable.updateForm.basicConfig': 'Informasi dasar',

@@ -1,6 +1,6 @@
 /**
  * 精简脚本 - 将完整版精简为简单版
- * 执行 npm run simple 运行此脚本
+ * 执行 pnpm run simple 运行此脚本
  *
  * 此操作不可逆，会删除以下内容：
  * - 页面目录：dashboard, form, list/basic-list, list/card-list, list/search, profile, result, exception, account, user/register, user/register-result
@@ -157,7 +157,7 @@ function main() {
 
   console.log('\n========================================');
   console.log('  精简完成！');
-  console.log('  请运行 npm install 更新依赖');
+  console.log('  请运行 pnpm install 更新依赖');
   console.log('========================================');
 }
 
