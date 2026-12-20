@@ -18,6 +18,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    config_locked_keys: list[str] = Field(default_factory=list, description="部署锁定的配置键")
     avatar_dir: Path = BACKEND_ROOT / "var" / "avatars"
     app_name: str = "FastAPI Template"
     environment: str = "dev"

@@ -4,6 +4,7 @@ import { Divider } from 'antd';
 import { createStyles } from 'antd-style';
 import React from 'react';
 
+import type { PublicSettings } from '@/services/backend';
 import { brand } from '../../../config/brand';
 
 const getRepoUrl = () => {
@@ -61,14 +62,16 @@ const useStyles = createStyles(({ token, css }) => ({
   `,
 }));
 
-const Footer: React.FC = () => {
+const Footer: React.FC<{ config?: PublicSettings }> = ({ config }) => {
   const { styles } = useStyles();
   const year = new Date().getFullYear();
 
   return (
     <div className={styles.footer}>
       <div className={styles.copyright}>
-        {brand.name} &copy; {year}
+        {config?.copyright || `${config?.system_name || brand.name} © ${year}`}
+        {config?.icp_number && <span> · {config.icp_number}</span>}
+        {config?.police_number && <span> · {config.police_number}</span>}
       </div>
       <div className={styles.meta}>
         <span className={styles.group}>

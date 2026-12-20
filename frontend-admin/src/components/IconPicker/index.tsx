@@ -93,7 +93,7 @@ export default function IconPicker({
           background: token.colorBgContainer,
         }}
       >
-        {value && menuIcons[value]}
+        {value && Object.hasOwn(menuIcons, value) && menuIcons[value]}
         <span
           style={{
             flex: 1,

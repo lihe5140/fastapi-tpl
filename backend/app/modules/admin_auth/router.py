@@ -51,8 +51,8 @@ async def login(
     request: Request,
     session: DBSession,
 ) -> TokenResponse:
-    await enforce_login_rate_limit(request, f"admin:{body.username}")
-    tokens = await admin_login(session, request, body.username, body.password)
+    limits = await enforce_login_rate_limit(request, f"admin:{body.username}", session)
+    tokens = await admin_login(session, request, body.username, body.password, limits)
     await clear_login_rate_limit(request, f"admin:{body.username}")
     return TokenResponse(**tokens)
 
@@ -123,7 +123,7 @@ async def change_password(
     admin: CurrentAdmin,
     session: DBSession,
 ) -> None:
-    await enforce_login_rate_limit(request, f"admin-password:{admin.id}")
+    await enforce_login_rate_limit(request, f"admin-password:{admin.id}", session)
     await session.refresh(admin, with_for_update=True)
     if not verify_password(body.current_password, admin.password_hash):
         raise HTTPException(status_code=400, detail="当前密码错误")

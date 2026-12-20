@@ -10,6 +10,8 @@ from app.modules.admin_auth.service import (
     rotate_refresh_token,
     user_login,
 )
+from app.modules.system_config.registry import USER
+from app.modules.system_config.service import runtime_values
 from app.modules.user_auth.dependencies import CurrentUser
 from app.modules.user_auth.models import UserProfile
 from app.modules.user_auth.schemas import (
@@ -35,9 +37,10 @@ async def register(
     request: Request,
     session: DBSession,
 ) -> TokenResponse:
-    if not request.app.state.settings.user_registration_enabled:
+    config = await runtime_values(request, session, USER)
+    if not config["registration_enabled"]:
         raise HTTPException(status_code=403, detail="User registration is disabled")
-    await enforce_login_rate_limit(request, f"register:{body.identifier}")
+    await enforce_login_rate_limit(request, f"register:{body.identifier}", session)
     tokens = await register_user(
         session,
         request,
@@ -60,7 +63,7 @@ async def login(
     request: Request,
     session: DBSession,
 ) -> TokenResponse:
-    await enforce_login_rate_limit(request, f"user:{body.identifier}")
+    await enforce_login_rate_limit(request, f"user:{body.identifier}", session)
     tokens = await user_login(session, request, body.identifier, body.password)
     await clear_login_rate_limit(request, f"user:{body.identifier}")
     return TokenResponse(**tokens)

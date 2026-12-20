@@ -1,6 +1,10 @@
 import hashlib
 
 from fastapi import HTTPException, Request, status
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.modules.system_config.registry import SECURITY, Security
+from app.modules.system_config.service import runtime_values
 
 _INCREMENT_WITH_TTL = """
 local current = redis.call('INCR', KEYS[1])
@@ -9,8 +13,10 @@ return current
 """
 
 
-async def enforce_login_rate_limit(request: Request, identifier: str) -> None:
-    settings = request.app.state.settings
+async def enforce_login_rate_limit(
+    request: Request, identifier: str, session: AsyncSession
+) -> Security:
+    settings = Security.model_validate(await runtime_values(request, session, SECURITY))
     redis = request.app.state.redis
     ip = request.client.host if request.client else "unknown"
     digest = hashlib.sha256(f"{ip}:{identifier.casefold()}".encode()).hexdigest()
@@ -28,6 +34,7 @@ async def enforce_login_rate_limit(request: Request, identifier: str) -> None:
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Too many login attempts",
         )
+    return settings
 
 
 async def clear_login_rate_limit(request: Request, identifier: str) -> None:

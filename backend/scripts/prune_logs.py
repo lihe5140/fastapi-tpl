@@ -10,15 +10,24 @@ from sqlalchemy import delete, func, select
 from app.core.config import get_settings
 from app.core.time import china_now
 from app.database.session import SessionFactory, engine
+from app.modules.system_config.registry import LOG
+from app.modules.system_config.service import effective, overrides
 from app.modules.system_log.models import LoginLog, OperationLog
 
 
 async def prune(apply: bool) -> None:
-    cutoff = china_now() - timedelta(days=get_settings().audit_retention_days)
+    now = china_now()
+    cutoffs = {}
     counts = {}
     try:
         async with SessionFactory.begin() as session:
-            for model in (LoginLog, OperationLog):
+            config = effective(get_settings(), LOG, await overrides(session, LOG))
+            for model, key in [
+                (LoginLog, "login_retention_days"),
+                (OperationLog, "operation_retention_days"),
+            ]:
+                cutoff = now - timedelta(days=config[key])
+                cutoffs[model.__tablename__] = cutoff.isoformat()
                 expired = model.created_at < cutoff
                 if apply:
                     result = await session.execute(delete(model).where(expired))
@@ -27,7 +36,7 @@ async def prune(apply: bool) -> None:
                     counts[model.__tablename__] = await session.scalar(
                         select(func.count()).select_from(model).where(expired)
                     )
-        print(json.dumps({"applied": apply, "cutoff_utc": cutoff.isoformat(), "rows": counts}))
+        print(json.dumps({"applied": apply, "cutoffs_china_time": cutoffs, "rows": counts}))
     finally:
         await engine.dispose()
 

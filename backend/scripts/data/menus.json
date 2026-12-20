@@ -87,6 +87,32 @@
     "sort_order": 20
   },
   {
+    "code": "settings",
+    "name": "系统配置",
+    "path": "/settings",
+    "icon": "control",
+    "menu_type": "catalog",
+    "sort_order": 15
+  },
+  {
+    "code": "settings.parameters",
+    "parent_code": "settings",
+    "name": "参数设置",
+    "path": "/settings/parameters",
+    "icon": "setting",
+    "menu_type": "menu",
+    "sort_order": 10
+  },
+  {
+    "code": "settings.dictionaries",
+    "parent_code": "settings",
+    "name": "数据字典",
+    "path": "/settings/dictionaries",
+    "icon": "book",
+    "menu_type": "menu",
+    "sort_order": 20
+  },
+  {
     "code": "assets",
     "name": "资产登记",
     "path": "/assets",

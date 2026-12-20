@@ -1,5 +1,8 @@
 # 部署、升级与恢复
 
+升级到 0008_system_config 前，请核对[配置范围、权限同步与回退步骤](system_config.md)。
+升级到 0009_dictionary 时，请核对[字典菜单、权限及回退影响](data_dictionary.md#升级与回退)。
+
 ## 首次生产部署
 
 以下示例使用 Linux、Nginx、systemd、MySQL 8 和 Redis。假设发布目录为 `/srv/admin/current`，服务账号为 `adminapp`。给该账号读取代码和配置的权限，在 MySQL 中预建专用数据库。配置文件放在发布目录之外，例如 `/etc/admin/app.env`，以数据库迁移账号执行一次迁移，服务运行时使用业务账号。

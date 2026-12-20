@@ -142,6 +142,24 @@ export async function loginAdmin(
   return tokens;
 }
 
+export type PublicSettings = {
+  system_name: string;
+  login_title: string;
+  login_description: string;
+  footer_enabled: boolean;
+  copyright: string;
+  icp_number: string;
+  police_number: string;
+};
+
+export function getPublicSettings() {
+  return request<PublicSettings>('/api/v1/public/settings', {
+    method: 'GET',
+    timeout: 3000,
+    skipErrorHandler: true,
+  });
+}
+
 export async function getCurrentAdmin(): Promise<AdminUser> {
   const admin = await requestBackend<Omit<AdminUser, 'name' | 'access'>>(
     '/api/v1/admin/auth/me',

@@ -18,11 +18,16 @@ import {
   OfflineBanner,
 } from '@/components';
 import ExceptionResult from '@/components/ExceptionResult';
-import type { AdminUser, BackendMenu } from '@/services/backend';
+import type {
+  AdminUser,
+  BackendMenu,
+  PublicSettings,
+} from '@/services/backend';
 import {
   getAdminTokens,
   getCurrentAdmin,
   getCurrentAdminMenus,
+  getPublicSettings,
 } from '@/services/backend';
 import { isLayoutLocaleEnabled, usesBreadcrumbActions } from '@/utils/layout';
 import defaultSettings from '../config/defaultSettings';
@@ -90,6 +95,7 @@ export async function getInitialState(): Promise<{
   fetchUserInfo?: () => Promise<AdminUser | undefined>;
   settingDrawerOpen?: boolean;
   menuRevision?: number;
+  publicSettings?: PublicSettings;
 }> {
   const fetchUserInfo = async () => {
     if (!getAdminTokens()) return undefined;
@@ -104,12 +110,22 @@ export async function getInitialState(): Promise<{
     settings.layout = 'side';
     settings.footerRender = false;
   }
+  const publicSettings = await getPublicSettings().catch(() => undefined);
+  if (publicSettings) {
+    if (publicSettings.system_name) settings.title = publicSettings.system_name;
+    settings.footerRender = publicSettings.footer_enabled ? undefined : false;
+  }
   const { pathname } = history.location;
   const isPublicPage =
     pathname === loginPath || /^\/exception\/(403|404|500)\/?$/.test(pathname);
 
   if (isPublicPage) {
-    return { fetchUserInfo, settings, settingDrawerOpen: false };
+    return {
+      fetchUserInfo,
+      settings,
+      publicSettings,
+      settingDrawerOpen: false,
+    };
   }
 
   const currentUser = await fetchUserInfo();
@@ -117,6 +133,7 @@ export async function getInitialState(): Promise<{
 
   return {
     fetchUserInfo,
+    publicSettings,
     currentUser,
     settings,
     settingDrawerOpen: false,
@@ -223,7 +240,9 @@ export const layout: RunTimeLayoutConfig = ({
   ),
   ...initialState?.settings,
   footerRender:
-    initialState?.settings?.footerRender === false ? false : () => <Footer />,
+    initialState?.settings?.footerRender === false
+      ? false
+      : () => <Footer config={initialState?.publicSettings} />,
 });
 
 export const request: RequestConfig = {

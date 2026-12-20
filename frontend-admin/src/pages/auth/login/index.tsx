@@ -1,6 +1,6 @@
 import { LockOutlined, UserOutlined } from '@ant-design/icons';
 import { LoginForm, ProFormText } from '@ant-design/pro-components';
-import { SelectLang } from '@umijs/max';
+import { SelectLang, useModel } from '@umijs/max';
 import { Alert } from 'antd';
 import { createStyles } from 'antd-style';
 import React, { useState } from 'react';
@@ -71,6 +71,8 @@ function getSafeRedirect(): string {
 
 const LoginPage: React.FC = () => {
   const { styles } = useStyles();
+  const { initialState } = useModel('@@initialState');
+  const config = initialState?.publicSettings;
   const [error, setError] = useState<string>();
 
   const onFinish = async (values: { username: string; password: string }) => {
@@ -107,7 +109,8 @@ const LoginPage: React.FC = () => {
         <LoginForm<{ username: string; password: string }>
           contentStyle={{ maxWidth: '100%' }}
           logo={<img alt={brand.name} src={brand.logo} />}
-          title={brand.loginTitle}
+          title={config?.login_title || config?.system_name || brand.loginTitle}
+          subTitle={config?.login_description || undefined}
           submitter={{ searchConfig: { submitText: '登录' } }}
           onFinish={onFinish}
         >
@@ -141,7 +144,7 @@ const LoginPage: React.FC = () => {
           />
         </LoginForm>
       </div>
-      <Footer />
+      {config?.footer_enabled !== false && <Footer config={config} />}
     </div>
   );
 };

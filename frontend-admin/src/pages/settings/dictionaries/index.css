@@ -1,0 +1,74 @@
+.dict-page .ant-pro-page-container-children-container {
+  padding: 0 16px 16px;
+}
+.dict-page.ant-pro-page-container .ant-pro-page-container-warp-page-header {
+  padding: 12px 16px;
+}
+.dict-layout {
+  display: grid;
+  grid-template-columns: minmax(255px, 22%) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  overflow-wrap: anywhere;
+}
+.dict-layout > .ant-card {
+  min-width: 0;
+}
+.dict-layout > .ant-card > .ant-card-body {
+  padding: 16px;
+}
+.dict-list {
+  margin-top: 12px;
+  max-height: calc(100vh - 250px);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.dict-list button {
+  cursor: pointer;
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin-bottom: 4px;
+}
+.dict-list button:hover {
+  background: var(--ant-color-fill-secondary, rgba(127, 127, 127, 0.1));
+}
+.dict-list button[aria-pressed="true"] {
+  background: var(--ant-color-primary-bg, rgba(22, 119, 255, 0.09));
+  color: var(--ant-color-primary, #1677ff);
+}
+.dict-layout small {
+  display: block;
+  opacity: 0.72;
+  font-size: 12px;
+  margin-top: 2px;
+}
+.dict-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.dict-heading strong {
+  font-size: 16px;
+}
+.dict-layout .ant-table .ant-tag {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 900px) {
+  .dict-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dict-list {
+    max-height: 180px;
+  }
+}

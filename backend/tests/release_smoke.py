@@ -44,6 +44,136 @@ def login(username, password):
     return call("POST", prefix + "/auth/login", data=dict(username=username, password=password))
 
 
+def check_dictionaries(root, token, role_path):
+    types = prefix + "/dict-types"
+    items = prefix + "/dict-items"
+    options = prefix + "/dictionaries/"
+    group = {"name": "测试字典", "code": "test_numeric", "value_type": "integer"}
+    call("GET", types, status=401)
+    call(
+        "PATCH",
+        role_path,
+        token=root,
+        data={"permissions": [{"menu_code": "settings.dictionaries", "actions": ["view"]}]},
+    )
+    call("GET", types, token=token)
+    call("POST", types, token=token, data=group, status=403)
+    call("GET", options + "test_numeric", token=token, status=403)
+    created = call("POST", types, token=root, data=group, status=201)
+    call("POST", types, token=root, data=group, status=409)
+    path = f"{types}/{created['id']}"
+    data = {"dict_type_id": created["id"], "label": "零", "value": 0, "is_default": True}
+    call("POST", items, token=root, data={**data, "value": "0"}, status=422)
+    first = call("POST", items, token=root, data=data, status=201)
+    call("POST", items, token=root, data=data, status=409)
+    call("DELETE", path, token=root, status=409)
+    second = call("POST", items, token=root, data={**data, "label": "一", "value": 1}, status=201)
+    rows = call("GET", path + "/items", token=token)
+    assert [r["is_default"] for r in rows] == [False, True]
+    call(
+        "PATCH",
+        role_path,
+        token=root,
+        data={"permissions": [{"menu_code": "assets", "actions": ["dictionary"]}]},
+    )
+    call("GET", types, token=token, status=403)
+    assert [r["value"] for r in call("GET", options + "test_numeric", token=token)] == [0, 1]
+    call("PATCH", items + "/" + str(second["id"]), token=root, data={"status": "disabled"})
+    batch = call(
+        "POST", options + "batch", token=token, data={"codes": ["test_numeric", "unknown"]}
+    )
+    assert batch["unknown"] == [] and [r["value"] for r in batch["test_numeric"]] == [0]
+    call("PATCH", path, token=root, data={"status": "disabled"})
+    assert call("GET", options + "test_numeric", token=token) == []
+    for item in (first, second):
+        call("DELETE", items + "/" + str(item["id"]), token=root, status=204)
+    call("DELETE", path, token=root, status=204)
+
+
+def check_settings(root, token, role_path):
+    base = prefix + "/settings/groups"
+    history = prefix + "/settings/history?group="
+    public = "/api/v1/public/settings"
+    original = call("GET", public)
+    assert "registration_enabled" not in original and "login_rate_limit" not in original
+    call("GET", base, token=token, status=403)
+    call(
+        "PATCH",
+        role_path,
+        token=root,
+        data={
+            "permissions": [
+                {"menu_code": "settings.parameters", "actions": ["basic_edit", "history"]}
+            ]
+        },
+    )
+    assert [g["code"] for g in call("GET", base, token=token)] == ["basic"]
+    basic = base + "/basic"
+    user = base + "/user"
+    call("GET", user, token=token, status=403)
+    call("GET", history + "user", token=token, status=403)
+    call(
+        "PUT",
+        user,
+        token=token,
+        data={"revision": 0, "values": {"registration_enabled": True}},
+        status=403,
+    )
+    call("POST", user + "/reset", token=token, data={"revision": 0}, status=403)
+    call("PUT", basic, token=token, data={"revision": 0, "values": {"unknown": 1}}, status=422)
+    data = {"revision": 0, "values": {"system_name": "测试系统", "footer_enabled": True}}
+    result = call("PUT", basic, token=token, data=data)
+    assert result["revision"] == 1
+    assert call("GET", public)["system_name"] == "测试系统"
+    call("PUT", basic, token=token, data=data, status=409)
+    call("POST", basic + "/reset", token=token, data={"revision": 1}, status=403)
+    call("POST", basic + "/reset", token=root, data={"revision": 1})
+    assert call("GET", public) == original
+    changes = call("GET", history + "basic", token=token)
+    assert changes["total"] == 2 and changes["items"][0]["operation"] == "reset"
+    call(
+        "PUT",
+        base + "/security",
+        token=root,
+        data={"revision": 0, "values": {"admin_login_max_failures": 0}},
+        status=422,
+    )
+    call(
+        "PUT",
+        user,
+        token=root,
+        data={"revision": 0, "values": {"registration_enabled": "true"}},
+        status=422,
+    )
+    security = base + "/security"
+    limits = call(
+        "PUT", security, token=root, data={"revision": 0, "values": {"login_rate_limit": 1}}
+    )
+    probe = {"username": f"probe{os.getpid()}", "password": "Probe-test-only"}
+    for expected in (401, 429):
+        call("POST", prefix + "/auth/login", data=probe, status=expected)
+    call("POST", security + "/reset", token=root, data={"revision": limits["revision"]})
+    old = call("GET", user, token=root)
+    for enabled in [False, True]:
+        old = call(
+            "PUT",
+            user,
+            token=root,
+            data={"revision": old["revision"], "values": {"registration_enabled": enabled}},
+        )
+        call(
+            "POST",
+            "/api/v1/app/auth/register",
+            data={
+                "identity_type": "email",
+                "identifier": "config-reader@example.com",
+                "password": "Config-test-only",
+            },
+            status=200 if enabled else 403,
+        )
+    call("POST", user + "/reset", token=root, data={"revision": old["revision"]})
+
+
 def check_delegation(root, roles, user, operator):
     """The account editor and role editor must enforce delegation on the server."""
     accounts = prefix + "/accounts"
@@ -163,6 +293,8 @@ def check_delegation(root, roles, user, operator):
     call("GET", policies, token=token, status=403)
     call("POST", resources + "/sync", token=token, status=403)
 
+    check_settings(root, token, role_path)
+    check_dictionaries(root, token, role_path)
     menus = prefix + "/menus"
     catalog = {"name": "测试目录", "menu_type": "catalog", "code": "test_catalog"}
     parent = call("POST", menus, token=root, status=201, data=catalog)

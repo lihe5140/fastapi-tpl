@@ -17,6 +17,7 @@ from app.core.security import (
 from app.core.time import china_now
 from app.modules.admin_auth.models import AdminAccount, AdminRefreshToken
 from app.modules.admin_policy.membership import has_active_role
+from app.modules.system_config.registry import Security
 from app.modules.system_log.service import add_login_log
 from app.modules.user_auth.models import UserAccount, UserAuthIdentity, UserRefreshToken
 
@@ -68,6 +69,7 @@ async def admin_login(
     request: Request,
     username: str,
     password: str,
+    limits: Security,
 ) -> dict[str, str | int]:
     now = china_now()
     admin = await session.scalar(
@@ -111,10 +113,8 @@ async def admin_login(
 
     if not verify_password(password, admin.password_hash):
         admin.failed_login_count += 1
-        if admin.failed_login_count >= request.app.state.settings.admin_login_max_failures:
-            admin.locked_until = now + timedelta(
-                minutes=request.app.state.settings.admin_login_lock_minutes
-            )
+        if admin.failed_login_count >= limits.admin_login_max_failures:
+            admin.locked_until = now + timedelta(minutes=limits.admin_login_lock_minutes)
         add_login_log(
             session,
             request,

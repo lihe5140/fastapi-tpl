@@ -32,12 +32,14 @@ from app.database.models import (  # noqa: F401
 from app.database.session import SessionFactory, engine
 from app.modules.admin_policy.manager import PolicyManager
 from app.modules.admin_policy.resources import discover_resources, initialize_resources
+from app.modules.system_config.registry import validate_groups
 
 logger = logging.getLogger("fastapi_template")
 
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    validate_groups(settings)
     logging.basicConfig(
         level=settings.log_level.upper(),
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
