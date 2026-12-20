@@ -115,3 +115,11 @@ WHERE version_num = '0005_accounts_assets';
 在 `backend/` 执行 `./run.sh upgrade`，同时更新前后端并重启。迁移只将编码为 `admin.permissions`、路径为 `/admin/permissions`、名称为“开发工具”的顶级目录改名为“权限管理”，保留菜单 ID 和已有授权。定制过名称、路径或层级的实例请手动核对。
 
 回退时执行 `.venv/bin/alembic downgrade 0004_role_remark`，切回旧版前后端和环境配置。降级会将匹配上述编码和路径且名为“权限管理”的顶级目录改回“开发工具”。若此前自行使用了同名目录，请按备份恢复名称。
+
+## 0006_china_time 中国标准时间
+
+项目 MySQL 连接的会话时区为 `+08:00`，不修改服务器全局配置。应用使用 `china_now()` 写入北京时间。独立数据库客户端如需让 `NOW()` 返回北京时间，可在当前连接执行 `SET SESSION time_zone = '+08:00';`。
+
+升级前停止服务和定时任务，备份数据库并确认原有时间按 UTC 存储。在 `backend/` 执行 `./run.sh upgrade` 后启动新版服务。迁移会将模板 13 张表的 DATETIME 值统一加 8 小时，包括登录锁定、令牌过期和日志时间。空值保持不变。自定义业务表不在转换范围内。若曾手动调整过数据或混用时区，请先核对并还原为 UTC，避免重复偏移。
+
+回退时停止写入，执行 `.venv/bin/alembic downgrade 0005_permission_menu` 将上述字段减 8 小时，再启动旧版服务。

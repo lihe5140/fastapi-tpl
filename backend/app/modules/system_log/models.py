@@ -4,7 +4,7 @@ from sqlalchemy import BigInteger, DateTime, Index, String, Text
 from sqlalchemy.dialects.mysql import JSON
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.core.time import utcnow
+from app.core.time import china_now
 from app.database.base import Base
 
 
@@ -35,7 +35,7 @@ class LoginLog(Base):
     ip: Mapped[str | None] = mapped_column(String(45), comment="客户端 IP 地址")
     user_agent: Mapped[str | None] = mapped_column(String(512), comment="客户端 User-Agent")
     created_at: Mapped[datetime] = mapped_column(
-        DateTime, default=utcnow, nullable=False, comment="登录事件发生时间"
+        DateTime, default=china_now, nullable=False, comment="登录事件发生时间"
     )
 
 
@@ -74,5 +74,5 @@ class OperationLog(Base):
     result: Mapped[str] = mapped_column(String(16), nullable=False, comment="操作结果")
     error_message: Mapped[str | None] = mapped_column(Text, comment="错误信息")
     created_at: Mapped[datetime] = mapped_column(
-        DateTime, default=utcnow, nullable=False, comment="操作发生时间"
+        DateTime, default=china_now, nullable=False, comment="操作发生时间"
     )

@@ -14,7 +14,7 @@ from app.core.security import (
     hash_refresh_token,
     verify_password,
 )
-from app.core.time import utcnow
+from app.core.time import china_now
 from app.modules.admin_auth.models import AdminAccount, AdminRefreshToken
 from app.modules.admin_policy.membership import has_active_role
 from app.modules.system_log.service import add_login_log
@@ -44,7 +44,7 @@ async def _issue_tokens(
         account_id=account_id,
         token_hash=hash_refresh_token(raw_refresh),
         token_family=token_family or str(uuid4()),
-        expires_at=utcnow() + timedelta(days=refresh_days),
+        expires_at=china_now() + timedelta(days=refresh_days),
         created_ip=request.client.host if request.client else None,
         user_agent=request.headers.get("user-agent", "")[:512] or None,
     )
@@ -69,7 +69,7 @@ async def admin_login(
     username: str,
     password: str,
 ) -> dict[str, str | int]:
-    now = utcnow()
+    now = china_now()
     admin = await session.scalar(
         select(AdminAccount)
         .where(AdminAccount.username == username, AdminAccount.deleted_at.is_(None))
@@ -248,7 +248,7 @@ async def user_login(
         await session.commit()
         raise HTTPException(status_code=401, detail="Invalid identifier or password")
 
-    user.last_login_at = utcnow()
+    user.last_login_at = china_now()
     user.last_login_ip = request.client.host if request.client else None
     result, _ = await _issue_tokens(session, request, account_type="user", account_id=user.id)
     add_login_log(
@@ -287,7 +287,7 @@ async def rotate_refresh_token(
     if current is None:
         raise HTTPException(status_code=401, detail="Invalid refresh token")
 
-    now = utcnow()
+    now = china_now()
     if current.revoked_at is not None:
         await session.execute(
             update(token_model)
@@ -374,7 +374,7 @@ async def revoke_refresh_token(
         .with_for_update()
     )
     if row and row.account_id == account_id and row.revoked_at is None:
-        row.revoked_at = utcnow()
+        row.revoked_at = china_now()
         add_login_log(
             session,
             request,
@@ -394,5 +394,5 @@ async def revoke_admin_sessions(session: AsyncSession, account: AdminAccount) ->
     await session.execute(
         update(AdminRefreshToken)
         .where(AdminRefreshToken.account_id == account.id, AdminRefreshToken.revoked_at.is_(None))
-        .values(revoked_at=utcnow())
+        .values(revoked_at=china_now())
     )

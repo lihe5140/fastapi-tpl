@@ -3,7 +3,7 @@ from datetime import date, datetime
 from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.core.time import utcnow
+from app.core.time import china_now
 from app.database.base import Base
 
 
@@ -27,7 +27,7 @@ class UserAccount(Base):
         comment="账号状态：active 启用，disabled 禁用",
     )
     registered_at: Mapped[datetime] = mapped_column(
-        DateTime, default=utcnow, nullable=False, comment="用户注册时间"
+        DateTime, default=china_now, nullable=False, comment="用户注册时间"
     )
     last_login_at: Mapped[datetime | None] = mapped_column(
         DateTime, comment="最近一次登录时间"
@@ -36,12 +36,12 @@ class UserAccount(Base):
         String(45), comment="最近一次登录 IP 地址"
     )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime, default=utcnow, nullable=False, comment="账号创建时间"
+        DateTime, default=china_now, nullable=False, comment="账号创建时间"
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime,
-        default=utcnow,
-        onupdate=utcnow,
+        default=china_now,
+        onupdate=china_now,
         nullable=False,
         comment="账号最后更新时间",
     )
@@ -78,12 +78,12 @@ class UserAuthIdentity(Base):
     )
     provider: Mapped[str | None] = mapped_column(String(32), comment="身份认证提供方")
     created_at: Mapped[datetime] = mapped_column(
-        DateTime, default=utcnow, nullable=False, comment="身份记录创建时间"
+        DateTime, default=china_now, nullable=False, comment="身份记录创建时间"
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime,
-        default=utcnow,
-        onupdate=utcnow,
+        default=china_now,
+        onupdate=china_now,
         nullable=False,
         comment="身份记录最后更新时间",
     )
@@ -111,12 +111,12 @@ class UserProfile(Base):
     birthday: Mapped[date | None] = mapped_column(comment="用户出生日期")
     signature: Mapped[str | None] = mapped_column(String(255), comment="用户个性签名")
     created_at: Mapped[datetime] = mapped_column(
-        DateTime, default=utcnow, nullable=False, comment="资料创建时间"
+        DateTime, default=china_now, nullable=False, comment="资料创建时间"
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime,
-        default=utcnow,
-        onupdate=utcnow,
+        default=china_now,
+        onupdate=china_now,
         nullable=False,
         comment="资料最后更新时间",
     )
@@ -155,7 +155,7 @@ class UserRefreshToken(Base):
         comment="轮换后新令牌记录 ID",
     )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime, default=utcnow, nullable=False, comment="令牌创建时间"
+        DateTime, default=china_now, nullable=False, comment="令牌创建时间"
     )
     created_ip: Mapped[str | None] = mapped_column(
         String(45), comment="创建令牌时的客户端 IP"

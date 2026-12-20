@@ -6,7 +6,7 @@ from getpass import getpass
 from sqlalchemy import select
 
 from app.core.security import hash_password
-from app.core.time import utcnow
+from app.core.time import china_now
 from app.database.session import SessionFactory, engine
 from app.modules.admin_auth.models import AdminAccount
 from app.modules.admin_policy.models import AdminRole, CasbinRule, PolicyRevision
@@ -42,7 +42,7 @@ async def create_admin(username: str, password: str, requested_role_code: str | 
             username=username,
             password_hash=hash_password(password),
             status="active",
-            password_changed_at=utcnow(),
+            password_changed_at=china_now(),
         )
         session.add(admin)
         await session.flush()
@@ -102,7 +102,10 @@ async def main() -> None:
     if not 1 <= len(args.username) <= 64:
         raise SystemExit("Username must contain between 1 and 64 characters.")
     if args.role_code and not re.fullmatch(r"[a-z][a-z0-9_]{1,63}", args.role_code):
-        raise SystemExit("Role code must start with a lowercase letter and use lowercase letters, digits, or underscores.")
+        raise SystemExit(
+            "Role code must start with a lowercase letter and use lowercase letters, "
+            "digits, or underscores."
+        )
     password = getpass("Password (minimum 8 characters): ")
     confirm = getpass("Confirm password: ")
     if len(password) < 8:

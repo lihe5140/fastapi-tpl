@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 
 from app.core.rate_limit import clear_login_rate_limit, enforce_login_rate_limit
 from app.core.security import hash_password, verify_password
-from app.core.time import utcnow
+from app.core.time import china_now
 from app.database.dependencies import DBSession
 from app.modules.admin_auth.dependencies import CurrentAdmin
 from app.modules.admin_auth.models import AdminAccount
@@ -112,7 +112,7 @@ async def change_password(
     if body.current_password == body.new_password:
         raise HTTPException(status_code=400, detail="新密码须与当前密码不同")
     admin.password_hash = hash_password(body.new_password)
-    admin.password_changed_at = utcnow()
+    admin.password_changed_at = china_now()
     admin.must_change_password = False
     await revoke_admin_sessions(session, admin)
     add_operation_log(

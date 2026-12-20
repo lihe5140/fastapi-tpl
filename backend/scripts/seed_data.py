@@ -44,7 +44,10 @@ async def seed_data(*, fresh_install: bool = False) -> None:
                 from app.modules.admin_auth.models import AdminAccount
                 for model in (AdminAccount, AdminRole, AdminMenu, CasbinRule):
                     if await session.scalar(select(model.id).limit(1)) is not None:
-                        raise SystemExit("首次安装要求空的账号、角色、菜单和策略表；升级请执行 Alembic 迁移")
+                        raise SystemExit(
+                            "首次安装要求空的账号、角色、菜单和策略表；"
+                            "升级请执行 Alembic 迁移"
+                        )
             roles = {
                 role.code: role
                 for role in (await session.scalars(select(AdminRole))).all()

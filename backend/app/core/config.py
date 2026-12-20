@@ -81,7 +81,7 @@ class Settings(BaseSettings):
             host=self.database_host,
             port=self.database_port,
             database=self.database_name,
-            query={"charset": "utf8mb4"},
+            query={"charset": "utf8mb4", "init_command": "SET SESSION time_zone = '+08:00'"},
         )
 
 

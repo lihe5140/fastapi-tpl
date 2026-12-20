@@ -2,6 +2,7 @@
 
 import json
 import os
+from datetime import UTC, datetime, timedelta
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -174,6 +175,10 @@ def main():
     with open("../VERSION") as version:
         assert call("GET", "/openapi.json")["info"]["version"] == version.read().strip()
     root = login("smoke_owner", "Owner-test-only")["access_token"]
+    owner = call("GET", prefix + "/auth/me", token=root)
+    login_time = datetime.fromisoformat(owner["last_login_at"])
+    beijing_now = datetime.now(UTC).replace(tzinfo=None) + timedelta(hours=8)
+    assert abs(beijing_now - login_time) < timedelta(minutes=1)
     menus = {item["code"]: item for item in call("GET", prefix + "/menus/current", token=root)}
     assert menus["admin.logs"]["name"] == "审计日志"
     assert [item["code"] for item in menus["admin.logs"]["children"]] == [

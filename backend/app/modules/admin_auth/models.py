@@ -12,7 +12,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.core.time import utcnow
+from app.core.time import china_now
 from app.database.base import Base
 
 
@@ -60,12 +60,12 @@ class AdminAccount(Base):
         DateTime, comment="账号锁定截止时间"
     )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime, default=utcnow, nullable=False, comment="账号创建时间"
+        DateTime, default=china_now, nullable=False, comment="账号创建时间"
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime,
-        default=utcnow,
-        onupdate=utcnow,
+        default=china_now,
+        onupdate=china_now,
         nullable=False,
         comment="账号最后更新时间",
     )
@@ -97,12 +97,12 @@ class AdminProfile(Base):
     position: Mapped[str | None] = mapped_column(String(64), comment="管理员岗位")
     avatar: Mapped[str | None] = mapped_column(String(512), comment="管理员头像地址")
     created_at: Mapped[datetime] = mapped_column(
-        DateTime, default=utcnow, nullable=False, comment="资料创建时间"
+        DateTime, default=china_now, nullable=False, comment="资料创建时间"
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime,
-        default=utcnow,
-        onupdate=utcnow,
+        default=china_now,
+        onupdate=china_now,
         nullable=False,
         comment="资料最后更新时间",
     )
@@ -141,7 +141,7 @@ class AdminRefreshToken(Base):
         comment="轮换后新令牌记录 ID",
     )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime, default=utcnow, nullable=False, comment="令牌创建时间"
+        DateTime, default=china_now, nullable=False, comment="令牌创建时间"
     )
     created_ip: Mapped[str | None] = mapped_column(
         String(45), comment="创建令牌时的客户端 IP"

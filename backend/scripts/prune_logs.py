@@ -8,13 +8,13 @@ from datetime import timedelta
 from sqlalchemy import delete, func, select
 
 from app.core.config import get_settings
-from app.core.time import utcnow
+from app.core.time import china_now
 from app.database.session import SessionFactory, engine
 from app.modules.system_log.models import LoginLog, OperationLog
 
 
 async def prune(apply: bool) -> None:
-    cutoff = utcnow() - timedelta(days=get_settings().audit_retention_days)
+    cutoff = china_now() - timedelta(days=get_settings().audit_retention_days)
     counts = {}
     try:
         async with SessionFactory.begin() as session:

@@ -6,7 +6,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import hash_password
-from app.core.time import utcnow
+from app.core.time import china_now
 from app.database.dependencies import DBSession
 from app.modules.admin_account.schemas import (
     AdminAccountPage,
@@ -111,7 +111,7 @@ async def save_account(
             password_hash=hash_password(body.password),
             status=body.status,
             must_change_password=True,
-            password_changed_at=utcnow(),
+            password_changed_at=china_now(),
         )
         session.add(account)
         try:
@@ -244,7 +244,7 @@ async def delete_account(
     account = await target(session, scope, account_id)
     if actor.id == account.id:
         raise HTTPException(409, "不能删除自己的账号")
-    account.deleted_at = utcnow()
+    account.deleted_at = china_now()
     account.status = "disabled"
     await revoke_admin_sessions(session, account)
     await session.execute(
@@ -279,7 +279,7 @@ async def reset_password(
     scope.require(request, "system.account.reset_password")
     account = await target(session, scope, account_id)
     account.password_hash = hash_password(body.new_password)
-    account.password_changed_at = utcnow()
+    account.password_changed_at = china_now()
     account.must_change_password = True
     account.failed_login_count = 0
     account.locked_until = None

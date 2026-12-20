@@ -3,7 +3,7 @@ import time
 from fastapi import Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.time import utcnow
+from app.core.time import china_now
 from app.modules.admin_auth.models import AdminAccount
 from app.modules.system_log.models import LoginLog, OperationLog
 
@@ -31,7 +31,7 @@ def add_login_log(
             fail_reason=fail_reason,
             ip=request.client.host if request.client else None,
             user_agent=request.headers.get("user-agent", "")[:512] or None,
-            created_at=utcnow(),
+            created_at=china_now(),
         )
     )
 
@@ -66,6 +66,6 @@ def add_operation_log(
                 * 1000
             ),
             result="success",
-            created_at=utcnow(),
+            created_at=china_now(),
         )
     )

@@ -13,7 +13,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.core.time import utcnow
+from app.core.time import china_now
 from app.database.base import Base
 
 
@@ -37,12 +37,12 @@ class AdminRole(Base):
         comment="角色状态：active 启用，disabled 禁用",
     )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime, default=utcnow, nullable=False, comment="角色创建时间"
+        DateTime, default=china_now, nullable=False, comment="角色创建时间"
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime,
-        default=utcnow,
-        onupdate=utcnow,
+        default=china_now,
+        onupdate=china_now,
         nullable=False,
         comment="角色最后更新时间",
     )
@@ -124,10 +124,10 @@ class AdminMenu(Base):
         comment="菜单状态：active 启用，disabled 禁用",
     )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime, default=utcnow, nullable=False, comment="创建时间"
+        DateTime, default=china_now, nullable=False, comment="创建时间"
     )
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime, default=utcnow, onupdate=utcnow, nullable=False, comment="最后更新时间"
+        DateTime, default=china_now, onupdate=china_now, nullable=False, comment="最后更新时间"
     )
 
 
@@ -195,8 +195,8 @@ class PolicyRevision(Base):
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime,
-        default=utcnow,
-        onupdate=utcnow,
+        default=china_now,
+        onupdate=china_now,
         nullable=False,
         comment="策略版本最后更新时间",
     )
@@ -222,7 +222,7 @@ class AdminApiResource(Base):
     status: Mapped[str] = mapped_column(
         String(16), comment="资源状态：active 正常，inactive 已失效"
     )
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, comment="创建时间")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=china_now, comment="创建时间")
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime, default=utcnow, onupdate=utcnow, comment="最后更新时间"
+        DateTime, default=china_now, onupdate=china_now, comment="最后更新时间"
     )

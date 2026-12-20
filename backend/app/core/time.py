@@ -1,6 +1,8 @@
-from datetime import UTC, datetime
+from datetime import datetime, timedelta, timezone
+
+CHINA_TIME = timezone(timedelta(hours=8))
 
 
-def utcnow() -> datetime:
-    """Return naive UTC for MySQL DATETIME columns."""
-    return datetime.now(UTC).replace(tzinfo=None)
+def china_now() -> datetime:
+    """按中国标准时间生成 MySQL DATETIME 使用的无时区时间。"""
+    return datetime.now(CHINA_TIME).replace(tzinfo=None)
