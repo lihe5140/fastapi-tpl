@@ -1,20 +1,37 @@
 import {
   type ActionType,
-  ModalForm,
+  DrawerForm,
   ProFormText,
   ProTable,
 } from '@ant-design/pro-components';
 import { Button, message } from 'antd';
 import { useRef, useState } from 'react';
 import AdminPageContainer from '@/components/AdminPageContainer';
+import ExceptionResult from '@/components/ExceptionResult';
 import { adminRequest, backendError } from '@/services/backend';
+import { getPageErrorStatus } from '@/utils/pageError';
 
 type Asset = { id: number; name: string };
 const endpoint = '/api/v1/admin/assets';
 
 export default function Assets() {
+  const [pageError, setPageError] =
+    useState<ReturnType<typeof getPageErrorStatus>>();
   const [canCreate, setCanCreate] = useState(false);
   const action = useRef<ActionType | undefined>(undefined);
+  if (pageError) {
+    return (
+      <AdminPageContainer title="资产登记">
+        <ExceptionResult
+          status={pageError}
+          onRetry={
+            pageError === '500' ? () => setPageError(undefined) : undefined
+          }
+        />
+      </AdminPageContainer>
+    );
+  }
+
   return (
     <AdminPageContainer title="资产登记">
       <ProTable<Asset>
@@ -38,7 +55,9 @@ export default function Assets() {
             return { data: page.items, total: page.total, success: true };
           } catch (error) {
             setCanCreate(false);
-            message.error(backendError(error));
+            const status = getPageErrorStatus(error);
+            if (status) setPageError(status);
+            else message.error(backendError(error));
             return { data: [], success: false };
           }
         }}
@@ -46,10 +65,14 @@ export default function Assets() {
           !canCreate
             ? []
             : [
-                <ModalForm<{ name: string }>
+                <DrawerForm<{ name: string }>
                   key="create"
                   title="登记资产"
-                  modalProps={{ destroyOnHidden: true }}
+                  drawerProps={{ destroyOnHidden: true }}
+                  width="min(480px, 100vw)"
+                  submitter={{
+                    searchConfig: { submitText: '保存', resetText: '取消' },
+                  }}
                   trigger={<Button type="primary">登记资产</Button>}
                   onFinish={async (data) => {
                     try {
@@ -68,7 +91,7 @@ export default function Assets() {
                     label="资产名称"
                     rules={[{ required: true, whitespace: true, max: 100 }]}
                   />
-                </ModalForm>,
+                </DrawerForm>,
               ]
         }
       />

@@ -1,15 +1,15 @@
 export default [
-  { path: '/account/password', component: './Password' },
-  { path: '/assets', component: './Assets', access: 'canAdmin' },
+  { path: '/account/password', component: './auth/password' },
+  { path: '/assets', component: './assets', access: 'canAdmin' },
   {
     path: '/user/login',
     layout: false,
-    component: './user/login',
+    component: './auth/login',
   },
   {
     path: '/welcome',
     name: 'welcome',
-    component: './Welcome',
+    component: './dashboard/welcome',
   },
   {
     path: '/admin',
@@ -22,7 +22,7 @@ export default [
       },
       {
         path: '/admin/accounts',
-        component: './Admin',
+        component: './system/accounts',
       },
       {
         path: '/admin/permissions',
@@ -30,19 +30,19 @@ export default [
       },
       {
         path: '/admin/roles',
-        component: './Admin',
+        component: './system/permissions/roles',
       },
       {
         path: '/admin/menus',
-        component: './Admin',
+        component: './system/menus',
       },
       {
         path: '/admin/policy-resources',
-        component: './Admin',
+        component: './system/permissions/resources',
       },
       {
         path: '/admin/policies',
-        component: './Admin',
+        component: './system/permissions/policies',
       },
       {
         path: '/admin/logs',
@@ -50,14 +50,17 @@ export default [
       },
       {
         path: '/admin/logs/login',
-        component: './Admin',
+        component: './system/logs/login',
       },
       {
         path: '/admin/logs/operation',
-        component: './Admin',
+        component: './system/logs/operation',
       },
     ],
   },
+  { path: '/exception/403', layout: false, component: './exception/403' },
+  { path: '/exception/404', layout: false, component: './exception/404' },
+  { path: '/exception/500', layout: false, component: './exception/500' },
   {
     path: '/',
     redirect: '/welcome',
@@ -65,6 +68,6 @@ export default [
   {
     path: '/*',
     layout: false,
-    component: './NotFound',
+    component: './exception/404',
   },
 ];

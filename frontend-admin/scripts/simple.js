@@ -3,7 +3,7 @@
  * 执行 pnpm run simple 运行此脚本
  *
  * 此操作不可逆，会删除以下内容：
- * - 页面目录：dashboard, form, list/basic-list, list/card-list, list/search, profile, result, exception, account, user/register, user/register-result
+ * - 示例页面目录：form, list/basic-list, list/card-list, list/search, profile, result, account, user/register, user/register-result
  * - 替换路由配置为简单版
  * - 移除不再需要的依赖：@ant-design/plots, d3, topojson-client
  */
@@ -13,7 +13,6 @@ const path = require('node:path');
 
 // 需要删除的页面目录
 const pageDirsToDelete = [
-  'src/pages/dashboard',
   'src/pages/form',
   'src/pages/list/basic-list',
   'src/pages/list/card-list',

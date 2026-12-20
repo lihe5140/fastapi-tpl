@@ -19,5 +19,5 @@
 
 1. 参照 [资产模型与路由](../backend/app/modules/asset/router.py)，在 `backend/app/modules/<业务名>/` 放企业模型、请求/响应模型和接口。在数据库模型汇总与 v1 总路由注册新模块；提交独立的 Alembic revision，注明回退的数据影响。
 2. 在 [资源清单](../backend/app/modules/admin_policy/resources.py) 添加每个可授权的方法和完整路径。管理接口使用现有权限依赖；变更业务数据和操作审计使用同一事务。列表返回总数和当前页，按钮可见性根据服务端给出的授权状态决定。
-3. 参照 [资产页面](../frontend-admin/src/pages/Assets.tsx) 在 `frontend-admin/src/pages/<业务名>/` 开发，通过 `src/services/backend.ts` 请求 API，在 `config/routes.ts` 注册实际页面。企业业务代码集中放在自己的模块目录；合并上游时重点检查共享的路由、模型和资源注册文件。
+3. 参照 [资产页面](../frontend-admin/src/pages/assets/index.tsx) 在 `frontend-admin/src/pages/<业务名>/` 开发，通过 `src/services/backend.ts` 请求 API，在 `config/routes.ts` 注册实际页面。企业业务代码集中放在自己的模块目录；合并上游时重点检查共享的路由、模型和资源注册文件。
 4. 新装的默认菜单放在 `backend/scripts/data/menus.json`。已安装企业通过后台添加，或随版本提供有冲突检查的增量迁移。使用稳定编码，不复用企业已有路径。先用只读员工实际查询并尝试写入，再用可写员工提交表单核对审计。

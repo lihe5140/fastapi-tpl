@@ -1,12 +1,16 @@
 export default [
   {
+    path: '/account/password',
+    component: './auth/password',
+  },
+  {
     path: '/user',
     layout: false,
     routes: [
       {
         name: '登录',
         path: '/user/login',
-        component: './user/login',
+        component: './auth/login',
       },
     ],
   },
@@ -14,7 +18,7 @@ export default [
     path: '/welcome',
     name: '欢迎',
     icon: 'smile',
-    component: './Welcome',
+    component: './dashboard/welcome',
   },
   {
     path: '/admin',
@@ -24,21 +28,22 @@ export default [
     routes: [
       {
         path: '/admin',
-        redirect: '/admin/sub-page',
+        redirect: '/admin/accounts',
       },
       {
         path: '/admin/sub-page',
-        name: '二级管理页',
-        component: './Admin',
+        redirect: '/admin/accounts',
+      },
+      {
+        path: '/admin/accounts',
+        name: '管理员账号',
+        component: './system/accounts',
       },
     ],
   },
-  {
-    name: '查询表格',
-    icon: 'table',
-    path: '/list',
-    component: './table-list',
-  },
+  { path: '/exception/403', layout: false, component: './exception/403' },
+  { path: '/exception/404', layout: false, component: './exception/404' },
+  { path: '/exception/500', layout: false, component: './exception/500' },
   {
     path: '/',
     redirect: '/welcome',
@@ -46,6 +51,6 @@ export default [
   {
     component: './exception/404',
     layout: false,
-    path: './*',
+    path: '/*',
   },
 ];

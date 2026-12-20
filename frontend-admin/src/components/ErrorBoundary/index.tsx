@@ -1,6 +1,7 @@
 import { getIntl } from '@umijs/max';
 import { Button, Card, Result } from 'antd';
 import React from 'react';
+import ExceptionResult from '../ExceptionResult';
 
 function isChunkLoadError(error: Error): boolean {
   return (
@@ -10,56 +11,43 @@ function isChunkLoadError(error: Error): boolean {
   );
 }
 
-function getSubTitleId(isChunkError: boolean, isOffline: boolean): string {
-  if (!isChunkError) return 'app.error.render.description';
-  return isOffline
-    ? 'app.error.chunk.description.offline'
-    : 'app.error.chunk.description.online';
-}
-
 function renderErrorFallback(
   error: Error,
   isOnline: boolean,
   onRetry: () => void,
   onReload: () => void,
 ) {
+  if (!isChunkLoadError(error)) {
+    return <ExceptionResult status="500" onRetry={onReload} />;
+  }
+
   const intl = getIntl();
   const isOffline = !isOnline;
-  const isChunkError = isChunkLoadError(error);
 
   return (
     <Card variant="borderless" style={{ margin: 24 }}>
       <Result
         status="error"
         title={intl.formatMessage({
-          id: isChunkError ? 'app.error.chunk.title' : 'app.error.render.title',
-          defaultMessage: isChunkError
-            ? 'Failed to load page'
-            : 'Something went wrong',
+          id: 'app.error.chunk.title',
+          defaultMessage: 'Failed to load page',
         })}
         subTitle={intl.formatMessage({
-          id: getSubTitleId(isChunkError, isOffline),
-          defaultMessage:
-            isChunkError && isOffline
-              ? 'Your network connection has been lost. Please check your connection and reload.'
-              : isChunkError
-                ? 'Page resources failed to load. Please reload and try again.'
-                : 'Sorry, an error occurred on this page. Please reload or go back to the home page.',
+          id: isOffline
+            ? 'app.error.chunk.description.offline'
+            : 'app.error.chunk.description.online',
+          defaultMessage: isOffline
+            ? 'Your network connection has been lost. Please check your connection and reload.'
+            : 'Page resources failed to load. Please reload and try again.',
         })}
         extra={[
-          isChunkError && (
-            <Button type="primary" key="retry" onClick={onRetry}>
-              {intl.formatMessage({
-                id: 'app.error.retry',
-                defaultMessage: 'Retry',
-              })}
-            </Button>
-          ),
-          <Button
-            type={isChunkError ? 'default' : 'primary'}
-            key="reload"
-            onClick={onReload}
-          >
+          <Button type="primary" key="retry" onClick={onRetry}>
+            {intl.formatMessage({
+              id: 'app.error.retry',
+              defaultMessage: 'Retry',
+            })}
+          </Button>,
+          <Button key="reload" onClick={onReload}>
             {intl.formatMessage({
               id: 'app.error.reload',
               defaultMessage: 'Reload Page',
@@ -71,7 +59,7 @@ function renderErrorFallback(
               defaultMessage: 'Back Home',
             })}
           </Button>,
-        ].filter(Boolean)}
+        ]}
       />
     </Card>
   );

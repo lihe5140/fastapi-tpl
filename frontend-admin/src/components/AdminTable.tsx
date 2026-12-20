@@ -1,0 +1,129 @@
+import { type ProTableProps, ProTable } from '@ant-design/pro-components';
+import { message } from 'antd';
+import { useState, useSyncExternalStore } from 'react';
+import { getPageErrorStatus } from '@/utils/pageError';
+import AdminPageContainer from './AdminPageContainer';
+import ExceptionResult from './ExceptionResult';
+import { backendError, getAdminModuleData } from '@/services/backend';
+import './AdminTable.css';
+
+export type AdminRecord = {
+  id?: number | string;
+  code?: string;
+  path?: string;
+  parent_id?: number | null;
+  children?: AdminRecord[];
+  [key: string]: unknown;
+};
+
+export type AdminPageData = {
+  items: AdminRecord[];
+  total: number;
+};
+
+type AdminTableProps = Omit<
+  ProTableProps<AdminRecord, Record<string, unknown>>,
+  'request' | 'search' | 'pagination'
+> & {
+  endpoint: string;
+  paginated?: boolean;
+  filters?: string[];
+  onRecordsLoaded?: (records: AdminRecord[]) => void;
+  children?: React.ReactNode;
+};
+
+const compactSearchQuery = '(max-width: 767px), (max-height: 620px)';
+
+function subscribeToCompactSearch(onChange: () => void) {
+  const media = window.matchMedia(compactSearchQuery);
+  media.addEventListener('change', onChange);
+  return () => media.removeEventListener('change', onChange);
+}
+
+export default function AdminTable({
+  endpoint,
+  paginated,
+  filters,
+  onRecordsLoaded,
+  children,
+  ...tableProps
+}: AdminTableProps) {
+  const [pageError, setPageError] =
+    useState<ReturnType<typeof getPageErrorStatus>>();
+  const compactSearch = useSyncExternalStore(
+    subscribeToCompactSearch,
+    () => window.matchMedia(compactSearchQuery).matches,
+    () => false,
+  );
+
+  if (pageError) {
+    return (
+      <AdminPageContainer title={false}>
+        <ExceptionResult
+          status={pageError}
+          onRetry={
+            pageError === '500' ? () => setPageError(undefined) : undefined
+          }
+        />
+      </AdminPageContainer>
+    );
+  }
+
+  return (
+    <AdminPageContainer className="admin-table-page" title={false}>
+      <ProTable<AdminRecord, Record<string, unknown>>
+        className="admin-table"
+        cardProps={{ className: 'admin-table-card' }}
+        tableClassName="admin-table-data"
+        rowKey={(record) =>
+          String(record.id ?? record.code ?? record.path ?? record.username)
+        }
+        search={
+          filters?.length
+            ? compactSearch
+              ? { filterType: 'light' }
+              : { labelWidth: 88, defaultCollapsed: false }
+            : false
+        }
+        pagination={paginated ? { defaultPageSize: 20 } : false}
+        request={async (params) => {
+          const query: Record<string, string | number> = {};
+          if (paginated) {
+            query.page = Number(params.current ?? 1);
+            query.page_size = Number(params.pageSize ?? 20);
+          }
+          for (const field of filters ?? []) {
+            const value = params[field];
+            if (typeof value === 'string' || typeof value === 'number') {
+              query[field] = value;
+            }
+          }
+
+          try {
+            const result = await getAdminModuleData<
+              AdminRecord[] | AdminPageData
+            >(endpoint, query);
+            const records = Array.isArray(result) ? result : result.items;
+            onRecordsLoaded?.(records);
+            return {
+              data: records,
+              success: true,
+              total: Array.isArray(result) ? result.length : result.total,
+            };
+          } catch (error) {
+            const status = getPageErrorStatus(error);
+            if (status) setPageError(status);
+            else message.error(backendError(error));
+            return { data: [], success: false, total: 0 };
+          }
+        }}
+        options={{ density: true, setting: true }}
+        cardBordered
+        bordered={false}
+        scroll={{ x: 'max-content', y: '100%' }}
+        {...tableProps}
+      />
+      {children}
+    </AdminPageContainer>
+  );
+}

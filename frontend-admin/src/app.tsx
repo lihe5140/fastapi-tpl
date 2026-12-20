@@ -29,6 +29,7 @@ import {
   LangDropdown,
   OfflineBanner,
 } from '@/components';
+import ExceptionResult from '@/components/ExceptionResult';
 import type { AdminUser, BackendMenu } from '@/services/backend';
 import {
   getAdminTokens,
@@ -129,9 +130,11 @@ export async function getInitialState(): Promise<{
     settings.layout = 'side';
     settings.footerRender = false;
   }
-  const isLoginPage = history.location.pathname === loginPath;
+  const { pathname } = history.location;
+  const isPublicPage =
+    pathname === loginPath || /^\/exception\/(403|404|500)\/?$/.test(pathname);
 
-  if (isLoginPage) {
+  if (isPublicPage) {
     return { fetchUserInfo, settings, settingDrawerOpen: false };
   }
 
@@ -215,6 +218,7 @@ export const layout: RunTimeLayoutConfig = ({
       ]
     : [],
   ErrorBoundary,
+  unAccessible: <ExceptionResult status="403" />,
   menuHeaderRender: undefined,
   childrenRender: (children) => (
     <>
