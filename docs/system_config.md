@@ -5,6 +5,7 @@
 | 分组 | 默认值来源 | 生效时机 |
 | --- | --- | --- |
 | 基础配置 | 前端品牌文件提供名称和登录标题，页脚默认关闭 | 保存后刷新当前后台品牌，其他页面下次加载时读取 |
+| [邮件配置](mail.md) | 默认关闭，部署提供独立密钥和 SMTP 允许列表 | 保存后用于下次测试发送 |
 | 登录限制 | LOGIN_RATE_LIMIT、LOGIN_RATE_WINDOW_SECONDS、ADMIN_LOGIN_MAX_FAILURES、ADMIN_LOGIN_LOCK_MINUTES | 后续认证请求使用新阈值，已开始的限流窗口和已有锁定保留原到期时间 |
 | 用户注册 | USER_REGISTRATION_ENABLED | 下一次客户端注册请求，已有用户登录不受影响 |
 | 日志保留 | AUDIT_RETENTION_DAYS 作为两类日志的初始天数 | 下一次运行清理命令时，登录日志与操作日志分别计算截止时间 |
@@ -34,7 +35,7 @@ ADMIN_LOGIN_MAX_FAILURES=5
 CONFIG_LOCKED_KEYS=["user.registration_enabled","security.admin_login_max_failures"]
 ```
 
-修改环境后重启各实例。锁定项使用部署默认值，后台不可编辑，恢复默认也不会删除其历史覆盖值。解除锁定前检查原有值，因为它会重新生效。未锁定项优先使用数据库覆盖值，保存为默认值时取消覆盖。启动时校验锁定键和环境默认值。请求上限为 1–100 次，窗口为 1–3600 秒，连续失败上限为 3–10 次，锁定时长为 5–1440 分钟，保留天数为 1–3650 天。
+修改环境后重启各实例。普通锁定项使用部署默认值，后台不可编辑，恢复默认也不会删除其历史覆盖值。解除锁定前检查原有值，因为它会重新生效。未锁定项优先使用数据库覆盖值，保存为默认值时取消覆盖。启动时校验锁定键和环境默认值。请求上限为 1–100 次，窗口为 1–3600 秒，连续失败上限为 3–10 次，锁定时长为 5–1440 分钟，保留天数为 1–3650 天。
 
 在 backend 目录执行 `uv run --no-sync python -m scripts.prune_logs` 预览。输出的 `cutoffs_china_time` 按表列出中国时间截止点，替代旧字段 `cutoff_utc`。确认备份和保留期限后添加 `--apply` 才会删除过期日志。保存配置本身不会执行删除，也不会创建定时任务。
 
@@ -47,6 +48,6 @@ CONFIG_LOCKED_KEYS=["user.registration_enabled","security.admin_login_max_failur
 
 ## 后续扩展
 
-在 [注册表](../backend/app/modules/system_config/registry.py) 中定义 Pydantic 字段、中文说明、默认值及约束，加入 GROUPS，再对接具体业务并同步权限资源。表单根据字段定义渲染。每次写入会在同一事务中更新版本、差异历史和操作审计。当前只支持非敏感参数，禁止在这些字段中存储邮件密码和云存储密钥。
+在 [注册表](../backend/app/modules/system_config/registry.py) 中定义 Pydantic 字段、中文说明、默认值及约束，加入 GROUPS，再对接具体业务并同步权限资源。表单根据字段定义渲染。每次写入会在同一事务中更新版本、差异历史和操作审计。常规字段仅用于非敏感参数。邮件授权密码使用独立加密和脱敏处理，不能将云存储密钥作为普通字段注册。
 
-独立的[数据字典管理](data_dictionary.md)已接入。后续结合[文件、部门与客户端用户计划](file_department_user_plan.md)继续接入云存储驱动和会员规则。邮件配置与云凭据需先设计凭据引用、脱敏和连接测试，再接入管理页。
+独立的[数据字典管理](data_dictionary.md)已接入。后续结合[文件、部门与客户端用户计划](file_department_user_plan.md)继续接入云存储驱动和会员规则。云凭据需先设计凭据引用、脱敏和连接测试，再接入管理页。

@@ -6,6 +6,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.config import Settings
+from app.modules.mail.config import SECRET, Mail
 
 
 class Parameters(BaseModel):
@@ -153,7 +154,7 @@ class Upload(Parameters):
 class Group:
     code: str
     label: str
-    model: type[Parameters]
+    model: type[BaseModel]
     env: dict[str, str]
 
     def defaults(self, settings: Settings) -> dict:
@@ -178,7 +179,8 @@ BASIC, SECURITY, USER, LOG = (
 UPLOAD = Group(
     "upload", "文件上传", Upload, {k: k for k in Upload.model_fields if k in Settings.model_fields}
 )
-GROUPS = (BASIC, SECURITY, USER, LOG, UPLOAD)
+MAIL = Group("mail", "邮件配置", Mail, {})
+GROUPS = (BASIC, MAIL, SECURITY, USER, LOG, UPLOAD)
 
 
 def validate_groups(settings: Settings) -> None:
@@ -186,7 +188,7 @@ def validate_groups(settings: Settings) -> None:
 
     if settings.storage_default not in instances(settings):
         raise ValueError("默认存储实例未配置")
-    keys: set[str] = set()
+    keys: set[str] = {f"mail.{SECRET}"}
     for group in GROUPS:
         group.defaults(settings)
         keys.update(f"{group.code}.{name}" for name in group.model.model_fields)

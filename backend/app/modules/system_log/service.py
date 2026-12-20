@@ -65,7 +65,7 @@ def add_operation_log(
                 (time.perf_counter() - getattr(request.state, "started_at", time.perf_counter()))
                 * 1000
             ),
-            result="success",
+            result="success" if response_status < 400 else "failure",
             created_at=china_now(),
         )
     )

@@ -17,5 +17,6 @@ for group in GROUPS:
         f"{prefix}.read",
         f"{prefix}.reset",
     )
+PARAMETERS["mail_test"] = ("发送测试邮件", "system.config.mail.read", "system.config.mail.test")
 PARAMETERS["history"] = ("查看变更记录", "system.config.history")
 ACTIONS = {"settings.parameters": PARAMETERS}

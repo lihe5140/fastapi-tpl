@@ -192,6 +192,79 @@ def check_dictionaries(root, token, role_path):
     call("DELETE", path, token=root, status=204)
 
 
+def check_mail(root, token, role_path):
+    endpoint = prefix + "/settings/groups/mail"
+    test = prefix + "/settings/mail/test"
+    history = prefix + "/settings/history?group=mail"
+    password = "smtp-test-only"
+    recipient = "example@example.com"
+
+    def grant(action):
+        call(
+            "PATCH",
+            role_path,
+            token=root,
+            data={
+                "permissions": [
+                    {"menu_code": "settings.parameters", "actions": [action, "history"]}
+                ]
+            },
+        )
+
+    def update(revision, values, status=200):
+        return call(
+            "PUT",
+            endpoint,
+            token=token,
+            data={"revision": revision, "values": values},
+            status=status,
+        )
+
+    def send(revision, status):
+        return call(
+            "POST",
+            test,
+            token=token,
+            data={"revision": revision, "recipient": recipient},
+            status=status,
+        )
+
+    call("GET", endpoint, token=token, status=403)
+    grant("mail_edit")
+    send(0, 403)
+    update(0, {"enabled": True}, 422)
+    values = {
+        "enabled": True,
+        "smtp_host": "localhost",
+        "smtp_port": 1465,
+        "username": "service",
+        "sender_email": "sender@example.com",
+        "smtp_password": password,
+    }
+    update(0, {**values, "smtp_host": "smtp.example.com"}, 422)
+    update(0, {**values, "sender_name": "bad\r\nBcc: name@example.com"}, 422)
+    update(0, {**values, "sender_email": "invalid"}, 422)
+    data = update(0, values)
+    assert data["revision"] == 1 and password not in str(data)
+    assert data["fields"]["smtp_password"]["configured"]
+    assert "smtp_password" not in data["values"]
+    update(1, {"username": "changed"}, 422)
+    assert update(1, {"smtp_password": "", "sender_name": "测试"})["revision"] == 2
+    assert update(2, {"smtp_password": "another-secret"})["revision"] == 3
+    changes = call("GET", history, token=token)
+    assert password not in str(changes) and "another-secret" not in str(changes)
+    assert changes["items"][0]["after_value"]["smtp_password"] == "已更新"
+    grant("mail_test")
+    update(3, {"enabled": False}, 403)
+    call("POST", test, token=token, data={"revision": 3, "recipient": "invalid"}, status=422)
+    send(2, 409)
+    call("POST", endpoint + "/reset", token=root, data={"revision": 3})
+    assert not call("GET", endpoint, token=token)["fields"]["smtp_password"]["configured"]
+    send(4, 409)
+    send(4, 409)
+    send(4, 429)
+
+
 def check_settings(root, token, role_path):
     base = prefix + "/settings/groups"
     history = prefix + "/settings/history?group="
@@ -396,6 +469,7 @@ def check_delegation(root, roles, user, operator):
     call("POST", resources + "/sync", token=token, status=403)
 
     check_settings(root, token, role_path)
+    check_mail(root, token, role_path)
     check_dictionaries(root, token, role_path)
     check_files(root, token, role_path)
     menus = prefix + "/menus"

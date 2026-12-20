@@ -1,6 +1,7 @@
 import {
   FileSearchOutlined,
   HistoryOutlined,
+  MailOutlined,
   SafetyOutlined,
   SettingOutlined,
   TeamOutlined,
@@ -34,11 +35,13 @@ import {
 import { usePermissions } from '../../system/usePermissions';
 import ConfigFields from './ConfigFields';
 import History from './History';
+import TestMail from './TestMail';
 import { type Detail, endpoint, type Group, type Values } from './types';
 import './settings.css';
 
 const icons: Record<string, React.ReactNode> = {
   basic: <SettingOutlined />,
+  mail: <MailOutlined />,
   security: <SafetyOutlined />,
   user: <TeamOutlined />,
   log: <FileSearchOutlined />,
@@ -111,6 +114,7 @@ export default function Parameters() {
       Object.fromEntries(
         Object.entries(values).filter(
           ([key, v]) =>
+            !(key === 'smtp_password' && !v) &&
             !group.locked.includes(key) &&
             JSON.stringify(group.values[key]) !== JSON.stringify(v),
         ),
@@ -243,7 +247,11 @@ export default function Parameters() {
                       {resettable && (
                         <Popconfirm
                           title={`恢复${group.label}的默认值？`}
-                          description="当前分组的自定义值将被清除，部署锁定项不受影响。"
+                          description={
+                            group.code === 'mail'
+                              ? '将关闭邮件服务并清除已保存的授权密码和自定义配置。'
+                              : '当前分组的自定义值将被清除，部署锁定项不受影响。'
+                          }
                           okText="恢复默认"
                           onConfirm={() => save()}
                         >
@@ -260,6 +268,15 @@ export default function Parameters() {
                   </Form.Item>
                 )}
               </Form>
+              {group.code === 'mail' &&
+                group.values.enabled === true &&
+                can('system.config.mail.test') && (
+                  <TestMail
+                    key={group.revision}
+                    revision={group.revision}
+                    disabled={dirty || saving || conflict}
+                  />
+                )}
               {history && (
                 <History group={group} close={() => setHistory(false)} />
               )}

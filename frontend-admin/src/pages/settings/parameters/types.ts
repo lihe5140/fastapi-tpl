@@ -4,7 +4,8 @@ export type Field = {
   title: string;
   type: 'string' | 'integer' | 'boolean' | 'array';
   description?: string;
-  widget?: 'textarea' | 'radio' | 'select';
+  widget?: 'textarea' | 'radio' | 'select' | 'password';
+  configured?: boolean;
   enum?: string[];
   items?: { enum?: string[] };
   minimum?: number;

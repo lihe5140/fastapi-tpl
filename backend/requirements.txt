@@ -22,9 +22,13 @@ asyncmy==0.3.0
 casbin==1.43.0
     # via fastapi-template (pyproject.toml)
 cffi==2.1.1
-    # via argon2-cffi-bindings
+    # via
+    #   argon2-cffi-bindings
+    #   cryptography
 click==8.5.1
     # via uvicorn
+cryptography==49.0.0
+    # via fastapi-template (pyproject.toml)
 dnspython==2.9.2
     # via email-validator
 email-validator==2.4.0

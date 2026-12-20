@@ -29,6 +29,8 @@ test_files="$(mktemp -d)"
 export STORAGE_LOCAL_ROOT="$test_files/uploads" AVATAR_DIR="$test_files/legacy" STORAGE_DEFAULT=local
 export STORAGE_LOCAL_INSTANCES="{\"archive\":\"$test_files/archive\"}"
 port="${SMOKE_PORT:-18236}"
+export MAIL_ENCRYPTION_KEY="$("$python_bin" -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
+export SMTP_ALLOWED_ENDPOINTS='["localhost:1465"]'
 export SMOKE_ORIGIN="http://127.0.0.1:$port"
 "$python_bin" -m uvicorn app.main:app --host 127.0.0.1 --port "$port" &
 server_pid=$!

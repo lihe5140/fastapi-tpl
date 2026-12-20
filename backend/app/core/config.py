@@ -19,6 +19,10 @@ class Settings(BaseSettings):
     )
 
     config_locked_keys: list[str] = Field(default_factory=list, description="部署锁定的配置键")
+    mail_encryption_key: SecretStr | None = Field(None, description="邮件凭据独立加密密钥")
+    smtp_allowed_endpoints: list[str] = Field(
+        default_factory=list, description="允许的 SMTP 主机与端口"
+    )
     avatar_dir: Path = BACKEND_ROOT / "var" / "avatars"
     storage_local_root: Path = BACKEND_ROOT / "var" / "uploads"
     storage_local_instances: dict[str, Path] = Field(
