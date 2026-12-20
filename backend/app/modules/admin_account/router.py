@@ -1,7 +1,7 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from sqlalchemy import delete, func, select
+from sqlalchemy import ColumnElement, delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -72,9 +72,30 @@ async def list_accounts(
     ],
     page: int = Query(1, ge=1, description="页码"),
     page_size: int = Query(20, ge=1, le=100, description="每页记录数"),
+    keyword: str = Query("", description="账号、邮箱或手机号关键词"),
+    role_name: str = Query("", description="所属角色名称关键词"),
+    status: Literal["active", "disabled"] | None = Query(None, description="账号状态"),
 ) -> AdminAccountPage:
     scope = await load_scope(session, admin.id)
-    filters = [AdminAccount.deleted_at.is_(None)]
+    filters: list[ColumnElement[bool]] = [AdminAccount.deleted_at.is_(None)]
+    if keyword := keyword.strip():
+        filters.append(
+            or_(
+                AdminAccount.username.contains(keyword, autoescape=True),
+                AdminAccount.email.contains(keyword, autoescape=True),
+                AdminAccount.mobile.contains(keyword, autoescape=True),
+            )
+        )
+    if status:
+        filters.append(AdminAccount.status == status)
+    if role_name := role_name.strip().casefold():
+        member_ids = {
+            member_id
+            for role in scope.roles.values()
+            if role_name in role.name.casefold()
+            for member_id in scope.members[role.code]
+        }
+        filters.append(AdminAccount.id.in_(member_ids))
     total = await session.scalar(select(func.count()).select_from(AdminAccount).where(*filters))
     rows = await session.scalars(
         select(AdminAccount)

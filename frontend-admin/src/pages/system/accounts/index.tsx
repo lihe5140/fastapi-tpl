@@ -29,8 +29,18 @@ type Option = { id: number; name: string };
 const endpoint = '/api/v1/admin/accounts';
 
 const columns: ProColumns<AdminRecord>[] = [
-  { title: '账号', dataIndex: 'username', copyable: true },
-  { title: '所属角色', dataIndex: 'role_name', search: false },
+  {
+    title: '关键词',
+    dataIndex: 'keyword',
+    hideInTable: true,
+    fieldProps: { placeholder: '账号、邮箱或手机号' },
+  },
+  { title: '账号', dataIndex: 'username', copyable: true, search: false },
+  {
+    title: '所属角色',
+    dataIndex: 'role_name',
+    fieldProps: { placeholder: '请输入角色名称' },
+  },
   { title: '邮箱', dataIndex: 'email', search: false },
   { title: '手机号', dataIndex: 'mobile', search: false },
   {
@@ -237,6 +247,7 @@ export default function AdminAccounts() {
       actionRef={actionRef}
       columns={[...columns, actionColumn]}
       paginated
+      filters={['keyword', 'role_name', 'status']}
       toolBarRender={() => [
         can('system.account.create') && assign && (
           <Button key="create" type="primary" onClick={() => void openEditor()}>

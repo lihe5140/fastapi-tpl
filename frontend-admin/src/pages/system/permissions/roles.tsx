@@ -18,9 +18,15 @@ import './roles.css';
 const endpoint = '/api/v1/admin/roles';
 
 const columns: ProColumns<AdminRecord>[] = [
-  { title: '角色名称', dataIndex: 'name' },
-  { title: '角色编码', dataIndex: 'code', copyable: true },
-  { title: '成员数量', dataIndex: 'member_count' },
+  {
+    title: '关键词',
+    dataIndex: 'keyword',
+    hideInTable: true,
+    fieldProps: { placeholder: '角色名称、编码或备注' },
+  },
+  { title: '角色名称', dataIndex: 'name', search: false },
+  { title: '角色编码', dataIndex: 'code', copyable: true, search: false },
+  { title: '成员数量', dataIndex: 'member_count', search: false },
   {
     title: '状态',
     dataIndex: 'status',
@@ -33,6 +39,7 @@ const columns: ProColumns<AdminRecord>[] = [
     title: '创建时间',
     dataIndex: 'created_at',
     valueType: 'dateTime',
+    search: false,
   },
 ];
 
@@ -145,6 +152,7 @@ export default function AdminRoles() {
     <AdminTable
       endpoint={endpoint}
       headerTitle="角色管理"
+      filters={['keyword', 'status']}
       actionRef={actionRef}
       columns={[...columns, actionColumn]}
       toolBarRender={() => [

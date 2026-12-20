@@ -4,6 +4,7 @@ import json
 import os
 from datetime import UTC, datetime, timedelta
 from urllib.error import HTTPError
+from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 origin = os.environ["SMOKE_ORIGIN"]
@@ -245,6 +246,12 @@ def main():
         status=201,
         data={"name": "备注测试", "remark": "原备注", "status": "disabled"},
     )
+    for term in ["备注测试", created["code"].upper(), "原备注"]:
+        query = urlencode({"keyword": term, "status": "disabled"})
+        [match] = call("GET", prefix + "/roles?" + query, token=root)
+        assert match["id"] == created["id"]
+    assert not call("GET", prefix + "/roles?status=active&keyword=" + created["code"], token=root)
+    call("GET", prefix + "/roles?status=unknown", token=root, status=422)
     auto_path = prefix + "/roles/" + str(created["id"])
     assert created["code"].startswith("role_") and created["remark"] == "原备注"
     call("PATCH", auto_path, token=root, data={"remark": "新备注"})
@@ -269,9 +276,19 @@ def main():
         "PATCH",
         prefix + "/accounts/" + str(user["id"]),
         token=root,
-        data={"email": "reader@example.com", "role_id": operator["id"]},
+        data={"email": "reader@example.com", "mobile": "13800001111", "role_id": operator["id"]},
     )
     call("PATCH", role_path, token=root, data={"status": "disabled"})
+    accounts = prefix + "/accounts"
+    for term in ["_reader", "example.com", "00001111"]:
+        query = urlencode({"keyword": term, "role_name": operator["name"][:2], "status": "active"})
+        page = call("GET", accounts + "?" + query, token=root)
+        assert page["total"] == 1 and page["items"][0]["id"] == user["id"]
+    for query in ["keyword=%25", "role_name=unknown", "keyword=reader&status=disabled"]:
+        assert call("GET", accounts + "?" + query, token=root)["total"] == 0
+    page = call("GET", accounts + "?keyword=smoke&page_size=1&page=2", token=root)
+    assert page["total"] == 2 and len(page["items"]) == 1
+    call("GET", accounts + "?status=unknown", token=root, status=422)
     call(
         "POST",
         prefix + "/auth/login",

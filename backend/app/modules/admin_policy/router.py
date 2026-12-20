@@ -69,9 +69,21 @@ async def list_roles(
     admin: Annotated[
         AdminAccount, Depends(require_admin_permission("system.role.list", "角色管理"))
     ],
+    keyword: str = Query("", description="角色名称、编码或备注关键词"),
+    status: Literal["active", "disabled"] | None = Query(None, description="角色状态"),
 ) -> list[RoleResponse]:
     scope = await load_scope(session, admin.id)
-    return [role_response(r, scope) for r in scope.roles.values()]
+    keyword = keyword.strip().casefold()
+    result = []
+    for role in scope.roles.values():
+        if status and role.status != status:
+            continue
+        if keyword and not any(
+            keyword in value.casefold() for value in (role.name, role.code, role.remark or "")
+        ):
+            continue
+        result.append(role_response(role, scope))
+    return result
 
 
 @router.get("/roles/{role_id}", summary="查询管理员角色详情")
