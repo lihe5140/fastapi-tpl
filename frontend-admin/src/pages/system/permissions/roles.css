@@ -1,0 +1,113 @@
+.compact-editor-form .ant-form-item {
+  margin-bottom: 18px;
+}
+.compact-editor-form .ant-form-item-row {
+  flex-flow: row nowrap;
+}
+.compact-editor-form .ant-form-item-row .ant-form-item-label {
+  flex: 0 0 102px;
+  padding: 0;
+  text-align: right;
+}
+.compact-editor-form .ant-form-item-label > label {
+  font-weight: 600;
+  margin-inline-end: 0;
+}
+.compact-editor-form .role-permission-field .ant-form-item-label > label {
+  height: 22px;
+}
+.role-tree {
+  border: 1px solid;
+  line-height: 1.5;
+  overflow: auto;
+  max-height: max(250px, 100dvh - 324px);
+  container-type: inline-size;
+}
+.role-tree-header,
+.role-tree-row {
+  display: flex;
+  align-items: center;
+  min-height: 31px;
+}
+.role-tree-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  border-bottom: 1px solid;
+}
+.role-tree-expander,
+.role-tree-search {
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  height: 28px;
+  font-size: 11px;
+}
+.role-tree-expander,
+.role-tree-spacer {
+  flex: 0 0 19px;
+}
+.role-tree-search {
+  margin-left: auto;
+  width: 32px;
+  font-size: 14px;
+  opacity: 0.65;
+}
+.role-tree-node {
+  padding-left: 16px;
+}
+.role-tree-node .ant-checkbox-wrapper {
+  font-weight: 500;
+}
+.role-tree-name {
+  font-weight: 600;
+}
+.role-tree-node .ant-checkbox + span {
+  padding-inline: 5px 0;
+}
+.role-tree-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.role-tree-name .anticon {
+  font-size: 13px;
+}
+.role-tree-actions {
+  padding: 5px 6px 5px 35px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px 4px;
+}
+.role-tree-actions .ant-checkbox-wrapper {
+  margin: 0;
+  font-size: 13px;
+}
+.role-tree-empty {
+  padding: 10px;
+  text-align: center;
+}
+@container (max-width: 360px) {
+  .role-tree-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-left: 20px;
+  }
+  .role-tree-node {
+    padding-left: 8px;
+  }
+}
+@media (max-width: 480px) {
+  .compact-editor-form .ant-form-item-row .ant-form-item-label {
+    flex-basis: 80px;
+    padding-right: 4px;
+  }
+  .compact-editor-form .ant-form-item-control {
+    min-width: 0;
+  }
+}
+
+.compact-editor-form .role-remark-field .ant-form-item-label > label {
+  height: 54px;
+}

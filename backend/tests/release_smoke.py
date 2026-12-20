@@ -146,6 +146,21 @@ def main():
     assert [row["code"] for row in filtered] == ["assets.list"]
     assert not any(call("POST", catalog + "/sync", token=root).values())
     roles = call("GET", prefix + "/roles", token=root)
+    created = call(
+        "POST",
+        prefix + "/roles",
+        token=root,
+        status=201,
+        data={"name": "备注测试", "remark": "原备注", "status": "disabled"},
+    )
+    auto_path = prefix + "/roles/" + str(created["id"])
+    assert created["code"].startswith("role_") and created["remark"] == "原备注"
+    call("PATCH", auto_path, token=root, data={"remark": "新备注"})
+    updated = call("GET", auto_path, token=root)
+    assert updated["remark"] == "新备注" and updated["code"] == created["code"]
+    call("PATCH", auto_path, token=root, data={"remark": None})
+    assert call("GET", auto_path, token=root)["remark"] is None
+    call("DELETE", auto_path, token=root, status=204)
     operator = next(role for role in roles if role["code"] == "operator")
     user = call(
         "POST",

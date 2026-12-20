@@ -27,6 +27,7 @@ class AdminRole(Base):
     id: Mapped[int] = mapped_column(
         BigInteger, primary_key=True, autoincrement=True, comment="角色主键 ID"
     )
+    remark: Mapped[str | None] = mapped_column(String(500), comment="角色备注")
     name: Mapped[str] = mapped_column(String(64), nullable=False, comment="角色显示名称")
     code: Mapped[str] = mapped_column(String(64), nullable=False, comment="角色唯一编码")
     status: Mapped[str] = mapped_column(

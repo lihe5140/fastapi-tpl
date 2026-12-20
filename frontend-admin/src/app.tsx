@@ -1,17 +1,3 @@
-import {
-  ApiOutlined,
-  FileSearchOutlined,
-  HomeOutlined,
-  InboxOutlined,
-  LoginOutlined,
-  MenuOutlined,
-  ProfileOutlined,
-  SafetyCertificateOutlined,
-  SafetyOutlined,
-  SettingOutlined,
-  TeamOutlined,
-  UserOutlined,
-} from '@ant-design/icons';
 import type { Settings as LayoutSettings } from '@ant-design/pro-components';
 import { SettingDrawer } from '@ant-design/pro-components';
 import type { RequestConfig, RunTimeLayoutConfig } from '@umijs/max';
@@ -19,6 +5,7 @@ import { history, Link } from '@umijs/max';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import React from 'react';
+import { menuIcons } from '@/components/menuIcons';
 
 dayjs.extend(relativeTime);
 
@@ -42,21 +29,6 @@ import { errorConfig } from './requestErrorConfig';
 
 const isDev = process.env.NODE_ENV === 'development';
 const loginPath = '/user/login';
-
-const menuIcons: Record<string, React.ReactNode> = {
-  api: <ApiOutlined />,
-  fileSearch: <FileSearchOutlined />,
-  home: <HomeOutlined />,
-  inbox: <InboxOutlined />,
-  login: <LoginOutlined />,
-  menu: <MenuOutlined />,
-  profile: <ProfileOutlined />,
-  safety: <SafetyOutlined />,
-  safetyCertificate: <SafetyCertificateOutlined />,
-  setting: <SettingOutlined />,
-  team: <TeamOutlined />,
-  user: <UserOutlined />,
-};
 
 type RuntimeMenu = Omit<
   BackendMenu,
@@ -162,7 +134,7 @@ export const layout: RunTimeLayoutConfig = ({
         return [];
       const menus = await getCurrentAdminMenus();
       return [
-        { name: '欢迎页', path: '/welcome', icon: <HomeOutlined /> },
+        { name: '欢迎页', path: '/welcome', icon: menuIcons.home },
         ...menus.map(toRuntimeMenu),
       ];
     },

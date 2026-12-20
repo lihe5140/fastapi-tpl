@@ -133,7 +133,7 @@ class GrantCatalog:
                     ActionOption(code=code, name=action[0], disabled=not enabled, requires=implied)
                 )
             nodes[menu.id] = PermissionNode(
-                code=menu.code, name=menu.name, actions=options, children=[]
+                code=menu.code, name=menu.name, icon=menu.icon, actions=options, children=[]
             )
         roots = []
         for menu in self.menus:

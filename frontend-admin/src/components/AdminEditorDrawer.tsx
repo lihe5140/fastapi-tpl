@@ -6,6 +6,8 @@ type AdminEditorDrawerProps = {
   open: boolean;
   title: string;
   width?: number;
+  compact?: boolean;
+  confirmText?: string;
   formKey?: string;
   initialValues?: Record<string, unknown>;
   onClose: () => void;
@@ -17,6 +19,8 @@ export default function AdminEditorDrawer({
   open,
   title,
   width = 560,
+  compact = false,
+  confirmText = '保存',
   formKey,
   initialValues,
   onClose,
@@ -32,11 +36,25 @@ export default function AdminEditorDrawer({
       title={title}
       size={`min(${width}px, 100vw)`}
       destroyOnHidden
-      styles={{ footer: { textAlign: 'end' } }}
+      closable={compact ? { placement: 'end', disabled: saving } : true}
+      styles={{
+        footer: { textAlign: 'end', ...(compact && { padding: '8px 12px' }) },
+        ...(compact && {
+          header: { padding: '16px' },
+          body: { padding: '14px 12px' },
+        }),
+      }}
       onClose={saving ? undefined : onClose}
       footer={
         <Space>
-          <Button disabled={saving} onClick={onClose}>
+          <Button
+            {...(compact && {
+              color: 'default' as const,
+              variant: 'outlined' as const,
+            })}
+            disabled={saving}
+            onClick={onClose}
+          >
             取消
           </Button>
           <Button
@@ -45,7 +63,7 @@ export default function AdminEditorDrawer({
             form={formId}
             loading={saving}
           >
-            保存
+            {confirmText}
           </Button>
         </Space>
       }
@@ -53,7 +71,11 @@ export default function AdminEditorDrawer({
       <Form
         key={formKey}
         id={formId}
-        layout="vertical"
+        layout={compact ? 'horizontal' : 'vertical'}
+        colon={compact ? false : undefined}
+        variant={compact ? 'outlined' : undefined}
+        wrapperCol={compact ? { flex: 1 } : undefined}
+        className={compact ? 'compact-editor-form' : undefined}
         initialValues={initialValues}
         onFinish={async (values: Record<string, unknown>) => {
           if (saving) return;

@@ -1,10 +1,18 @@
-import { Button, Checkbox, Input, Space } from 'antd';
+import {
+  AppstoreOutlined,
+  DownOutlined,
+  RightOutlined,
+  SearchOutlined,
+} from '@ant-design/icons';
+import { Checkbox, Input, theme } from 'antd';
 import { useState } from 'react';
+import { menuIcons } from '@/components/menuIcons';
 
 export type MenuGrant = { menu_code: string; actions: string[] };
 export type PermissionNode = {
   code: string;
   name: string;
+  icon?: string | null;
   actions: {
     code: string;
     name: string;
@@ -30,6 +38,9 @@ export default function PermissionTree({
   value?: MenuGrant[];
   onChange?: (value: MenuGrant[]) => void;
 }) {
+  const { token } = theme.useToken();
+  const [searching, setSearching] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const [search, setSearch] = useState('');
   const [closed, setClosed] = useState<string[]>([]);
   const selected = new Map(value.map((g) => [g.menu_code, new Set(g.actions)]));
@@ -70,7 +81,11 @@ export default function PermissionTree({
       return children.length ? [{ ...n, children }] : [];
     });
   const visible = filter(nodes);
-  const bulk = (items: PermissionNode[], all: boolean, label: string) => {
+  const bulk = (
+    items: PermissionNode[],
+    all: boolean,
+    label?: React.ReactNode,
+  ) => {
     const eligible = pages(items).filter((n) =>
       n.actions.some((a) => a.code === 'view' && !a.disabled),
     );
@@ -84,6 +99,8 @@ export default function PermissionTree({
     ).length;
     return (
       <Checkbox
+        aria-label={all ? '全选操作' : undefined}
+        title={all ? '全选操作' : '选择下级菜单的查看权限'}
         disabled={!choices.length}
         checked={count > 0 && count === choices.length}
         indeterminate={count > 0 && count < choices.length}
@@ -110,52 +127,61 @@ export default function PermissionTree({
       </Checkbox>
     );
   };
-  const renderNodes = (items: PermissionNode[], depth = 0): React.ReactNode =>
+  const expander = (label: string, folded: boolean, onClick: () => void) => (
+    <button
+      type="button"
+      className="role-tree-expander"
+      aria-label={`${folded ? '展开' : '收起'}${label}`}
+      aria-expanded={!folded}
+      onClick={onClick}
+    >
+      {folded ? <RightOutlined /> : <DownOutlined />}
+    </button>
+  );
+  const renderNodes = (items: PermissionNode[]): React.ReactNode =>
     items.map((n) => {
-      const collapsed = !keyword && closed.includes(n.code);
       const view = n.actions.find((a) => a.code === 'view');
+      const actions = n.actions.filter((a) => a.code !== 'view');
       const granted = selected.get(n.code);
+      const folded = !keyword && closed.includes(n.code);
+      const label = (
+        <span className="role-tree-name">
+          {menuIcons[n.icon ?? ''] ?? <AppstoreOutlined />}
+          {n.name}
+        </span>
+      );
       return (
-        <div key={n.code} style={{ paddingInlineStart: depth ? 18 : 0 }}>
-          <div
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: 8,
-              padding: '10px 0',
-              borderBottom: '1px solid rgba(128,128,128,.15)',
-              alignItems: 'center',
-            }}
-          >
-            {n.children.length > 0 && (
-              <Button
-                type="text"
-                size="small"
-                disabled={!!keyword}
-                aria-label={collapsed ? '展开' : '折叠'}
-                onClick={() =>
-                  setClosed(
-                    collapsed
-                      ? closed.filter((c) => c !== n.code)
-                      : [...closed, n.code],
-                  )
-                }
-              >
-                {collapsed ? '▸' : '▾'}
-              </Button>
+        <div key={n.code} className="role-tree-node">
+          <div className="role-tree-row">
+            {(actions.length > 0 || n.children.length > 0) && !keyword ? (
+              expander(n.name, folded, () =>
+                setClosed(
+                  folded
+                    ? closed.filter((c) => c !== n.code)
+                    : [...closed, n.code],
+                ),
+              )
+            ) : (
+              <span className="role-tree-spacer" />
             )}
             {view ? (
-              <>
-                <Checkbox
-                  style={{ minWidth: 120 }}
-                  disabled={view.disabled}
-                  checked={granted?.has('view') ?? false}
-                  onChange={(e) => toggle(n, 'view', e.target.checked)}
-                >
-                  {n.name}
-                </Checkbox>
-                <Space wrap>
-                  {n.actions.map((a) => (
+              <Checkbox
+                title="查看"
+                disabled={view.disabled}
+                checked={granted?.has('view') ?? false}
+                onChange={(e) => toggle(n, 'view', e.target.checked)}
+              >
+                {label}
+              </Checkbox>
+            ) : (
+              bulk(n.children, false, label)
+            )}
+          </div>
+          {!folded && (
+            <>
+              {view && actions.length > 0 && (
+                <div className="role-tree-actions">
+                  {actions.map((a) => (
                     <Checkbox
                       key={a.code}
                       disabled={a.disabled || view.disabled}
@@ -165,40 +191,69 @@ export default function PermissionTree({
                       {a.name}
                     </Checkbox>
                   ))}
-                </Space>
-              </>
-            ) : (
-              bulk(n.children, false, n.name)
-            )}
-          </div>
-          {!collapsed && renderNodes(n.children, depth + 1)}
+                </div>
+              )}
+              {renderNodes(n.children)}
+            </>
+          )}
         </div>
       );
     });
   return (
-    <div>
-      <Space wrap>
-        <Input
-          allowClear
-          placeholder="搜索菜单或操作"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        {!keyword && bulk(visible, true, '全选操作')}
-        <Button
-          type="link"
-          disabled={!!keyword}
-          onClick={() =>
-            setClosed(closed.length ? [] : nodes.map((n) => n.code))
-          }
-        >
-          {closed.length ? '展开全部' : '收起全部'}
-        </Button>
-      </Space>
-      <div style={{ fontSize: 12, opacity: 0.7, marginTop: 8 }}>
-        勾选菜单或目录仅授予查看权限。选择操作会自动勾选查看，取消查看会清除该菜单的操作。新增账号需要分配角色，两项会联动。
+    <div
+      className="role-tree"
+      style={{
+        color: token.colorText,
+        borderColor: token.colorBorder,
+        borderRadius: token.borderRadiusLG,
+      }}
+    >
+      <div
+        className="role-tree-header"
+        style={{
+          borderColor: token.colorBorder,
+          background: token.colorBgContainer,
+        }}
+      >
+        {expander('全部', collapsed, () => {
+          setCollapsed(!collapsed);
+          setClosed([]);
+        })}
+        {bulk(nodes, true)}
+        {searching ? (
+          <Input
+            autoFocus
+            allowClear
+            variant="borderless"
+            size="small"
+            placeholder="搜索菜单或操作"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onBlur={() => {
+              if (!search) setSearching(false);
+            }}
+            onPressEnter={(e) => e.preventDefault()}
+          />
+        ) : (
+          <button
+            type="button"
+            className="role-tree-search"
+            aria-label="搜索菜单或操作"
+            onClick={() => {
+              setSearching(true);
+              setCollapsed(false);
+            }}
+          >
+            <SearchOutlined />
+          </button>
+        )}
       </div>
-      {visible.length ? renderNodes(visible) : <p>未找到匹配的菜单</p>}
+      {!collapsed &&
+        (visible.length ? (
+          renderNodes(visible)
+        ) : (
+          <div className="role-tree-empty">未找到匹配的菜单</div>
+        ))}
     </div>
   );
 }

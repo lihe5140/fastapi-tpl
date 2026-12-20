@@ -1,5 +1,5 @@
 import type { ActionType, ProColumns } from '@ant-design/pro-components';
-import { Button, Form, Input, message, Popconfirm, Switch } from 'antd';
+import { Button, Form, Input, message, Popconfirm, Radio } from 'antd';
 import { useRef, useState } from 'react';
 import AdminEditorDrawer from '@/components/AdminEditorDrawer';
 import AdminTable, { type AdminRecord } from '@/components/AdminTable';
@@ -12,6 +12,8 @@ import { usePermissions } from '../usePermissions';
 import PermissionTree, {
   type PermissionNode,
 } from './components/PermissionTree';
+
+import './roles.css';
 
 const endpoint = '/api/v1/admin/roles';
 
@@ -70,8 +72,8 @@ export default function AdminRoles() {
       method: record ? 'PATCH' : 'POST',
       data: {
         name: values.name,
-        ...(!record && { code: values.code }),
-        status: values.enabled ? 'active' : 'disabled',
+        remark: values.remark || null,
+        status: values.status,
         ...(editor?.tree &&
           (!record ||
             JSON.stringify(values.permissions) !==
@@ -161,63 +163,63 @@ export default function AdminRoles() {
       <AdminEditorDrawer
         formKey={String(editor?.record?.id ?? 'new')}
         open={Boolean(editor)}
-        title={editor?.record ? '编辑角色' : '新建角色'}
-        width={820}
-        initialValues={{
-          ...editor?.record,
-          enabled: editor?.record?.status !== 'disabled',
-        }}
+        title={editor?.record ? '编辑' : '新增'}
+        width={518}
+        compact
+        confirmText="确认"
+        initialValues={{ status: 'active', ...editor?.record }}
         onClose={() => setEditor(undefined)}
         onSave={saveEditor}
       >
         <Form.Item
           label="角色名称"
           name="name"
-          rules={[{ required: true, message: '请输入角色名称。' }, { max: 64 }]}
+          rules={[
+            { required: true, whitespace: true, message: '请输入角色名称。' },
+            { max: 64 },
+          ]}
         >
-          <Input />
+          <Input variant="outlined" placeholder="请输入" maxLength={64} />
         </Form.Item>
-        {editor?.record ? (
-          <Form.Item label="角色编码" name="code">
-            <Input disabled />
-          </Form.Item>
-        ) : (
-          <Form.Item
-            label="角色编码"
-            name="code"
-            rules={[
-              { required: true, message: '请输入角色编码。' },
-              {
-                pattern: /^[a-z][a-z0-9_]{1,63}$/,
-                message: '使用小写字母开头的小写字母、数字或下划线。',
-              },
-            ]}
-          >
-            <Input />
-          </Form.Item>
-        )}
         <Form.Item
-          label="角色状态"
-          name="enabled"
-          valuePropName="checked"
+          label="状态"
+          name="status"
           extra={
             Number(editor?.record?.member_count) > 0 &&
             editor?.record?.code !== 'super_admin'
-              ? '停用会撤销所有成员的登录会话，保留成员关系。'
+              ? '停用后所有成员须在角色重新启用后登录。'
               : undefined
           }
         >
-          <Switch
+          <Radio.Group
+            buttonStyle="solid"
+            optionType="button"
             disabled={editor?.record?.code === 'super_admin'}
-            checkedChildren="启用"
-            unCheckedChildren="停用"
+            options={[
+              { label: '已启用', value: 'active' },
+              { label: '已禁用', value: 'disabled' },
+            ]}
+          />
+        </Form.Item>
+        <Form.Item label="备注" name="remark" className="role-remark-field">
+          <Input.TextArea
+            variant="outlined"
+            placeholder="请输入"
+            rows={2}
+            maxLength={500}
           />
         </Form.Item>
         {editor?.record?.code === 'super_admin' && (
-          <p>超级管理员拥有全部权限，内置授权不可修改。</p>
+          <Form.Item label="授权">
+            超级管理员拥有全部权限，内置授权不可修改。
+          </Form.Item>
         )}
         {editor?.tree && (
-          <Form.Item label="菜单与操作权限" name="permissions">
+          <Form.Item
+            label="授权"
+            className="role-permission-field"
+            name="permissions"
+          >
             <PermissionTree nodes={editor.tree} />
           </Form.Item>
         )}

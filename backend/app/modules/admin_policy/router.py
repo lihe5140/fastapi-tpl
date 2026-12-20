@@ -105,7 +105,9 @@ async def save_role(
     if isinstance(body, RoleCreate):
         if body.code in scope.roles or body.code == "super_admin":
             raise HTTPException(409, "角色编码已存在")
-        role = AdminRole(name=body.name, code=body.code, status=body.status)
+        role = AdminRole(
+            name=body.name, code=body.code, status=body.status, remark=body.remark or None
+        )
         session.add(role)
     else:
         existing = await session.get(AdminRole, role_id)
@@ -118,6 +120,8 @@ async def save_role(
             body.status == "disabled" or body.permissions is not None
         ):
             raise HTTPException(409, "超级管理员不能停用或修改授权")
+        if "remark" in body.model_fields_set:
+            role.remark = body.remark or None
         if body.name is not None:
             role.name = body.name
         if body.status is not None and body.status != role.status:

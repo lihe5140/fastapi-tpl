@@ -1,5 +1,6 @@
 from datetime import datetime
 from typing import Literal
+from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -18,6 +19,7 @@ class ActionOption(BaseModel):
 
 
 class PermissionNode(BaseModel):
+    icon: str | None = Field(default=None, description="菜单图标")
     code: str = Field(description="菜单编码")
     name: str = Field(description="菜单名称")
     actions: list[ActionOption] = Field(description="可配置操作，目录为空")
@@ -26,6 +28,7 @@ class PermissionNode(BaseModel):
 
 class RoleUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    remark: str | None = Field(default=None, max_length=500, description="角色备注")
     name: str | None = Field(default=None, min_length=1, max_length=64, description="角色名称")
     status: Literal["active", "disabled"] | None = Field(default=None, description="角色状态")
     permissions: list[MenuGrant] | None = Field(
@@ -36,7 +39,11 @@ class RoleUpdate(BaseModel):
 class RoleCreate(RoleUpdate):
     name: str = Field(min_length=1, max_length=64, description="角色名称")
     code: str = Field(
-        min_length=2, max_length=64, pattern=r"^[a-z][a-z0-9_]*$", description="稳定角色编码"
+        default_factory=lambda: f"role_{uuid4().hex}",
+        min_length=2,
+        max_length=64,
+        pattern=r"^[a-z][a-z0-9_]*$",
+        description="稳定角色编码",
     )
     status: Literal["active", "disabled"] = Field(default="active", description="角色状态")
 
@@ -48,6 +55,7 @@ class RoleOption(BaseModel):
 
 
 class RoleResponse(RoleOption):
+    remark: str | None = Field(default=None, description="角色备注")
     code: str = Field(description="角色编码")
     status: str = Field(description="角色状态")
     created_at: datetime = Field(description="创建时间")
