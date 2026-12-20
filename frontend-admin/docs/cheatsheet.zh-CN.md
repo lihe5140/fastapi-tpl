@@ -66,7 +66,8 @@ pnpm install                                                # 更新依赖
 
 | 命令 | 说明 |
 |------|------|
-| `pnpm start` | 启动开发服务器（UMI_ENV=dev，带 Mock） |
+| `pnpm start` | 启动开发服务器并连接本地 FastAPI 后端 |
+| `pnpm run start:mock` | 启动开发服务器并启用 Mock |
 | `pnpm run dev` | 启动开发服务器（UMI_ENV=dev，无 Mock） |
 | `pnpm run start:no-mock` | 无 Mock 启动 |
 | `pnpm run start:pre` | 预发布环境启动 |

@@ -6,7 +6,7 @@ This directory contains the Ant Design Pro frontend for the FastAPI administrati
 
 - Node.js 22 or newer and pnpm 10.30.3 or newer. `package.json` enforces these minimums without pinning an exact pnpm release; CI checks the minimum pnpm version.
 - Install with `pnpm install --frozen-lockfile` in CI and `pnpm install` locally.
-- Run `pnpm start` for the mock development server, `pnpm run dev` for the local FastAPI backend, `pnpm run tsc` for type checking, `pnpm run biome:lint` for linting, `pnpm run test` for tests, and `pnpm run build` for a production build.
+- Run `pnpm start` or `pnpm run dev` to connect to the local FastAPI backend. Run `pnpm run start:mock` to enable mocks. Run `pnpm run tsc` for type checking, `pnpm run biome:lint` for linting, `pnpm run test` for tests, and `pnpm run build` for a production build.
 - `pnpm run simple` removes demo pages and dependencies. Review its script before using it and keep work committed so it can be reverted.
 
 ## Project conventions

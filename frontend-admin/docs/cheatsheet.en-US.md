@@ -66,7 +66,8 @@ pnpm install                                                # Update dependencie
 
 | Command | Description |
 |---------|-------------|
-| `pnpm start` | Start dev server (UMI_ENV=dev, with Mock) |
+| `pnpm start` | Start dev server with the local FastAPI backend |
+| `pnpm run start:mock` | Start dev server with mocks enabled |
 | `pnpm run dev` | Start dev server (UMI_ENV=dev, no Mock) |
 | `pnpm run start:no-mock` | Start without Mock |
 | `pnpm run start:pre` | Pre-production environment |

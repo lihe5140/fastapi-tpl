@@ -8,6 +8,7 @@ import proxy from './proxy';
 import routes from './routes';
 
 const { UMI_ENV = 'dev' } = process.env;
+process.env.PORT ||= '5096';
 
 // Compute commit hash: env vars take precedence, fall back to git at build time
 const commitHash =

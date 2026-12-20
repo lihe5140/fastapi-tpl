@@ -89,7 +89,7 @@ sync_deps() {
 start_dev() {
   prepare_app
   local app_host app_port
-  app_host="${APP_HOST:-127.0.0.1}"
+  app_host="${APP_HOST:-0.0.0.0}"
   app_port="${APP_PORT:-8000}"
   info "启动 FastAPI；需要本机 MySQL 和 Redis 已运行"
   exec "$PYTHON_BIN" -m uvicorn app.main:app --reload --host "$app_host" --port "$app_port"

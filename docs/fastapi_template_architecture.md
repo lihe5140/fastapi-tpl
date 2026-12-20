@@ -867,7 +867,7 @@ USER_REGISTRATION_ENABLED=false
 
 # Redis 为必需基础设施
 REDIS_URL=redis://127.0.0.1:6379/0
-CORS_ORIGINS=["http://localhost:3000"]
+CORS_ORIGINS=["http://localhost:5096","http://127.0.0.1:5096"]
 LOG_LEVEL=INFO
 ```
 

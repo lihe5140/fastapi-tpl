@@ -37,12 +37,12 @@ uv venv --managed-python
 ## 启动
 
 ```bash
-.venv/bin/uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+./run.sh dev
 ```
 
-OpenAPI 文档：<http://127.0.0.1:8000/docs>
+开发服务默认监听 `0.0.0.0:8000`。本机可打开 <http://127.0.0.1:8000/docs>，局域网内的设备可打开 `http://<服务器局域网IP>:8000/docs`。可通过 `APP_HOST` 和 `APP_PORT` 覆盖监听地址和端口。
 
-也可以通过 `./run.sh` 使用统一入口，例如 `./run.sh dev`、`./run.sh init`、`./run.sh upgrade`、`./run.sh reset`、`./run.sh admin-create --username admin`。新增数据库字段后使用 `./run.sh revision "迁移说明"` 生成迁移，再检查迁移内容并运行 `./run.sh upgrade`。
+其他命令包括 `./run.sh init`、`./run.sh upgrade`、`./run.sh reset` 和 `./run.sh admin-create --username admin`。新增数据库字段后使用 `./run.sh revision "迁移说明"` 生成迁移，再检查迁移内容并运行 `./run.sh upgrade`。
 
 ## 已实现接口
 
