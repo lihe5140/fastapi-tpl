@@ -26,10 +26,19 @@ resolve_uv() {
 }
 
 ensure_python() {
-  [[ -x "$PYTHON_BIN" ]] || die "未找到 backend/.venv；请先创建 Python 3.12.15 虚拟环境"
+  [[ -x "$PYTHON_BIN" ]] || die "请先运行 uv venv --managed-python 创建 backend/.venv"
   local version
-  version="$("$PYTHON_BIN" -c 'import platform; print(platform.python_version())')"
-  [[ "$version" == "3.12.15" ]] || die "backend/.venv 使用 Python $version，要求 3.12.15"
+  # Keep the bounds in sync with pyproject.toml and .python-version.
+  if ! version="$("$PYTHON_BIN" -c '
+import platform
+import sys
+
+print(platform.python_version())
+supported = (3, 12, 15) <= sys.version_info[:3] < (3, 13)
+sys.exit(not (supported and sys.version_info.releaselevel == "final"))
+')"; then
+    die "backend/.venv 使用 Python ${version:-未知版本}，要求 >=3.12.15,<3.13"
+  fi
 }
 
 ensure_env() {

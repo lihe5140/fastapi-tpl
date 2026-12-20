@@ -1000,7 +1000,7 @@ pool_size + max_overflow
 
 本项目直接连接本机 MySQL 和 Redis，不使用 Docker 创建或启动这两个服务。MySQL 默认连接 `127.0.0.1:3306`，Redis 默认连接 `127.0.0.1:6379`；连接地址和认证参数由 `env/.env.dev` 配置。Redis 是必需依赖，服务启动和 `/health/ready` 都会检查 Redis。
 
-本地使用 Python 3.12.15 和项目内 `.venv`。先由本机已有的服务管理方式启动 MySQL、Redis，再使用 `scripts/create_database.py` 创建配置指定的数据库、通过 Alembic 初始化表。`create_database.py` 只创建数据库，不会启动或重置现有服务和数据。
+本地使用 Python 3.12（最低 3.12.15）和项目内 `.venv`。先由本机已有的服务管理方式启动 MySQL、Redis，再使用 `scripts/create_database.py` 创建配置指定的数据库、通过 Alembic 初始化表。`create_database.py` 只创建数据库，不会启动或重置现有服务和数据。
 
 本地环境文件 `env/.env.dev` 不提交版本控制；示例文件 `env/.env.dev.example` 不包含真实密码。生产环境使用独立数据库账号、Secret、私有网络、持久化备份和恢复演练。
 
@@ -1008,11 +1008,11 @@ pool_size + max_overflow
 
 ## 17. 依赖安装建议
 
-使用 Python 3.12.15，并通过 `uv pip` 管理依赖。`requirements.txt` 是锁定后的依赖清单：
+在 `backend/` 下用 uv 创建虚拟环境并安装 `requirements.txt` 锁定的依赖：
 
 ```bash
-uv pip compile pyproject.toml --python .venv/bin/python -o requirements.txt
-uv pip sync --python .venv/bin/python requirements.txt
+uv venv --managed-python
+./run.sh sync
 ```
 
 Casbin 策略通过异步 SQLAlchemy 查询载入同步内存 Enforcer，不在 FastAPI 请求路径中调用同步数据库 Adapter。升级依赖后重新生成并审阅 `requirements.txt`。
@@ -1069,7 +1069,7 @@ Casbin 策略通过异步 SQLAlchemy 查询载入同步内存 Enforcer，不在 
 - [ ] `sys_login_log`、`sys_operation_log` 表迁移及基础写入接口
 - [ ] 统一响应与异常
 - [ ] 日志和 Request ID
-- [ ] 本地 Python 3.12.15、MySQL 和 Redis 开发环境
+- [ ] 本地 Python 3.12（最低 3.12.15）、MySQL 和 Redis 开发环境
 
 验收：应用可启动，能完成数据库迁移和基础健康检查。
 

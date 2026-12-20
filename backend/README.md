@@ -1,20 +1,20 @@
 # FastAPI Template Backend
 
-本项目使用本机 Python 3.12.15、MySQL 和 Redis，不通过 Docker 创建或启动数据库服务。依赖由 `uv pip` 管理。
+本项目使用 Python 3.12（最低 3.12.15）、本机 MySQL 和 Redis。Python、虚拟环境和依赖均由 uv 管理。
 
 ## 本地环境
 
-`backend/.venv` 已指向 Python 3.12.15。数据库配置放在 `env/.env.dev`，该文件已加入忽略规则，不会提交到版本控制。请先确认本机 MySQL（3306）和 Redis（6379）服务已由你自己的本地方式启动。
+`.python-version` 指定 uv 创建项目虚拟环境时使用的 Python 版本范围。数据库配置放在 `env/.env.dev`，该文件已加入忽略规则，不会提交到版本控制。请先确认本机 MySQL（3306）和 Redis（6379）服务已由你自己的本地方式启动。
 
 如果你要使用另一套本地凭据，修改 `env/.env.dev`。首次安装依赖：
 
 ```bash
 cd backend
-uv pip compile pyproject.toml --python .venv/bin/python -o requirements.txt
-uv pip sync --python .venv/bin/python requirements.txt
+uv venv --managed-python
+./run.sh sync
 ```
 
-每次改动 `pyproject.toml` 后重新执行 `uv pip compile` 和 `uv pip sync`。`requirements.txt` 是提交到项目中的锁定依赖清单。
+已有符合版本要求的 `.venv` 时可直接复用。修改 `pyproject.toml` 中的依赖后，运行 `./run.sh compile` 更新锁定清单 `requirements.txt`，再运行 `./run.sh sync` 同步依赖。
 
 ## 初始化
 
