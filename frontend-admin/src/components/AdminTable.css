@@ -50,6 +50,12 @@
   padding-inline: var(--admin-page-inline-padding);
 }
 
+/* 动态菜单加载后，PageContainer 可能仍保留初次渲染的无页头内边距。 */
+.admin-table-page:has(.ant-pro-page-container-warp-page-header)
+  .ant-pro-page-container-children-container {
+  padding-block-start: 0;
+}
+
 .admin-table-data .ant-table-body {
   min-height: 0;
   /* biome-ignore lint/complexity/noImportantStyles: 覆盖固定表头模式下的内联 overflow-y: scroll。 */
