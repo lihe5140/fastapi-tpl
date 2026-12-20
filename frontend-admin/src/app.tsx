@@ -2,6 +2,7 @@ import {
   ApiOutlined,
   FileSearchOutlined,
   HomeOutlined,
+  InboxOutlined,
   LoginOutlined,
   MenuOutlined,
   ProfileOutlined,
@@ -45,6 +46,7 @@ const menuIcons: Record<string, React.ReactNode> = {
   api: <ApiOutlined />,
   fileSearch: <FileSearchOutlined />,
   home: <HomeOutlined />,
+  inbox: <InboxOutlined />,
   login: <LoginOutlined />,
   menu: <MenuOutlined />,
   profile: <ProfileOutlined />,
@@ -73,6 +75,34 @@ function toRuntimeMenu(menu: BackendMenu): RuntimeMenu {
     icon: menu.icon ? menuIcons[menu.icon] : undefined,
     children: menu.children?.map(toRuntimeMenu),
   };
+}
+
+function renderMenuIcon(icon: React.ReactNode, title: React.ReactNode) {
+  if (!icon || !React.isValidElement<{ children?: React.ReactNode }>(title)) {
+    return title;
+  }
+
+  // ProLayout only renders icons at selected depths. Keep its title and add
+  // the configured icon when it has been omitted.
+  const children = React.Children.toArray(title.props.children);
+  if (
+    children.some(
+      (child) =>
+        React.isValidElement<{ children?: React.ReactNode }>(child) &&
+        child.props.children === icon,
+    )
+  ) {
+    return title;
+  }
+
+  return React.cloneElement(
+    title,
+    undefined,
+    <span className="admin-menu-icon" aria-hidden="true">
+      {icon}
+    </span>,
+    ...children,
+  );
 }
 
 function getLoginRedirect(): string {
@@ -134,18 +164,20 @@ export const layout: RunTimeLayoutConfig = ({
       ];
     },
   },
+  subMenuItemRender: (item, dom) => renderMenuIcon(item.icon, dom),
   menuItemRender: (item, dom) => {
-    if (!item.path) return dom;
+    const title = renderMenuIcon(item.icon, dom);
+    if (!item.path) return title;
     if (item.target) {
       return (
         <a href={item.path} rel="noreferrer" target={item.target}>
-          {dom}
+          {title}
         </a>
       );
     }
     return (
       <Link to={item.path} prefetch>
-        {dom}
+        {title}
       </Link>
     );
   },

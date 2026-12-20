@@ -92,6 +92,7 @@
     "code": "assets",
     "name": "资产登记",
     "path": "/assets",
+    "icon": "inbox",
     "sort_order": 20
   }
 ]
