@@ -1,4 +1,3 @@
-import { PageContainer } from '@ant-design/pro-components';
 import XMarkdown from '@ant-design/x-markdown';
 import '@ant-design/x-markdown/es/XMarkdown/index.css';
 import enUS from '@root/docs/cheatsheet.en-US.md';
@@ -8,6 +7,7 @@ import { Card } from 'antd';
 import hljs from 'highlight.js';
 import React from 'react';
 
+import AdminPageContainer from '@/components/AdminPageContainer';
 import 'highlight.js/styles/github.css';
 import './Welcome.css';
 import './Welcome-dark.css';
@@ -153,7 +153,7 @@ const Welcome: React.FC = () => {
   const isDark = initialState?.settings?.navTheme === 'realDark';
 
   return (
-    <PageContainer
+    <AdminPageContainer
       fixedHeader
       affixProps={pageContainerAffixProps}
       title={
@@ -204,7 +204,7 @@ const Welcome: React.FC = () => {
           ))}
         </div>
       </div>
-    </PageContainer>
+    </AdminPageContainer>
   );
 };
 

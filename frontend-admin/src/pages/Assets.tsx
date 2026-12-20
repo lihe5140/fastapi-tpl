@@ -1,12 +1,12 @@
 import {
   type ActionType,
   ModalForm,
-  PageContainer,
   ProFormText,
   ProTable,
 } from '@ant-design/pro-components';
 import { Button, message } from 'antd';
 import { useRef, useState } from 'react';
+import AdminPageContainer from '@/components/AdminPageContainer';
 import { adminRequest, backendError } from '@/services/backend';
 
 type Asset = { id: number; name: string };
@@ -16,7 +16,7 @@ export default function Assets() {
   const [canCreate, setCanCreate] = useState(false);
   const action = useRef<ActionType | undefined>(undefined);
   return (
-    <PageContainer title="资产登记">
+    <AdminPageContainer title="资产登记">
       <ProTable<Asset>
         actionRef={action}
         rowKey="id"
@@ -72,6 +72,6 @@ export default function Assets() {
               ]
         }
       />
-    </PageContainer>
+    </AdminPageContainer>
   );
 }

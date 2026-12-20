@@ -34,6 +34,7 @@ import {
   getCurrentAdmin,
   getCurrentAdminMenus,
 } from '@/services/backend';
+import { isLayoutLocaleEnabled, usesBreadcrumbActions } from '@/utils/layout';
 import defaultSettings from '../config/defaultSettings';
 import { errorConfig } from './requestErrorConfig';
 
@@ -93,7 +94,11 @@ export async function getInitialState(): Promise<{
       return undefined;
     }
   };
-  const settings = defaultSettings as Partial<LayoutSettings>;
+  const settings = { ...defaultSettings } as Partial<LayoutSettings>;
+  if (isDev) {
+    settings.layout = 'side';
+    settings.footerRender = false;
+  }
   const isLoginPage = history.location.pathname === loginPath;
 
   if (isLoginPage) {
@@ -145,17 +150,19 @@ export const layout: RunTimeLayoutConfig = ({
     );
   },
   actionsRender: () => {
-    const localeEnabled =
-      (initialState?.settings as { locale?: boolean })?.locale !== false;
-    return localeEnabled ? [<LangDropdown key="lang" />] : [];
+    const localeEnabled = isLayoutLocaleEnabled(initialState?.settings);
+    return localeEnabled && !usesBreadcrumbActions(initialState?.settings)
+      ? [<LangDropdown key="lang" />]
+      : [];
   },
-  avatarProps: {
-    title: initialState?.currentUser?.username,
-    render: (_, avatarChildren) => (
-      <AvatarDropdown>{avatarChildren}</AvatarDropdown>
-    ),
-  },
-  footerRender: () => <Footer />,
+  avatarProps: usesBreadcrumbActions(initialState?.settings)
+    ? undefined
+    : {
+        title: initialState?.currentUser?.username,
+        render: (_, avatarChildren) => (
+          <AvatarDropdown>{avatarChildren}</AvatarDropdown>
+        ),
+      },
   onPageChange: () => {
     if (
       initialState?.currentUser?.must_change_password &&
@@ -195,6 +202,8 @@ export const layout: RunTimeLayoutConfig = ({
     </>
   ),
   ...initialState?.settings,
+  footerRender:
+    initialState?.settings?.footerRender === false ? false : () => <Footer />,
 });
 
 export const request: RequestConfig = {

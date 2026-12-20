@@ -3,6 +3,7 @@
 }
 
 .admin-table-page {
+  --admin-page-inline-padding: 16px;
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
@@ -35,10 +36,25 @@
   flex: none;
 }
 
+.admin-table-page.ant-pro-page-container .ant-pro-page-container-warp-page-header {
+  padding-block: 12px;
+  padding-inline: var(--admin-page-inline-padding);
+}
+
+.admin-table-page .ant-pro-page-container-warp-page-header .ant-page-header-breadcrumb {
+  padding-block-start: 0;
+}
+
+.admin-table-page .ant-pro-page-container-children-container {
+  padding-block-end: 12px;
+  padding-inline: var(--admin-page-inline-padding);
+}
+
 .admin-table-data .ant-table-body {
   min-height: 0;
   /* biome-ignore lint/complexity/noImportantStyles: 覆盖固定表头模式下的内联 overflow-y: scroll。 */
   overflow-y: auto !important;
   overscroll-behavior-y: contain;
   scrollbar-gutter: stable;
+  scrollbar-width: thin;
 }

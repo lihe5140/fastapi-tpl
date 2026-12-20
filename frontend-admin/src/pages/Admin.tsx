@@ -2,7 +2,6 @@ import {
   type ActionType,
   ModalForm,
   ProFormText,
-  PageContainer,
   type ProColumns,
   ProTable,
 } from '@ant-design/pro-components';
@@ -29,6 +28,7 @@ import React, {
   useState,
   useSyncExternalStore,
 } from 'react';
+import AdminPageContainer from '@/components/AdminPageContainer';
 import {
   adminRequest,
   backendError,
@@ -613,13 +613,13 @@ const Admin: React.FC = () => {
 
   if (!config) {
     return (
-      <PageContainer
+      <AdminPageContainer
         title="管理模块"
         fixedHeader
         affixProps={pageContainerAffixProps}
       >
         未找到对应的管理模块。
-      </PageContainer>
+      </AdminPageContainer>
     );
   }
 
@@ -636,7 +636,7 @@ const Admin: React.FC = () => {
     : '';
 
   return (
-    <PageContainer className="admin-table-page" title={false}>
+    <AdminPageContainer className="admin-table-page" title={false}>
       <ProTable<AdminRecord>
         actionRef={actionRef}
         className="admin-table"
@@ -934,7 +934,7 @@ const Admin: React.FC = () => {
         role={authorizingRole}
         onClose={() => setAuthorizingRole(undefined)}
       />
-    </PageContainer>
+    </AdminPageContainer>
   );
 };
 

@@ -1,9 +1,6 @@
-import {
-  PageContainer,
-  ProForm,
-  ProFormText,
-} from '@ant-design/pro-components';
+import { ProForm, ProFormText } from '@ant-design/pro-components';
 import { message } from 'antd';
+import AdminPageContainer from '@/components/AdminPageContainer';
 import {
   adminRequest,
   backendError,
@@ -12,7 +9,7 @@ import {
 
 export default function Password() {
   return (
-    <PageContainer title="修改本人密码">
+    <AdminPageContainer title="修改本人密码">
       <ProForm<{ current_password: string; new_password: string }>
         style={{ maxWidth: 420 }}
         onFinish={async (data) => {
@@ -42,6 +39,6 @@ export default function Password() {
           rules={[{ required: true, min: 8, max: 256 }]}
         />
       </ProForm>
-    </PageContainer>
+    </AdminPageContainer>
   );
 }
