@@ -93,8 +93,7 @@ async def me(
     result.permissions = [
         code
         for code, r in state.permission_resources.items()
-        if (state.settings.developer_tools or not code.startswith("system.policy."))
-        and state.policy_manager.enforce(str(admin.id), r.path, r.method)
+        if state.policy_manager.enforce(str(admin.id), r.path, r.method)
     ]
     return result
 

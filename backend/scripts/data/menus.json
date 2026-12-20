@@ -62,7 +62,6 @@
   },
   {
     "code": "admin.logs",
-    "parent_code": "admin",
     "name": "审计日志",
     "path": "/admin/logs",
     "icon": "fileSearch",

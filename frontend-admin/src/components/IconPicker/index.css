@@ -1,0 +1,33 @@
+.icon-picker-panel {
+  width: min(324px, calc(100vw - 56px));
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+.icon-picker-panel .ant-segmented {
+  width: 100%;
+}
+.icon-picker-grid {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(auto-fill, minmax(34px, 1fr));
+  gap: 4px;
+  max-height: 220px;
+  overflow: auto;
+}
+.icon-picker-grid > span {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 20px 0;
+}
+.icon-picker-grid .ant-btn {
+  font-size: 18px;
+}
+.icon-picker-trigger {
+  padding-inline: 11px;
+}
+.icon-picker-trigger > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

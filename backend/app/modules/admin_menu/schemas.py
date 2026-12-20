@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator, model_validator
 
 MenuType = Literal["catalog", "menu", "link"]
 
@@ -27,11 +27,17 @@ def _normalize_permission_method(value: str | None) -> str | None:
     return normalized.upper() if normalized else None
 
 
-def _validate_menu_target(
+def validate_menu_target(
     menu_type: str,
     path: str | None,
     external_url: str | None,
 ) -> None:
+    if path and (not path.startswith("/") or path.startswith("//") or "\\" in path):
+        raise ValueError("路由必须是站内路径")
+    if external_url:
+        if not external_url.lower().startswith(("http://", "https://")):
+            raise ValueError("外链必须使用 http 或 https")
+        HttpUrl(external_url)
     if menu_type == "menu" and path is None:
         raise ValueError("页面菜单必须关联静态路由 path")
     if menu_type == "link" and external_url is None:
@@ -101,7 +107,7 @@ class AdminMenuCreate(BaseModel):
 
     @model_validator(mode="after")
     def validate_menu_type_fields(self) -> "AdminMenuCreate":
-        _validate_menu_target(self.menu_type, self.path, self.external_url)
+        validate_menu_target(self.menu_type, self.path, self.external_url)
         if (self.permission_path is None) != (self.permission_method is None):
             raise ValueError(
                 "旧 API 权限关联字段 permission_path 和 permission_method 必须同时填写"

@@ -14,10 +14,11 @@ from app.modules.admin_menu.schemas import (
     AdminMenuResponse,
     AdminMenuUpdate,
     ProMenuItem,
+    validate_menu_target,
 )
 from app.modules.admin_policy.dependencies import require_admin_permission
 from app.modules.admin_policy.models import AdminMenu, CasbinRule, PolicyRevision
-from app.modules.admin_policy.permissions import ACTIONS, TOOL_MENUS
+from app.modules.admin_policy.permissions import ACTIONS, PROTECTED_CATALOGS
 from app.modules.admin_policy.resources import MENU_POLICY_ACTION, menu_policy_path
 from app.modules.system_log.service import add_operation_log
 
@@ -27,7 +28,7 @@ router = APIRouter(prefix="/admin/menus", tags=["菜单管理"])
 
 def _to_response(menu: AdminMenu) -> AdminMenuResponse:
     return AdminMenuResponse(
-        bound=menu.code in ACTIONS or menu.code in TOOL_MENUS,
+        bound=menu.code in ACTIONS or menu.code in PROTECTED_CATALOGS,
         id=menu.id,
         code=menu.code,
         parent_id=menu.parent_id,
@@ -73,7 +74,7 @@ def _build_tree(menus: list[AdminMenu]) -> list[AdminMenuResponse]:
     return roots
 
 
-async def _load_menu_tree(session: AsyncSession, *, tools: bool = True) -> list[AdminMenuResponse]:
+async def _load_menu_tree(session: AsyncSession) -> list[AdminMenuResponse]:
     menus = (
         await session.scalars(
             select(AdminMenu).order_by(
@@ -83,7 +84,7 @@ async def _load_menu_tree(session: AsyncSession, *, tools: bool = True) -> list[
             )
         )
     ).all()
-    return _build_tree([m for m in menus if tools or m.code not in TOOL_MENUS])
+    return _build_tree(list(menus))
 
 
 async def _get_menu_response(session: AsyncSession, menu_id: int) -> AdminMenuResponse:
@@ -120,20 +121,9 @@ async def _validate_parent(
         parent = await session.get(AdminMenu, cursor_id)
         if parent is None:
             raise HTTPException(status_code=404, detail="父级菜单不存在")
+        if parent.menu_type == "link":
+            raise HTTPException(422, "外链不能作为上级菜单")
         cursor_id = parent.parent_id
-
-
-def _validate_menu_target(
-    menu_type: str,
-    path: str | None,
-    external_url: str | None,
-) -> None:
-    if menu_type == "menu" and not path:
-        raise HTTPException(status_code=422, detail="页面菜单必须关联静态路由 path")
-    if menu_type == "link" and not external_url:
-        raise HTTPException(status_code=422, detail="外链菜单必须填写 external_url")
-    if menu_type != "link" and external_url:
-        raise HTTPException(status_code=422, detail="只有外链菜单可以填写 external_url")
 
 
 def _validate_permission_pair(permission_path: str | None, permission_method: str | None) -> None:
@@ -219,7 +209,7 @@ async def get_current_menus(
     admin: CurrentAdmin,
     session: DBSession,
 ) -> list[ProMenuItem]:
-    tree = await _load_menu_tree(session, tools=request.app.state.settings.developer_tools)
+    tree = await _load_menu_tree(session)
     policy_manager = request.app.state.policy_manager
     return [
         visible
@@ -235,13 +225,12 @@ async def get_current_menus(
     description="查询所有菜单项供管理员维护，包含禁用和隐藏状态的菜单。",
 )
 async def list_menus(
-    request: Request,
     session: DBSession,
     _admin: Annotated[
         AdminAccount, Depends(require_admin_permission("system.menu.list", "菜单管理"))
     ],
 ) -> list[AdminMenuResponse]:
-    return await _load_menu_tree(session, tools=request.app.state.settings.developer_tools)
+    return await _load_menu_tree(session)
 
 
 @router.get(
@@ -337,7 +326,7 @@ async def update_menu(
     if any(field in changes and changes[field] is None for field in non_nullable_fields):
         raise HTTPException(status_code=422, detail="必填菜单字段不能设置为 null")
 
-    if menu.code in ACTIONS or menu.code in TOOL_MENUS:
+    if menu.code in ACTIONS or menu.code in PROTECTED_CATALOGS:
         if (
             changes.get("code", menu.code) != menu.code
             or changes.get("menu_type", menu.menu_type) != menu.menu_type
@@ -347,9 +336,16 @@ async def update_menu(
         await _validate_parent(session, changes["parent_id"], current_menu_id=menu.id)
 
     final_menu_type = changes.get("menu_type", menu.menu_type)
+    if final_menu_type == "link" and await session.scalar(
+        select(AdminMenu.id).where(AdminMenu.parent_id == menu.id).limit(1)
+    ):
+        raise HTTPException(409, "请先移走子菜单，再改为外链")
     final_path = changes.get("path", menu.path)
     final_external_url = changes.get("external_url", menu.external_url)
-    _validate_menu_target(final_menu_type, final_path, final_external_url)
+    try:
+        validate_menu_target(final_menu_type, final_path, final_external_url)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
     _validate_permission_pair(
         changes.get("permission_path", menu.permission_path),
         changes.get("permission_method", menu.permission_method),
@@ -427,7 +423,7 @@ async def delete_menu(
     if menu is None:
         raise HTTPException(status_code=404, detail="菜单不存在")
 
-    if menu.code in ACTIONS or menu.code in TOOL_MENUS:
+    if menu.code in ACTIONS or menu.code in PROTECTED_CATALOGS:
         raise HTTPException(409, "该菜单已关联业务权限，请先解除映射或改为隐藏")
     has_children = await session.scalar(
         select(AdminMenu.id).where(AdminMenu.parent_id == menu.id).limit(1)

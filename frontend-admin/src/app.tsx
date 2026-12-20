@@ -88,6 +88,7 @@ export async function getInitialState(): Promise<{
   currentUser?: AdminUser;
   fetchUserInfo?: () => Promise<AdminUser | undefined>;
   settingDrawerOpen?: boolean;
+  menuRevision?: number;
 }> {
   const fetchUserInfo = async () => {
     if (!getAdminTokens()) return undefined;
@@ -126,6 +127,7 @@ export const layout: RunTimeLayoutConfig = ({
   setInitialState,
 }) => ({
   menu: {
+    params: { revision: initialState?.menuRevision ?? 0 },
     request: async () => {
       if (
         !initialState?.currentUser ||

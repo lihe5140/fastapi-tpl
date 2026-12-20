@@ -1,26 +1,36 @@
 import type { ActionType, ProColumns } from '@ant-design/pro-components';
-import {
-  Button,
-  Form,
-  Input,
-  InputNumber,
-  message,
-  Popconfirm,
-  Select,
-  Switch,
-} from 'antd';
+import { useModel } from '@umijs/max';
+import { Button, message, Popconfirm, Space } from 'antd';
 import { useRef, useState } from 'react';
 import AdminEditorDrawer from '@/components/AdminEditorDrawer';
 import AdminTable, { type AdminRecord } from '@/components/AdminTable';
+import { menuIcons } from '@/components/menuIcons';
 import { adminRequest, backendError } from '@/services/backend';
 import { usePermissions } from '../usePermissions';
+import MenuFields from './MenuFields';
 
 const endpoint = '/api/v1/admin/menus';
 
 const columns: ProColumns<AdminRecord>[] = [
-  { title: '菜单名称', dataIndex: 'name' },
+  {
+    title: '菜单名称',
+    dataIndex: 'name',
+    render: (_, record) => (
+      <Space>
+        {menuIcons[String(record.icon)]}
+        {String(record.name)}
+      </Space>
+    ),
+  },
   { title: '菜单编码', dataIndex: 'code', copyable: true },
-  { title: '路由路径', dataIndex: 'path', copyable: true },
+  {
+    title: '路由或链接地址',
+    dataIndex: 'path',
+    ellipsis: true,
+    copyable: true,
+    renderText: (path, record) =>
+      record.menu_type === 'link' ? record.external_url : path,
+  },
   {
     title: '菜单类型',
     dataIndex: 'menu_type',
@@ -46,21 +56,38 @@ function flattenMenus(items: AdminRecord[]): AdminRecord[] {
 }
 
 export default function AdminMenus() {
+  const { setInitialState } = useModel('@@initialState');
+  const [expanded, setExpanded] = useState<React.Key[]>([]);
+  const refresh = () => {
+    void actionRef.current?.reload();
+    void setInitialState((state) => ({
+      ...state,
+      menuRevision: (state?.menuRevision ?? 0) + 1,
+    }));
+  };
   const { can } = usePermissions();
   const actionRef = useRef<ActionType | undefined>(undefined);
-  const [editor, setEditor] = useState<{ record?: AdminRecord }>();
+  const [editor, setEditor] = useState<{
+    record?: AdminRecord;
+    parentId?: AdminRecord['id'];
+  }>();
   const [menuRecords, setMenuRecords] = useState<AdminRecord[]>([]);
 
+  const all = flattenMenus(menuRecords);
+  const expandableIds = all
+    .filter((r) => r.children?.length)
+    .map((r) => String(r.id));
+  const codes = new Set(all.map((r) => String(r.code)));
   const saveEditor = async (values: Record<string, unknown>) => {
     const menuType = String(values.menu_type ?? 'menu');
     const body = {
       code: values.code,
       name: values.name,
       parent_id: values.parent_id ? Number(values.parent_id) : null,
-      path: menuType === 'menu' ? values.path || null : null,
+      path: menuType !== 'link' ? values.path || null : null,
       icon: values.icon || null,
       menu_type: menuType,
-      is_visible: values.is_visible !== false,
+      is_visible: !values.hidden,
       external_url: menuType === 'link' ? values.external_url || null : null,
       target: menuType === 'link' ? values.target || '_blank' : null,
       hide_children_in_menu: values.hide_children_in_menu === true,
@@ -83,7 +110,7 @@ export default function AdminMenus() {
       });
       message.success('菜单信息已更新。');
     }
-    void actionRef.current?.reload();
+    refresh();
   };
 
   const deleteRecord = async (record: AdminRecord) => {
@@ -91,7 +118,7 @@ export default function AdminMenus() {
     try {
       await adminRequest(`${endpoint}/${record.id}`, { method: 'DELETE' });
       message.success('已删除。');
-      void actionRef.current?.reload();
+      refresh();
     } catch (error) {
       message.error(backendError(error));
     }
@@ -103,6 +130,16 @@ export default function AdminMenus() {
     fixed: 'right',
     render: (_, record) => {
       return [
+        can('system.menu.create') && record.menu_type !== 'link' && (
+          <Button
+            key="add"
+            type="link"
+            size="small"
+            onClick={() => setEditor({ parentId: record.id })}
+          >
+            新增子菜单
+          </Button>
+        ),
         can('system.menu.update') && (
           <Button
             key="edit"
@@ -135,141 +172,58 @@ export default function AdminMenus() {
       actionRef={actionRef}
       columns={[...columns, actionColumn]}
       onRecordsLoaded={setMenuRecords}
-      expandable={{}}
+      expandable={{
+        expandedRowKeys: expanded,
+        onExpandedRowsChange: (keys) => setExpanded([...keys]),
+      }}
       toolBarRender={() => [
+        <Button
+          key="expand"
+          disabled={!expandableIds.length}
+          onClick={() =>
+            setExpanded(
+              expandableIds.every((k) => expanded.includes(k))
+                ? []
+                : expandableIds,
+            )
+          }
+        >
+          {expandableIds.length &&
+          expandableIds.every((k) => expanded.includes(k))
+            ? '收起全部'
+            : '展开全部'}
+        </Button>,
         can('system.menu.create') && (
           <Button key="create" type="primary" onClick={() => setEditor({})}>
-            新建菜单
+            新增菜单
           </Button>
         ),
       ]}
     >
       <AdminEditorDrawer
+        width={800}
+        compact
+        confirmText="确认"
         formKey={String(editor?.record?.id ?? 'new')}
         open={Boolean(editor)}
-        title={editor?.record ? '编辑菜单' : '新建菜单'}
-        initialValues={
-          editor?.record ?? {
-            status: 'active',
-            menu_type: 'menu',
-            is_visible: true,
-            target: '_blank',
-            sort_order: 0,
-          }
-        }
+        title={editor?.record ? '编辑菜单' : '新增菜单'}
+        initialValues={{
+          status: 'active',
+          menu_type: 'menu',
+          sort_order: 0,
+          parent_id: editor?.parentId,
+          ...editor?.record,
+          hidden: editor?.record?.is_visible === false,
+          target: editor?.record?.target ?? '_blank',
+        }}
         onClose={() => setEditor(undefined)}
         onSave={saveEditor}
       >
-        <Form.Item
-          label="菜单编码"
-          name="code"
-          rules={[
-            { required: true, message: '请输入稳定的菜单编码。' },
-            {
-              pattern: /^[A-Za-z][A-Za-z0-9_.:-]*$/,
-              message:
-                '以英文字母开头，可包含字母、数字、下划线、点、冒号和连字符。',
-            },
-          ]}
-        >
-          <Input disabled={editor?.record?.bound === true} />
-        </Form.Item>
-        <Form.Item
-          label="菜单名称"
-          name="name"
-          rules={[
-            { required: true, message: '请输入中文菜单名称。' },
-            { max: 64 },
-            {
-              pattern: /[\u4e00-\u9fff]/,
-              message: '菜单名称至少包含一个中文字符。',
-            },
-          ]}
-        >
-          <Input />
-        </Form.Item>
-        <Form.Item label="父级菜单" name="parent_id">
-          <Select
-            allowClear
-            placeholder="顶级菜单"
-            options={flattenMenus(menuRecords)
-              .filter((item) => item.id !== editor?.record?.id)
-              .map((item) => ({
-                label: `${String(item.name)} (${String(item.code)})`,
-                value: item.id,
-              }))}
-          />
-        </Form.Item>
-        <Form.Item
-          label="菜单类型"
-          name="menu_type"
-          rules={[{ required: true }]}
-        >
-          <Select
-            disabled={editor?.record?.bound === true}
-            options={[
-              { label: '目录', value: 'catalog' },
-              { label: '页面菜单', value: 'menu' },
-              { label: '外链', value: 'link' },
-            ]}
-          />
-        </Form.Item>
-        <Form.Item label="静态路由路径（页面菜单填写）" name="path">
-          <Input placeholder="例如 /admin/accounts" />
-        </Form.Item>
-        <Form.Item label="外链地址（外链菜单填写）" name="external_url">
-          <Input placeholder="https://example.com" />
-        </Form.Item>
-        <Form.Item label="外链打开方式" name="target">
-          <Select
-            options={[
-              { label: '当前窗口', value: '_self' },
-              { label: '新窗口', value: '_blank' },
-            ]}
-          />
-        </Form.Item>
-        <Form.Item label="图标名称" name="icon">
-          <Input placeholder="例如 AppstoreOutlined" />
-        </Form.Item>
-        <Form.Item
-          label="排序值"
-          name="sort_order"
-          rules={[{ type: 'number', min: 0 }]}
-        >
-          <InputNumber min={0} style={{ width: '100%' }} />
-        </Form.Item>
-        <Form.Item label="状态" name="status" rules={[{ required: true }]}>
-          <Select
-            options={[
-              { label: '启用', value: 'active' },
-              { label: '停用', value: 'disabled' },
-            ]}
-          />
-        </Form.Item>
-        <Form.Item
-          label="是否显示在菜单"
-          name="is_visible"
-          valuePropName="checked"
-        >
-          <Switch checkedChildren="显示" unCheckedChildren="隐藏" />
-        </Form.Item>
-        <Form.Item
-          label="隐藏子菜单"
-          name="hide_children_in_menu"
-          valuePropName="checked"
-        >
-          <Switch checkedChildren="是" unCheckedChildren="否" />
-        </Form.Item>
-        <Form.Item label="平铺子菜单" name="flat_menu" valuePropName="checked">
-          <Switch checkedChildren="是" unCheckedChildren="否" />
-        </Form.Item>
-        <Form.Item
-          label="面包屑中隐藏"
-          name="hide_in_breadcrumb"
-          valuePropName="checked"
-        >
-          <Switch checkedChildren="是" unCheckedChildren="否" />
-        </Form.Item>
+        <MenuFields
+          record={editor?.record}
+          records={menuRecords}
+          codes={codes}
+        />
       </AdminEditorDrawer>
     </AdminTable>
   );

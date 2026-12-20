@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.admin_auth.models import AdminAccount
 from app.modules.admin_policy.models import AdminApiResource, AdminMenu, AdminRole, CasbinRule
-from app.modules.admin_policy.permissions import ACTIONS, BASE_APIS, TOOL_MENUS
+from app.modules.admin_policy.permissions import ACTIONS, BASE_APIS
 from app.modules.admin_policy.resources import MENU_POLICY_ACTION, keymatch_path, menu_policy_path
 from app.modules.admin_policy.schemas import ActionOption, MenuGrant, PermissionNode
 
@@ -95,14 +95,7 @@ class GrantCatalog:
         menus = await session.scalars(
             select(AdminMenu).order_by(AdminMenu.sort_order, AdminMenu.id)
         )
-        return cls(
-            [
-                m
-                for m in menus
-                if request.app.state.settings.developer_tools or m.code not in TOOL_MENUS
-            ],
-            resources,
-        )
+        return cls(list(menus), resources)
 
     def actions(self, menu: AdminMenu) -> dict[str, tuple[str, ...]]:
         if menu.menu_type == "catalog":
@@ -174,7 +167,7 @@ class GrantCatalog:
         selected.update(self.api_rules(required))
         if not scope.allows(selected):
             raise HTTPException(403, "不能授予超出自身范围的权限")
-        # Preserve grants outside this editor (e.g. hidden developer tools).
+        # Preserve grants outside this editor (e.g. custom integrations).
         managed = {menu_rule(m.code) for m in self.menus}
         for menu in self.menus:
             for definition in self.actions(menu).values():

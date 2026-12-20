@@ -4,7 +4,7 @@ from app.modules.asset.permissions import ACTIONS as ASSETS
 from app.modules.system_log.permissions import ACTIONS as LOGS
 
 BASE_APIS = {"system.auth.me", "system.auth.logout"}
-TOOL_MENUS = {"admin.permissions", "admin.api_resources", "admin.policies"}
+PROTECTED_CATALOGS = {"admin.permissions"}
 ACTIONS: dict[str, dict[str, tuple[str, ...]]] = {
     **ACCOUNTS,
     **MENUS,

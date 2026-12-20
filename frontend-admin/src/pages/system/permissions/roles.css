@@ -1,18 +1,3 @@
-.compact-editor-form .ant-form-item {
-  margin-bottom: 18px;
-}
-.compact-editor-form .ant-form-item-row {
-  flex-flow: row nowrap;
-}
-.compact-editor-form .ant-form-item-row .ant-form-item-label {
-  flex: 0 0 102px;
-  padding: 0;
-  text-align: right;
-}
-.compact-editor-form .ant-form-item-label > label {
-  font-weight: 600;
-  margin-inline-end: 0;
-}
 .compact-editor-form .role-permission-field .ant-form-item-label > label {
   height: 22px;
 }
@@ -98,16 +83,6 @@
     padding-left: 8px;
   }
 }
-@media (max-width: 480px) {
-  .compact-editor-form .ant-form-item-row .ant-form-item-label {
-    flex-basis: 80px;
-    padding-right: 4px;
-  }
-  .compact-editor-form .ant-form-item-control {
-    min-width: 0;
-  }
-}
-
 .compact-editor-form .role-remark-field .ant-form-item-label > label {
   height: 54px;
 }

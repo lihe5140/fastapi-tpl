@@ -118,6 +118,47 @@ def check_delegation(root, roles, user, operator):
             "permissions": [{"menu_code": "assets", "actions": ["create"]}],
         },
     )
+    resources = prefix + "/policy-resources"
+    policies = prefix + "/policies"
+    call("GET", resources, token=token, status=403)
+    call("GET", policies, token=token, status=403)
+    for code, allowed, denied in [
+        ("admin.api_resources", resources, policies),
+        ("admin.policies", policies, resources),
+    ]:
+        call(
+            "PATCH",
+            role_path,
+            token=root,
+            data={"permissions": [{"menu_code": code, "actions": ["view"]}]},
+        )
+        call("GET", allowed, token=token)
+        call("GET", denied, token=token, status=403)
+        call("POST", resources + "/sync", token=token, status=403)
+        [group] = call("GET", prefix + "/menus/current", token=token)
+        assert group["name"] == "开发工具"
+        assert [child["code"] for child in group["children"]] == [code]
+
+    menus = prefix + "/menus"
+    catalog = {"name": "测试目录", "menu_type": "catalog", "code": "test_catalog"}
+    parent = call("POST", menus, token=root, status=201, data=catalog)
+    parent_url = menus + "/" + str(parent["id"])
+    link = {"name": "测试链接", "menu_type": "link", "code": "test_link", "parent_id": parent["id"]}
+    call("POST", menus, token=root, status=422, data={**link, "external_url": "file:///test"})
+    link["external_url"] = "https://example.com/"
+    child = call("POST", menus, token=root, status=201, data=link)
+    call("PATCH", parent_url, token=root, status=409, data={"parent_id": parent["id"]})
+    call("PATCH", parent_url, token=root, status=422, data={"parent_id": child["id"]})
+    call(
+        "PATCH",
+        parent_url,
+        token=root,
+        status=409,
+        data={"menu_type": "link", "external_url": link["external_url"]},
+    )
+    call("DELETE", menus + "/" + str(child["id"]), token=root, status=204)
+    call("DELETE", parent_url, token=root, status=204)
+
     call("PATCH", role_path, token=root, data={"status": "disabled"})
     call("GET", prefix + "/auth/me", token=token, status=401)
     call("PATCH", role_path, token=root, data={"status": "active"})
@@ -133,6 +174,12 @@ def main():
     with open("../VERSION") as version:
         assert call("GET", "/openapi.json")["info"]["version"] == version.read().strip()
     root = login("smoke_owner", "Owner-test-only")["access_token"]
+    menus = {item["code"]: item for item in call("GET", prefix + "/menus/current", token=root)}
+    assert menus["admin.logs"]["name"] == "审计日志"
+    assert [item["code"] for item in menus["admin.logs"]["children"]] == [
+        "admin.logs.login",
+        "admin.logs.operation",
+    ]
     catalog = prefix + "/policy-resources"
     resources = call("GET", catalog, token=root)
     codes = {row["code"] for row in resources}

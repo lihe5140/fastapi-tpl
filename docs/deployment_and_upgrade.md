@@ -96,7 +96,7 @@ WHERE version_num = '0005_accounts_assets';
    GROUP BY a.id, a.username HAVING COUNT(g.id) <> 1;
    ```
 
-2. 旧实例停止写入后，在同一配置下执行 `./run.sh upgrade` 和 `./run.sh sync-resources`。迁移将默认角色、菜单管理移至系统管理，将原权限目录改为开发工具，保留菜单编码与页面地址。定制过目录名称、路径或父级的安装需核对层级。开发工具可用 `ENABLE_DEVELOPER_TOOLS=false` 关闭。
+2. 旧实例停止写入后，在同一配置下执行 `./run.sh upgrade` 和 `./run.sh sync-resources`。迁移将默认角色、菜单管理移至系统管理，将原权限目录改为开发工具，保留菜单编码与页面地址。定制过目录名称、路径或父级的安装需核对层级。
 3. 同步会让旧的批量成员绑定及独立菜单、API 授权接口失效，撤销这些接口的旧策略。前后端一起部署。用超级管理员检查普通管理角色是否需要新增的编辑账号、分配角色和配置权限能力。在保存统一授权前，核对旧版单独授予的菜单和 API 是否符合新的操作映射。
 4. 回退时停止写入，执行 `.venv/bin/alembic downgrade 0002_api_resources` 恢复默认菜单布局，切回旧版前后端，按备份核对并恢复资源目录、菜单及授权。菜单降级不会恢复已撤销的授权或会话。
 
@@ -105,3 +105,13 @@ WHERE version_num = '0005_accounts_assets';
 在 `backend/` 执行 `./run.sh upgrade` 后再发布新版接口和前端。迁移只为 `admin_role` 添加可空的 `remark` 字段，最多 500 个字符，已有角色编码和授权保持不变。创建角色时可继续传入稳定编码，省略时由服务端生成。编辑角色不修改编码。
 
 回退前导出需要保留的备注，切回旧版应用后使用含本迁移的版本执行 `.venv/bin/alembic downgrade 0003_menu_layout`。降级会删除备注列。
+
+## 0005_permission_menu 权限管理
+
+以下改名只适用于升级已有数据库。全新安装使用初始化数据，默认将“审计日志”和“开发工具”设为顶级目录。
+
+升级前核对已有角色的 API 权限资源查看、同步资源和 Casbin 策略查看授权。新版在所有环境按角色授权，原 `ENABLE_DEVELOPER_TOOLS` 开关失效。曾经被开关屏蔽的授权会生效，请提前撤销不需要的权限。
+
+在 `backend/` 执行 `./run.sh upgrade`，同时更新前后端并重启。迁移只将编码为 `admin.permissions`、路径为 `/admin/permissions`、名称为“开发工具”的顶级目录改名为“权限管理”，保留菜单 ID 和已有授权。定制过名称、路径或层级的实例请手动核对。
+
+回退时执行 `.venv/bin/alembic downgrade 0004_role_remark`，切回旧版前后端和环境配置。降级会将匹配上述编码和路径且名为“权限管理”的顶级目录改回“开发工具”。若此前自行使用了同名目录，请按备份恢复名称。
