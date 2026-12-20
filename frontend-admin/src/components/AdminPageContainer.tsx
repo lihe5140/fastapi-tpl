@@ -1,4 +1,3 @@
-import { UserOutlined } from '@ant-design/icons';
 import {
   PageContainer,
   type PageContainerProps,
@@ -12,6 +11,7 @@ import {
   menuTrail,
   usesBreadcrumbActions,
 } from '@/utils/layout';
+import AdminAvatar from './AdminAvatar';
 import { AvatarDropdown } from './RightContent/AvatarDropdown';
 import { LangDropdown } from './RightContent/LangDropdown';
 import './AdminPageContainer.css';
@@ -27,8 +27,8 @@ export default function AdminPageContainer(props: PageContainerProps) {
     ? { items: items.length >= 2 ? items : undefined }
     : defaultBreadcrumb;
   const settings = initialState?.settings;
-  const username = initialState?.currentUser?.username;
-  if (!usesBreadcrumbActions(settings) || !username) {
+  const user = initialState?.currentUser;
+  if (!usesBreadcrumbActions(settings) || !user) {
     return <PageContainer breadcrumb={breadcrumb} {...props} />;
   }
 
@@ -41,8 +41,16 @@ export default function AdminPageContainer(props: PageContainerProps) {
           <div className="admin-breadcrumb-trail">{breadcrumb}</div>
           <div className="admin-breadcrumb-actions">
             <AvatarDropdown>
-              <Button type="text" icon={<UserOutlined />} title={username}>
-                <span className="admin-breadcrumb-username">{username}</span>
+              <Button
+                type="text"
+                icon={
+                  <AdminAvatar
+                    avatar={user.must_change_password ? null : user.avatar}
+                  />
+                }
+                title={user.username}
+              >
+                <span className="admin-breadcrumb-username">{user.name}</span>
               </Button>
             </AvatarDropdown>
             {isLayoutLocaleEnabled(settings) && <LangDropdown />}

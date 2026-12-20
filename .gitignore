@@ -10,3 +10,4 @@ requirements.local.txt
 *.log
 .DS_Store
 pages-templete
+backend/var/avatars/

@@ -20,6 +20,7 @@ vi.mock('@umijs/max', () => ({
 
 vi.mock('@/services/backend', () => ({
   getCurrentAdmin: mockQueryCurrentUser,
+  adminRequest: vi.fn(),
   getAdminTokens: () => ({ access_token: 'test' }),
   getCurrentAdminMenus: vi.fn(),
 }));

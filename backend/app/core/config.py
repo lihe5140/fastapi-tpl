@@ -18,6 +18,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    avatar_dir: Path = BACKEND_ROOT / "var" / "avatars"
     app_name: str = "FastAPI Template"
     environment: str = "dev"
     debug: bool = False

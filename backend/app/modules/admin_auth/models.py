@@ -94,6 +94,7 @@ class AdminProfile(Base):
     department_id: Mapped[int | None] = mapped_column(
         BigInteger, nullable=True, comment="部门 ID，预留字段"
     )
+    bio: Mapped[str | None] = mapped_column(String(500), comment="个人简介")
     position: Mapped[str | None] = mapped_column(String(64), comment="管理员岗位")
     avatar: Mapped[str | None] = mapped_column(String(512), comment="管理员头像地址")
     created_at: Mapped[datetime] = mapped_column(

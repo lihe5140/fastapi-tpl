@@ -1,4 +1,10 @@
-import { LogoutOutlined, SkinOutlined } from '@ant-design/icons';
+import {
+  InfoCircleOutlined,
+  LockOutlined,
+  LogoutOutlined,
+  SkinOutlined,
+  UserOutlined,
+} from '@ant-design/icons';
 import { history, useModel } from '@umijs/max';
 import type { MenuProps } from 'antd';
 import { Modal, Spin } from 'antd';
@@ -11,13 +17,14 @@ type GlobalHeaderRightProps = {
 };
 
 const menuItems: MenuProps['items'] = [
-  { key: 'about', label: '关于系统' },
-  { key: 'password', label: '修改密码' },
+  { key: 'profile', icon: <UserOutlined />, label: '个人中心' },
+  { key: 'password', icon: <LockOutlined />, label: '修改密码' },
   {
     key: 'theme',
     icon: <SkinOutlined />,
     label: '主题设置',
   },
+  { key: 'about', icon: <InfoCircleOutlined />, label: '关于系统' },
   {
     type: 'divider' as const,
   },
@@ -72,7 +79,9 @@ export const AvatarDropdown: React.FC<GlobalHeaderRightProps> = ({
       setInitialState((s) => ({ ...s, settingDrawerOpen: true }));
       return;
     }
-    history.push(`/account/${key}`);
+    history.push(
+      key === 'password' ? '/account/profile?tab=password' : '/account/profile',
+    );
   };
 
   if (!initialState) {
@@ -91,7 +100,9 @@ export const AvatarDropdown: React.FC<GlobalHeaderRightProps> = ({
       menu={{
         selectedKeys: [],
         onClick: onMenuClick,
-        items: menuItems,
+        items: currentUser.must_change_password
+          ? menuItems.filter((item) => item?.key === 'logout')
+          : menuItems,
       }}
       arrow
     >

@@ -1,0 +1,108 @@
+.profile-page,
+.profile-page > .ant-pro-grid-content,
+.profile-page .ant-pro-grid-content-children,
+.profile-page .ant-pro-page-container-children-container {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+}
+.profile-page
+  .ant-pro-page-container-warp-page-header
+  .ant-page-header-breadcrumb {
+  padding-block-start: 0;
+}
+.profile-side .ant-menu .ant-menu-item-selected {
+  color: var(--profile-selected-text);
+  background-color: var(--profile-primary);
+  font-weight: 600;
+}
+.profile-side .ant-menu .ant-menu-item {
+  height: 48px;
+  line-height: 48px;
+}
+.profile-page .ant-pro-page-container-children-container {
+  padding: 0 16px 16px;
+}
+.profile-page.ant-pro-page-container .ant-pro-page-container-warp-page-header {
+  padding: 12px 16px;
+}
+.profile-layout {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 16px;
+  flex: 1 0 auto;
+}
+.profile-side > .ant-card-body {
+  padding: 0 16px 24px;
+}
+.profile-side .ant-menu.ant-menu-inline {
+  border-inline-end: 0;
+}
+.profile-identity {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 40px 0 12px;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.profile-identity h4.ant-typography {
+  margin: 6px 0 0;
+  max-width: 100%;
+}
+.profile-photo {
+  position: relative;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  background: transparent;
+}
+.profile-photo > .anticon {
+  position: absolute;
+  inset-inline-end: 0;
+  bottom: 0;
+  background: #0009;
+  color: white;
+  border-radius: 50%;
+  padding: 6px;
+}
+.profile-preview {
+  display: block;
+  width: 200px;
+  height: 200px;
+  object-fit: cover;
+  border-radius: 50%;
+  margin: 24px auto;
+}
+.profile-content > .ant-card-body {
+  padding: 32px;
+}
+.profile-content .ant-form-item {
+  margin-bottom: 20px;
+}
+.profile-content .ant-form-item-label > label {
+  font-weight: 600;
+}
+.profile-content .ant-btn-primary {
+  margin-top: 12px;
+}
+@media (max-width: 820px) {
+  .profile-layout {
+    grid-template-columns: minmax(0, 1fr);
+    flex: none;
+  }
+  .profile-identity {
+    padding: 20px 0 0;
+  }
+  .profile-content > .ant-card-body {
+    padding: 20px;
+  }
+  .profile-side > .ant-card-body {
+    padding-bottom: 12px;
+  }
+  .profile-side .ant-divider {
+    margin-block: 12px;
+  }
+}

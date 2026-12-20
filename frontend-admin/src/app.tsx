@@ -5,6 +5,7 @@ import { history, Link } from '@umijs/max';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import React from 'react';
+import AdminAvatar from '@/components/AdminAvatar';
 import { menuIcons } from '@/components/menuIcons';
 
 dayjs.extend(relativeTime);
@@ -167,7 +168,16 @@ export const layout: RunTimeLayoutConfig = ({
   avatarProps: usesBreadcrumbActions(initialState?.settings)
     ? undefined
     : {
-        title: initialState?.currentUser?.username,
+        title: initialState?.currentUser?.name,
+        icon: (
+          <AdminAvatar
+            avatar={
+              initialState?.currentUser?.must_change_password
+                ? null
+                : initialState?.currentUser?.avatar
+            }
+          />
+        ),
         render: (_, avatarChildren) => (
           <AvatarDropdown>{avatarChildren}</AvatarDropdown>
         ),

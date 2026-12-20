@@ -3,9 +3,12 @@
 import json
 import os
 from datetime import UTC, datetime, timedelta
+from io import BytesIO
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
+
+from PIL import Image
 
 origin = os.environ["SMOKE_ORIGIN"]
 prefix = "/api/v1/admin"
@@ -13,13 +16,17 @@ prefix = "/api/v1/admin"
 
 def call(method, path, *, data=None, token=None, status=200):
     headers = {"Content-Type": "application/json"}
+    if isinstance(data, bytes):
+        headers["Content-Type"] = "multipart/form-data; boundary=test-profile"
+    elif data is not None:
+        data = json.dumps(data).encode()
     if token:
         headers["Authorization"] = "Bearer " + token
     request = Request(
         origin + path,
         method=method,
         headers=headers,
-        data=None if data is None else json.dumps(data).encode(),
+        data=data,
     )
     try:
         response = urlopen(request, timeout=15)
@@ -28,6 +35,8 @@ def call(method, path, *, data=None, token=None, status=200):
     with response:
         body = response.read()
         assert response.status == status, (method, path, response.status, status)
+        if response.headers.get_content_type() == "image/webp":
+            return body
         return json.loads(body) if body else None
 
 
@@ -200,6 +209,55 @@ def check_pages(path, token):
     return items
 
 
+def check_profile(root, token):
+    path = prefix + "/auth/profile"
+    avatar = prefix + "/auth/avatar"
+    call("GET", path, status=401)
+    before = call("GET", path, token=token)
+    assert before["username"] == "smoke_reader" and before["role_name"] == "普通管理员"
+    for data in [
+        {"admin_id": 1},
+        {"role_id": 1},
+        {"username": "other"},
+        {"bio": "x" * 501},
+        {"email": "invalid"},
+        {"mobile": "invalid"},
+    ]:
+        call("PATCH", path, token=token, data=data, status=422)
+    values = {
+        "real_name": "张三",
+        "bio": "个人简介",
+        "position": "测试",
+        "email": "new@example.com",
+    }
+    updated = call("PATCH", path, token=token, data=values)
+    assert updated == {**before, **values}
+    assert call("GET", path, token=token) == updated
+    assert call("GET", prefix + "/auth/me", token=token)["real_name"] == "张三"
+    assert call("GET", path, token=root)["real_name"] is None
+    assert call("PATCH", path, token=token, data={"bio": "  "})["bio"] is None
+
+    def upload(image, status=200):
+        data = (
+            b'--test-profile\r\nContent-Disposition: form-data; name="file"; filename="test.png"'
+            b"\r\nContent-Type: image/png\r\n\r\n" + image + b"\r\n--test-profile--\r\n"
+        )
+        return call("POST", avatar, data=data, token=token, status=status)
+
+    upload(b"invalid", 422)
+    upload(b"0" * (2 * 1024 * 1024 + 1), 413)
+    image = BytesIO()
+    Image.new("RGB", (480, 320), "blue").save(image, "PNG")
+    url = upload(image.getvalue())["avatar"]
+    call("GET", url, token=root, status=404)
+    call("GET", url, status=401)
+    with Image.open(BytesIO(call("GET", url, token=token))) as saved:
+        assert saved.size == (256, 256) and saved.format == "WEBP"
+    assert call("GET", prefix + "/auth/me", token=token)["avatar"] == url
+    assert call("DELETE", avatar, token=token) == {"avatar": None}
+    call("GET", url, token=token, status=404)
+
+
 def main():
     assert os.environ["DATABASE_NAME"].startswith("tpl_check_")
     assert origin.startswith("http://127.0.0.1:")
@@ -300,6 +358,7 @@ def main():
     temp = login("smoke_reader", "Initial-test-only")
     assert call("GET", prefix + "/auth/me", token=temp["access_token"])["must_change_password"]
     call("GET", prefix + "/menus/current", token=temp["access_token"], status=403)
+    call("GET", prefix + "/auth/profile", token=temp["access_token"], status=403)
     call(
         "POST",
         prefix + "/auth/password",
@@ -315,6 +374,7 @@ def main():
     reader = login("smoke_reader", "Changed-test-only")
     reader = call("POST", prefix + "/auth/refresh", data={"refresh_token": reader["refresh_token"]})
     token = reader["access_token"]
+    check_profile(root, token)
     call("POST", catalog + "/sync", token=token, status=403)
     call(
         "PATCH",
@@ -380,10 +440,16 @@ def main():
     )
     after_reset = login("smoke_reader", "Temporary-test-only")["access_token"]
     call("GET", assets, token=after_reset, status=403)
-    logs = call("GET", prefix + "/logs/operation", token=root)
-    assert {"reset_password", "change_password", "revoke_sessions", "create"} <= {
-        item["operation"] for item in logs["items"]
-    }
+    logs = check_pages(prefix + "/logs/operation", root)
+    assert {
+        "reset_password",
+        "change_password",
+        "revoke_sessions",
+        "create",
+        "update_profile",
+        "upload_avatar",
+        "reset_avatar",
+    } <= {item["operation"] for item in logs}
     print("Release smoke passed: version, authentication, revocation, grants, asset and audit.")
 
 

@@ -131,3 +131,11 @@ WHERE version_num = '0005_accounts_assets';
 - `GET /api/v1/admin/policy-resources` 与 `GET /api/v1/admin/policies` 接受 `page`（从 1 开始）和 `page_size`（默认 20，最大 100），返回值由数组改为含 `items`、`total`、`page`、`page_size` 的对象。自定义客户端需按页读取，导出全部数据时请遍历所有页。策略接口可按 `ptype=p` 或 `ptype=g` 筛选。
 - 资源列表新增 `id`。使用 `GET /api/v1/admin/policy-resources/{resource_id}/roles` 查询关联角色编码。普通角色需在“角色管理 → API 权限资源”下勾选“查看关联角色”（`system.policy.resource_roles`），原有的 Casbin 策略查看权限不会自动授予此操作。
 - 回退时一并切回旧版前后端并重新同步资源。同步将撤销新接口的普通角色授权，重新升级后需按需授权。
+
+## 0007_admin_bio 个人中心
+
+在 `backend/` 执行 `./run.sh sync` 安装图片处理、表单上传和邮箱校验依赖，执行 `./run.sh upgrade` 为 `admin_profile` 增加可空的 `bio` 字段（最长 500 字），再启动新版服务并发布前端。已有账号首次保存资料或头像时自动创建资料记录。无需重建数据库、初始化菜单或重新分配角色。
+
+头像默认保存在 `backend/var/avatars/`，可通过 `AVATAR_DIR` 指定持久化目录。服务进程需要读写权限，多实例应共享同一目录。反向代理需允许 2 MB 图片及 multipart 表单开销。图片由登录后的本人接口读取，勿将该目录映射为公开静态资源。备份和恢复时请一并处理数据库及头像文件。
+
+回退前备份个人简介和头像目录，停止新版服务，在 `backend/` 执行 `.venv/bin/alembic downgrade 0006_china_time` 并切回旧代码和依赖。降级将删除个人简介列，保留原有资料字段和磁盘文件。

@@ -11,7 +11,7 @@ function visibleRoutes(items: StaticRoute[]): StaticRoute[] {
   return items.flatMap((route) => {
     if (
       route.layout === false ||
-      route.path === '/account/password' ||
+      route.path.startsWith('/account/') ||
       route.path.includes('*') ||
       route.path.includes(':')
     )

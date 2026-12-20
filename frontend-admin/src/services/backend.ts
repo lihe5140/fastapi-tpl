@@ -11,6 +11,8 @@ export type AdminTokens = {
 };
 
 export type AdminUser = {
+  real_name?: string | null;
+  avatar?: string | null;
   id: number;
   username: string;
   email: string | null;
@@ -144,7 +146,7 @@ export async function getCurrentAdmin(): Promise<AdminUser> {
   const admin = await requestBackend<Omit<AdminUser, 'name' | 'access'>>(
     '/api/v1/admin/auth/me',
   );
-  return { ...admin, name: admin.username, access: 'admin' };
+  return { ...admin, name: admin.real_name || admin.username, access: 'admin' };
 }
 
 export async function getCurrentAdminMenus(): Promise<BackendMenu[]> {

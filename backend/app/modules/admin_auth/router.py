@@ -1,6 +1,7 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, UploadFile
+from starlette.concurrency import run_in_threadpool
 
 from app.core.rate_limit import clear_login_rate_limit, enforce_login_rate_limit
 from app.core.security import hash_password, verify_password
@@ -8,10 +9,22 @@ from app.core.time import china_now
 from app.database.dependencies import DBSession
 from app.modules.admin_auth.dependencies import CurrentAdmin
 from app.modules.admin_auth.models import AdminAccount
+from app.modules.admin_auth.profile import (
+    AVATAR_PREFIX,
+    MAX_BYTES,
+    editable_profile,
+    get_profile,
+    profile_response,
+    remove_avatar,
+    store_avatar,
+)
 from app.modules.admin_auth.schemas import (
     AdminLoginRequest,
     AdminResponse,
+    AvatarResponse,
     PasswordChange,
+    ProfileResponse,
+    ProfileUpdate,
     RefreshRequest,
     TokenResponse,
 )
@@ -85,10 +98,15 @@ async def logout(
     description="根据当前访问令牌返回已登录管理员的基本信息。",
 )
 async def me(
+    session: DBSession,
     request: Request,
     admin: Annotated[AdminAccount, Depends(require_admin_permission("system.auth.me", "身份认证"))],
 ) -> AdminResponse:
     result = AdminResponse.model_validate(admin)
+    profile = await get_profile(session, admin.id)
+    if profile:
+        result.real_name = profile.real_name
+        result.avatar = profile.avatar
     state = request.app.state
     result.permissions = [
         code
@@ -125,3 +143,84 @@ async def change_password(
         response_status=204,
     )
     await session.commit()
+
+
+@router.get("/profile", summary="查看本人资料")
+async def read_profile(admin: CurrentAdmin, session: DBSession) -> ProfileResponse:
+    return await profile_response(session, admin, await get_profile(session, admin.id))
+
+
+@router.patch("/profile", summary="更新本人资料")
+async def update_profile(
+    body: ProfileUpdate, request: Request, admin: CurrentAdmin, session: DBSession
+) -> ProfileResponse:
+    changes = body.model_dump(exclude_unset=True)
+    if not changes:
+        raise HTTPException(422, "请提供要修改的字段")
+    profile = await editable_profile(session, admin)
+    for key, value in changes.items():
+        setattr(admin if key in {"email", "mobile"} else profile, key, value)
+    add_operation_log(
+        session,
+        request,
+        admin,
+        module="admin_auth",
+        operation="update_profile",
+        description="更新本人资料",
+        params={"fields": sorted(changes)},
+    )
+    result = await profile_response(session, admin, profile)
+    await session.commit()
+    return result
+
+
+@router.get("/avatar/{filename}", summary="读取本人头像")
+async def read_avatar(
+    filename: str, request: Request, admin: CurrentAdmin, session: DBSession
+) -> Response:
+    profile = await get_profile(session, admin.id)
+    if not profile or profile.avatar != AVATAR_PREFIX + filename or not filename.endswith(".webp"):
+        raise HTTPException(404, "头像不存在")
+    path = request.app.state.settings.avatar_dir / filename
+    try:
+        data = await run_in_threadpool(path.read_bytes)
+    except FileNotFoundError as exc:
+        raise HTTPException(404, "头像不存在") from exc
+    return Response(data, media_type="image/webp", headers={"Cache-Control": "private, no-store"})
+
+
+async def change_avatar(
+    request: Request, admin: AdminAccount, session: DBSession, data: bytes | None
+) -> AvatarResponse:
+    directory = request.app.state.settings.avatar_dir
+    new = await run_in_threadpool(store_avatar, directory, data) if data is not None else None
+    try:
+        profile = await editable_profile(session, admin)
+        old = profile.avatar
+        profile.avatar = new
+        add_operation_log(
+            session,
+            request,
+            admin,
+            module="admin_auth",
+            operation="upload_avatar" if new else "reset_avatar",
+            description="更换本人头像" if new else "恢复默认头像",
+        )
+        await session.commit()
+    except Exception:
+        await run_in_threadpool(remove_avatar, directory, new)
+        raise
+    await run_in_threadpool(remove_avatar, directory, old)
+    return AvatarResponse(avatar=new)
+
+
+@router.post("/avatar", summary="上传本人头像")
+async def upload_avatar(
+    file: UploadFile, request: Request, admin: CurrentAdmin, session: DBSession
+) -> AvatarResponse:
+    return await change_avatar(request, admin, session, await file.read(MAX_BYTES + 1))
+
+
+@router.delete("/avatar", summary="恢复默认头像")
+async def reset_avatar(request: Request, admin: CurrentAdmin, session: DBSession) -> AvatarResponse:
+    return await change_avatar(request, admin, session, None)
