@@ -1,6 +1,7 @@
 """运行配置白名单。组定义同时供表单、服务端校验和权限注册使用。"""
 
 from dataclasses import dataclass
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -89,6 +90,65 @@ class Log(Parameters):
     )
 
 
+class Upload(Parameters):
+    enabled: bool = Field(True, title="启用上传", description="同时控制文件库与个人头像上传")
+    storage_default: str = Field(
+        "local", title="默认存储", description="仅影响新文件，原实例必须保留"
+    )
+    file_max_size_mb: int = Field(
+        20,
+        ge=1,
+        le=50,
+        title="单文件上限",
+        description="所有格式的总上限",
+        json_schema_extra={"unit": "MB"},
+    )
+    image_max_size_mb: int = Field(
+        5,
+        ge=1,
+        le=10,
+        title="图片上限",
+        description="同时受单文件上限限制",
+        json_schema_extra={"unit": "MB"},
+    )
+    avatar_max_size_mb: int = Field(
+        2,
+        ge=1,
+        le=2,
+        title="头像上限",
+        description="同时受图片上限限制",
+        json_schema_extra={"unit": "MB"},
+    )
+    batch_limit: int = Field(
+        10, ge=1, le=20, title="单次选择数量", description="文件管理页每次选择的文件数量"
+    )
+    formats: list[Literal["jpg", "png", "webp", "txt", "csv"]] = Field(
+        ["jpg", "png", "webp", "txt", "csv"],
+        min_length=1,
+        title="允许格式",
+        description="JPG 包含 JPEG，头像仅接受已允许的图片格式",
+    )
+    image_quality: int = Field(
+        85, ge=10, le=100, title="预览图质量", description="仅处理预览图，下载保留原件"
+    )
+    file_temp_retention_hours: int = Field(
+        24,
+        ge=1,
+        le=720,
+        title="临时保留时间",
+        description="未绑定临时文件清理期限",
+        json_schema_extra={"unit": "小时"},
+    )
+    file_recycle_retention_days: int = Field(
+        30,
+        ge=1,
+        le=365,
+        title="回收站保留",
+        description="下次运行清理命令时生效",
+        json_schema_extra={"unit": "天"},
+    )
+
+
 @dataclass(frozen=True)
 class Group:
     code: str
@@ -115,10 +175,17 @@ BASIC, SECURITY, USER, LOG = (
 )
 
 
-GROUPS = (BASIC, SECURITY, USER, LOG)
+UPLOAD = Group(
+    "upload", "文件上传", Upload, {k: k for k in Upload.model_fields if k in Settings.model_fields}
+)
+GROUPS = (BASIC, SECURITY, USER, LOG, UPLOAD)
 
 
 def validate_groups(settings: Settings) -> None:
+    from app.infrastructure.storage.factory import instances
+
+    if settings.storage_default not in instances(settings):
+        raise ValueError("默认存储实例未配置")
     keys: set[str] = set()
     for group in GROUPS:
         group.defaults(settings)

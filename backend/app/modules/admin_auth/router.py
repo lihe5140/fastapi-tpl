@@ -1,6 +1,8 @@
+from contextlib import AbstractAsyncContextManager, nullcontext
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, UploadFile
+from sqlalchemy import select
 from starlette.concurrency import run_in_threadpool
 
 from app.core.rate_limit import clear_login_rate_limit, enforce_login_rate_limit
@@ -15,8 +17,6 @@ from app.modules.admin_auth.profile import (
     editable_profile,
     get_profile,
     profile_response,
-    remove_avatar,
-    store_avatar,
 )
 from app.modules.admin_auth.schemas import (
     AdminLoginRequest,
@@ -35,6 +35,9 @@ from app.modules.admin_auth.service import (
     rotate_refresh_token,
 )
 from app.modules.admin_policy.dependencies import require_admin_permission
+from app.modules.files import service as files
+from app.modules.files.models import FileReference, StoredFile
+from app.modules.files.validation import MB, image_bytes
 from app.modules.system_log.service import add_operation_log
 
 router = APIRouter(prefix="/admin/auth", tags=["管理员认证"])
@@ -181,6 +184,19 @@ async def read_avatar(
     profile = await get_profile(session, admin.id)
     if not profile or profile.avatar != AVATAR_PREFIX + filename or not filename.endswith(".webp"):
         raise HTTPException(404, "头像不存在")
+    row = await session.scalar(
+        select(StoredFile).where(
+            *files.owned(admin.id),
+            StoredFile.category == "avatar",
+            StoredFile.file_code == filename[:-5],
+        )
+    )
+    if row:
+        return Response(
+            await files.read(request.app.state.settings, row),
+            media_type="image/webp",
+            headers={"Cache-Control": "private, no-store"},
+        )
     path = request.app.state.settings.avatar_dir / filename
     try:
         data = await run_in_threadpool(path.read_bytes)
@@ -192,11 +208,67 @@ async def read_avatar(
 async def change_avatar(
     request: Request, admin: AdminAccount, session: DBSession, data: bytes | None
 ) -> AvatarResponse:
-    directory = request.app.state.settings.avatar_dir
-    new = await run_in_threadpool(store_avatar, directory, data) if data is not None else None
-    try:
+    context: AbstractAsyncContextManager[StoredFile | None] = nullcontext()
+    if data is not None:
+        config = await files.allow(request, session, admin.id)
+        if (
+            len(data)
+            > min(config.file_max_size_mb, config.image_max_size_mb, config.avatar_max_size_mb) * MB
+        ):
+            raise HTTPException(413, "头像超过上传限制")
+        converted = await run_in_threadpool(image_bytes, data, config.formats, avatar=True)
+        context = files.store(
+            session,
+            request.app.state.settings,
+            config.storage_default,
+            admin.id,
+            "头像.webp",
+            converted,
+            "webp",
+            "image/webp",
+            "avatar",
+        )
+    async with context as entry:
         profile = await editable_profile(session, admin)
         old = profile.avatar
+        if old:
+            previous = await session.scalar(
+                select(StoredFile)
+                .where(
+                    *files.owned(admin.id),
+                    StoredFile.category == "avatar",
+                    StoredFile.file_code == old.rsplit("/", 1)[-1][:-5],
+                )
+                .with_for_update()
+            )
+            if previous:
+                ref = await session.scalar(
+                    select(FileReference)
+                    .where(
+                        FileReference.file_id == previous.id,
+                        FileReference.business_type == "admin_profile",
+                        FileReference.business_id == admin.id,
+                        FileReference.field_name == "avatar",
+                    )
+                    .with_for_update()
+                )
+                if ref:
+                    await session.delete(ref)
+                    await session.flush()
+                    if not await files.referenced(session, previous):
+                        previous.status = "deleted"
+                        previous.deleted_at = china_now()
+        new = None
+        if entry:
+            session.add(
+                FileReference(
+                    file_id=entry.id,
+                    business_type="admin_profile",
+                    business_id=admin.id,
+                    field_name="avatar",
+                )
+            )
+            new = AVATAR_PREFIX + entry.file_code + ".webp"
         profile.avatar = new
         add_operation_log(
             session,
@@ -207,10 +279,6 @@ async def change_avatar(
             description="更换本人头像" if new else "恢复默认头像",
         )
         await session.commit()
-    except Exception:
-        await run_in_threadpool(remove_avatar, directory, new)
-        raise
-    await run_in_threadpool(remove_avatar, directory, old)
     return AvatarResponse(avatar=new)
 
 

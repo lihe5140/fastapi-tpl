@@ -4,6 +4,7 @@ import {
   SafetyOutlined,
   SettingOutlined,
   TeamOutlined,
+  UploadOutlined,
 } from '@ant-design/icons';
 import { brand } from '@root/config/brand';
 import { useModel } from '@umijs/max';
@@ -41,6 +42,7 @@ const icons: Record<string, React.ReactNode> = {
   security: <SafetyOutlined />,
   user: <TeamOutlined />,
   log: <FileSearchOutlined />,
+  upload: <UploadOutlined />,
 };
 const groupsPath = `${endpoint}/groups`;
 

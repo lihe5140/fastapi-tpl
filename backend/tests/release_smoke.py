@@ -35,13 +35,115 @@ def call(method, path, *, data=None, token=None, status=200):
     with response:
         body = response.read()
         assert response.status == status, (method, path, response.status, status)
-        if response.headers.get_content_type() == "image/webp":
+        if response.headers.get_content_type() in ("image/webp", "application/octet-stream"):
             return body
         return json.loads(body) if body else None
 
 
 def login(username, password):
     return call("POST", prefix + "/auth/login", data=dict(username=username, password=password))
+
+
+def check_files(root, token, role_path):
+    files = prefix + "/files"
+    call("GET", files, status=401)
+    call("GET", files, token=token, status=403)
+    call(
+        "PATCH",
+        role_path,
+        token=root,
+        data={
+            "permissions": [
+                {
+                    "menu_code": "files.list",
+                    "actions": ["view", "upload", "delete", "download", "preview"],
+                }
+            ]
+        },
+    )
+    call("GET", files + "/recycle", token=token, status=403)
+
+    def upload(name, content, status):
+        body = (
+            (
+                f'--test-profile\r\nContent-Disposition: form-data; name="file"; '
+                f'filename="{name}"\r\n'
+                "Content-Type: application/octet-stream\r\n\r\n"
+            ).encode()
+            + content
+            + b"\r\n--test-profile--\r\n"
+        )
+        return call("POST", files + "/upload", token=token, data=body, status=status)
+
+    upload("../test.txt", b"x", 422)
+    upload("x.jpg", b"not an image", 422)
+    upload("x.svg", b"<svg/>", 422)
+    config = prefix + "/settings/groups/upload"
+    call(
+        "PUT",
+        config,
+        token=root,
+        data={"revision": 0, "values": {"storage_default": "unknown"}},
+        status=422,
+    )
+    call("PUT", config, token=root, data={"revision": 0, "values": {"enabled": False}}, status=200)
+    upload("x.txt", b"hello", 403)
+    call(
+        "PUT",
+        config,
+        token=root,
+        data={"revision": 1, "values": {"enabled": True, "file_max_size_mb": 1}},
+    )
+    upload("x.txt", b"x" * (1024 * 1024 + 1), 413)
+    call("POST", config + "/reset", token=root, data={"revision": 2})
+    image = BytesIO()
+    Image.new("RGB", (4, 4), "red").save(image, "PNG")
+    data = image.getvalue()
+    avatar = prefix + "/auth/avatar"
+    avatar_body = (
+        b'--test-profile\r\nContent-Disposition: form-data; name="file"; filename="test.png"'
+        b"\r\nContent-Type: image/png\r\n\r\n" + data + b"\r\n--test-profile--\r\n"
+    )
+    avatar_url = call("POST", avatar, token=token, data=avatar_body)["avatar"]
+    avatar_file = files + "/" + avatar_url.rsplit("/", 1)[-1][:-5]
+    assert call("GET", avatar_file + "/references", token=token) == ["个人中心头像"]
+    call("DELETE", avatar_file, token=token, status=409)
+    current = call("GET", config, token=root)
+    switched = call(
+        "PUT",
+        config,
+        token=root,
+        data={"revision": current["revision"], "values": {"storage_default": "archive"}},
+    )
+    assert call("GET", avatar_url, token=token)
+    call("DELETE", avatar, token=token)
+    call("GET", avatar_file + "/detail", token=token, status=404)
+    result = upload("image.png", data, 201)
+    assert result["storage_name"] == "archive"
+    call("POST", config + "/reset", token=root, data={"revision": switched["revision"]})
+    code = result["file_code"]
+    url = files + "/" + code
+    assert (
+        "object_key" not in result and call("GET", files + "?name=image", token=token)["total"] == 1
+    )
+    call("GET", url + "/detail", token=root, status=404)
+    call("GET", url + "/download", token=root, status=404)
+    assert call("GET", url + "/download", token=token) == data
+    assert Image.open(BytesIO(call("GET", url + "/preview", token=token))).format == "WEBP"
+    call("DELETE", url, token=token, status=204)
+    call("GET", url + "/download", token=token, status=404)
+    call("POST", url + "/restore", token=token, status=403)
+    call(
+        "PATCH",
+        role_path,
+        token=root,
+        data={"permissions": [{"menu_code": "files.recycle", "actions": ["restore"]}]},
+    )
+    assert any(
+        row["file_code"] == code for row in call("GET", files + "/recycle", token=token)["items"]
+    )
+    call("POST", url + "/restore", token=token)
+    call("GET", files, token=token, status=403)
 
 
 def check_dictionaries(root, token, role_path):
@@ -295,6 +397,7 @@ def check_delegation(root, roles, user, operator):
 
     check_settings(root, token, role_path)
     check_dictionaries(root, token, role_path)
+    check_files(root, token, role_path)
     menus = prefix + "/menus"
     catalog = {"name": "测试目录", "menu_type": "catalog", "code": "test_catalog"}
     parent = call("POST", menus, token=root, status=201, data=catalog)

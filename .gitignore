@@ -11,3 +11,4 @@ requirements.local.txt
 .DS_Store
 pages-templete
 backend/var/avatars/
+backend/var/uploads/

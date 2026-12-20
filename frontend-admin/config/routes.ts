@@ -1,6 +1,9 @@
 export default [
   { path: '/account/profile', component: './auth/profile', access: 'canAdmin' },
   { path: '/account/password', component: './auth/password' },
+  { path: '/files', redirect: '/files/list' },
+  { path: '/files/list', component: './files/list', access: 'canAdmin' },
+  { path: '/files/recycle', component: './files/recycle', access: 'canAdmin' },
   { path: '/settings', redirect: '/settings/parameters' },
   {
     path: '/settings/dictionaries',

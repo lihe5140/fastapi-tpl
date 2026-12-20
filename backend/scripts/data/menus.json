@@ -113,6 +113,32 @@
     "sort_order": 20
   },
   {
+    "code": "files",
+    "name": "文件管理",
+    "path": "/files",
+    "icon": "folder",
+    "menu_type": "catalog",
+    "sort_order": 18
+  },
+  {
+    "code": "files.list",
+    "parent_code": "files",
+    "name": "文件列表",
+    "path": "/files/list",
+    "icon": "file",
+    "menu_type": "menu",
+    "sort_order": 10
+  },
+  {
+    "code": "files.recycle",
+    "parent_code": "files",
+    "name": "回收站",
+    "path": "/files/recycle",
+    "icon": "delete",
+    "menu_type": "menu",
+    "sort_order": 20
+  },
+  {
     "code": "assets",
     "name": "资产登记",
     "path": "/assets",

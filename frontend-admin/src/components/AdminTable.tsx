@@ -29,7 +29,7 @@ type AdminTableProps = Omit<
   paginated?: boolean;
   pageSizeOptions?: number[];
   filters?: string[];
-  onRecordsLoaded?: (records: AdminRecord[]) => void;
+  onRecordsLoaded?: (records: AdminRecord[], page?: AdminPageData) => void;
   children?: React.ReactNode;
 };
 
@@ -117,7 +117,10 @@ export default function AdminTable({
               AdminRecord[] | AdminPageData
             >(endpoint, query);
             const records = Array.isArray(result) ? result : result.items;
-            onRecordsLoaded?.(records);
+            onRecordsLoaded?.(
+              records,
+              Array.isArray(result) ? undefined : result,
+            );
             return {
               data: records,
               success: true,

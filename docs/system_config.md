@@ -8,6 +8,7 @@
 | 登录限制 | LOGIN_RATE_LIMIT、LOGIN_RATE_WINDOW_SECONDS、ADMIN_LOGIN_MAX_FAILURES、ADMIN_LOGIN_LOCK_MINUTES | 后续认证请求使用新阈值，已开始的限流窗口和已有锁定保留原到期时间 |
 | 用户注册 | USER_REGISTRATION_ENABLED | 下一次客户端注册请求，已有用户登录不受影响 |
 | 日志保留 | AUDIT_RETENTION_DAYS 作为两类日志的初始天数 | 下一次运行清理命令时，登录日志与操作日志分别计算截止时间 |
+| [文件上传](file_management.md) | 部署定义的存储实例、格式及大小上限 | 新上传请求读取新配置，历史文件继续使用原存储实例 |
 
 基础配置中的系统名称、登录标题和描述、页脚开关、版权和备案信息通过 `GET /api/v1/public/settings` 公开，勿填写内部信息。接口暂不可用时前端使用本地品牌配置。
 
@@ -48,4 +49,4 @@ CONFIG_LOCKED_KEYS=["user.registration_enabled","security.admin_login_max_failur
 
 在 [注册表](../backend/app/modules/system_config/registry.py) 中定义 Pydantic 字段、中文说明、默认值及约束，加入 GROUPS，再对接具体业务并同步权限资源。表单根据字段定义渲染。每次写入会在同一事务中更新版本、差异历史和操作审计。当前只支持非敏感参数，禁止在这些字段中存储邮件密码和云存储密钥。
 
-独立的[数据字典管理](data_dictionary.md)已接入。后续结合[文件、部门与客户端用户计划](file_department_user_plan.md)实现存储后端选择、上传限制和会员规则。邮件配置与云凭据需先设计凭据引用、脱敏和连接测试，再接入管理页。
+独立的[数据字典管理](data_dictionary.md)已接入。后续结合[文件、部门与客户端用户计划](file_department_user_plan.md)继续接入云存储驱动和会员规则。邮件配置与云凭据需先设计凭据引用、脱敏和连接测试，再接入管理页。

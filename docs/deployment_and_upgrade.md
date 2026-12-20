@@ -1,5 +1,7 @@
 # 部署、升级与恢复
 
+升级到 0010_files 前，请核对[持久化目录、头像迁移和回退步骤](file_management.md)。
+
 升级到 0008_system_config 前，请核对[配置范围、权限同步与回退步骤](system_config.md)。
 升级到 0009_dictionary 时，请核对[字典菜单、权限及回退影响](data_dictionary.md#升级与回退)。
 
@@ -139,6 +141,6 @@ WHERE version_num = '0005_accounts_assets';
 
 在 `backend/` 执行 `./run.sh sync` 安装图片处理、表单上传和邮箱校验依赖，执行 `./run.sh upgrade` 为 `admin_profile` 增加可空的 `bio` 字段（最长 500 字），再启动新版服务并发布前端。已有账号首次保存资料或头像时自动创建资料记录。无需重建数据库、初始化菜单或重新分配角色。
 
-头像默认保存在 `backend/var/avatars/`，可通过 `AVATAR_DIR` 指定持久化目录。服务进程需要读写权限，多实例应共享同一目录。反向代理需允许 2 MB 图片及 multipart 表单开销。图片由登录后的本人接口读取，勿将该目录映射为公开静态资源。备份和恢复时请一并处理数据库及头像文件。
+在 0010_files 之前，头像默认保存在 `backend/var/avatars/`，可通过 `AVATAR_DIR` 指定持久化目录。服务进程需要读写权限，多实例应共享同一目录。反向代理需允许 2 MB 图片及 multipart 表单开销。图片由登录后的本人接口读取，勿将该目录映射为公开静态资源。备份和恢复时请一并处理数据库及头像文件。
 
 回退前备份个人简介和头像目录，停止新版服务，在 `backend/` 执行 `.venv/bin/alembic downgrade 0006_china_time` 并切回旧代码和依赖。降级将删除个人简介列，保留原有资料字段和磁盘文件。

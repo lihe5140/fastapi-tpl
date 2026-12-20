@@ -9,6 +9,7 @@ from app.modules.admin_policy.models import (
     PolicyRevision,
 )
 from app.modules.asset.models import Asset
+from app.modules.files.models import FileReference, StoredFile
 from app.modules.system_config.models import ConfigHistory, ConfigRevision, ConfigValue
 from app.modules.system_dict.models import DictItem, DictType
 from app.modules.system_log.models import LoginLog, OperationLog
@@ -20,6 +21,8 @@ from app.modules.user_auth.models import (
 )
 
 __all__ = [
+    "FileReference",
+    "StoredFile",
     "DictItem",
     "DictType",
     "ConfigHistory",

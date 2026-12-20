@@ -20,6 +20,16 @@ class Settings(BaseSettings):
 
     config_locked_keys: list[str] = Field(default_factory=list, description="部署锁定的配置键")
     avatar_dir: Path = BACKEND_ROOT / "var" / "avatars"
+    storage_local_root: Path = BACKEND_ROOT / "var" / "uploads"
+    storage_local_instances: dict[str, Path] = Field(
+        default_factory=dict, description="额外本地存储实例"
+    )
+    storage_default: str = "local"
+    file_max_size_mb: int = 20
+    image_max_size_mb: int = 5
+    avatar_max_size_mb: int = 2
+    file_temp_retention_hours: int = 24
+    file_recycle_retention_days: int = 30
     app_name: str = "FastAPI Template"
     environment: str = "dev"
     debug: bool = False

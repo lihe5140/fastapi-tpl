@@ -7,9 +7,11 @@ from redis.exceptions import RedisError
 from sqlalchemy import select
 from sqlalchemy.dialects.mysql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 
 from app.core.config import Settings
 from app.core.time import china_now
+from app.infrastructure.storage.factory import instances
 from app.modules.admin_auth.models import AdminAccount
 from app.modules.system_config.models import ConfigHistory, ConfigRevision, ConfigValue
 from app.modules.system_config.registry import Group
@@ -69,11 +71,14 @@ async def runtime_values(request: Request, session: AsyncSession, group: Group) 
 
 
 def detail(settings: Settings, group: Group, stored: dict, revision: int) -> GroupDetail:
+    fields = group.model.model_json_schema()["properties"]
+    if group.code == "upload":
+        fields["storage_default"]["enum"] = list(instances(settings))
     return GroupDetail(
         code=group.code,
         label=group.label,
         revision=revision,
-        fields=group.model.model_json_schema()["properties"],
+        fields=fields,
         values=effective(settings, group, stored),
         locked=sorted(group.locked(settings)),
         overridden=sorted(stored.keys() & group.model.model_fields.keys() - group.locked(settings)),
@@ -110,6 +115,12 @@ async def save(
     except ValidationError as exc:
         field = exc.errors()[0]["loc"][0]
         raise HTTPException(422, f"请检查配置项 {field} 的类型或取值范围") from exc
+    if group.code == "upload" and after["storage_default"] not in instances(settings):
+        raise HTTPException(422, "存储实例未配置")
+    if group.code == "upload" and after["storage_default"] != before["storage_default"]:
+        target = instances(settings)[after["storage_default"]]
+        if not await run_in_threadpool(target.health_check):
+            raise HTTPException(503, "目标存储不可写，未切换默认实例")
     names = (stored.keys() & defaults.keys() - locked) if reset else changes.keys()
     changed = sorted(k for k in names if before[k] != after[k] or (reset and k in stored))
     if not changed:
