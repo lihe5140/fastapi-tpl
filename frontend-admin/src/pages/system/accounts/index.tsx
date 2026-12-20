@@ -1,19 +1,36 @@
 import {
   type ActionType,
   DrawerForm,
-  ProFormText,
   type ProColumns,
+  ProFormText,
 } from '@ant-design/pro-components';
-import { Button, Form, Input, message, Popconfirm } from 'antd';
+import {
+  Button,
+  Dropdown,
+  Form,
+  Input,
+  Modal,
+  message,
+  Select,
+  Switch,
+} from 'antd';
 import { useRef, useState } from 'react';
 import AdminEditorDrawer from '@/components/AdminEditorDrawer';
 import AdminTable, { type AdminRecord } from '@/components/AdminTable';
-import { adminRequest, backendError } from '@/services/backend';
+import {
+  adminRequest,
+  backendError,
+  getAdminModuleData,
+} from '@/services/backend';
 
+import { usePermissions } from '../usePermissions';
+
+type Option = { id: number; name: string };
 const endpoint = '/api/v1/admin/accounts';
 
 const columns: ProColumns<AdminRecord>[] = [
   { title: '账号', dataIndex: 'username', copyable: true },
+  { title: '所属角色', dataIndex: 'role_name', search: false },
   { title: '邮箱', dataIndex: 'email', search: false },
   { title: '手机号', dataIndex: 'mobile', search: false },
   {
@@ -40,19 +57,42 @@ const columns: ProColumns<AdminRecord>[] = [
 
 export default function AdminAccounts() {
   const actionRef = useRef<ActionType | undefined>(undefined);
-  const [editorOpen, setEditorOpen] = useState(false);
-
+  const { can, accountId } = usePermissions();
+  const [editor, setEditor] = useState<{
+    record?: AdminRecord;
+    options: Option[];
+  }>();
+  const record = editor?.record;
+  const self = record?.id === accountId;
+  const assign = can('system.role.options');
+  const openEditor = async (record?: AdminRecord) => {
+    try {
+      const options = assign
+        ? await getAdminModuleData<Option[]>('/api/v1/admin/role-options')
+        : [];
+      setEditor({ record, options });
+    } catch (error) {
+      message.error(backendError(error));
+    }
+  };
   const saveEditor = async (values: Record<string, unknown>) => {
-    await adminRequest(endpoint, {
-      method: 'POST',
+    const status = values.enabled ? 'active' : 'disabled';
+    await adminRequest(record ? `${endpoint}/${record.id}` : endpoint, {
+      method: record ? 'PATCH' : 'POST',
       data: {
-        username: values.username,
-        password: values.password,
+        ...(!record && {
+          username: values.username,
+          password: values.password,
+        }),
         email: values.email || null,
         mobile: values.mobile || null,
+        ...(!record || values.role_id !== record.role_id
+          ? { role_id: values.role_id }
+          : {}),
+        ...(!record || record.status !== status ? { status } : {}),
       },
     });
-    message.success('管理员账号已创建。');
+    message.success(record ? '管理员账号已更新。' : '管理员账号已创建。');
     void actionRef.current?.reload();
   };
 
@@ -88,77 +128,104 @@ export default function AdminAccounts() {
     valueType: 'option',
     fixed: 'right',
     render: (_, record) => {
+      if (!record.manageable) return [];
+      const confirm = (title: string, onOk: () => Promise<void>) =>
+        Modal.confirm({ title, onOk, okText: '确认', cancelText: '取消' });
+      const items = [];
+      if (can('system.account.revoke_sessions'))
+        items.push({
+          key: 'sessions',
+          label: '撤销会话',
+          onClick: () =>
+            confirm(
+              `撤销 ${record.username} 在所有设备上的会话？`,
+              async () => {
+                try {
+                  await adminRequest(`${endpoint}/${record.id}/sessions`, {
+                    method: 'DELETE',
+                  });
+                  message.success('会话已撤销。');
+                } catch (error) {
+                  message.error(backendError(error));
+                }
+              },
+            ),
+        });
+      if (record.id !== accountId && can('system.account.status')) {
+        const label = record.status === 'active' ? '停用' : '启用';
+        items.push({
+          key: 'status',
+          label,
+          onClick: () =>
+            confirm(`确定${label}账号 ${record.username}？`, () =>
+              updateStatus(record),
+            ),
+        });
+      }
+      if (record.id !== accountId && can('system.account.delete'))
+        items.push({
+          key: 'delete',
+          danger: true,
+          label: '删除',
+          onClick: () =>
+            confirm(`确定删除账号 ${record.username}？`, () =>
+              deleteRecord(record),
+            ),
+        });
       return [
-        <Popconfirm
-          key="sessions"
-          title={`撤销 ${String(record.username)} 在所有设备上的会话？`}
-          onConfirm={async () => {
-            try {
-              await adminRequest(`${endpoint}/${record.id}/sessions`, {
-                method: 'DELETE',
-              });
-              message.success('会话已撤销');
-            } catch (error) {
-              message.error(backendError(error));
-            }
-          }}
-        >
-          <Button type="link" size="small">
-            撤销会话
+        can('system.account.update') && (
+          <Button
+            key="edit"
+            type="link"
+            size="small"
+            onClick={() => void openEditor(record)}
+          >
+            编辑
           </Button>
-        </Popconfirm>,
-        <DrawerForm<{ new_password: string }>
-          key="password"
-          title={`重置 ${String(record.username)} 的密码`}
-          trigger={
+        ),
+        can('system.account.reset_password') && (
+          <DrawerForm<{ new_password: string }>
+            key="password"
+            title={`重置 ${String(record.username)} 的密码`}
+            trigger={
+              <Button type="link" size="small">
+                重置密码
+              </Button>
+            }
+            drawerProps={{ destroyOnHidden: true }}
+            width="min(480px, 100vw)"
+            submitter={{
+              searchConfig: { submitText: '确认', resetText: '取消' },
+            }}
+            onFinish={async (data) => {
+              try {
+                await adminRequest(`${endpoint}/${record.id}/reset-password`, {
+                  method: 'POST',
+                  data,
+                });
+                message.success('临时密码已设置，该账号须重新登录并改密');
+                return true;
+              } catch (error) {
+                message.error(backendError(error));
+                return false;
+              }
+            }}
+          >
+            <ProFormText.Password
+              name="new_password"
+              label="临时密码"
+              fieldProps={{ autoComplete: 'new-password' }}
+              rules={[{ required: true, min: 8, max: 256 }]}
+            />
+          </DrawerForm>
+        ),
+        items.length > 0 && (
+          <Dropdown key="more" trigger={['click']} menu={{ items }}>
             <Button type="link" size="small">
-              重置密码
+              更多 ▾
             </Button>
-          }
-          drawerProps={{ destroyOnHidden: true }}
-          width="min(480px, 100vw)"
-          submitter={{
-            searchConfig: { submitText: '确认', resetText: '取消' },
-          }}
-          onFinish={async (data) => {
-            try {
-              await adminRequest(`${endpoint}/${record.id}/reset-password`, {
-                method: 'POST',
-                data,
-              });
-              message.success('临时密码已设置，该账号须重新登录并改密');
-              return true;
-            } catch (error) {
-              message.error(backendError(error));
-              return false;
-            }
-          }}
-        >
-          <ProFormText.Password
-            name="new_password"
-            label="临时密码"
-            fieldProps={{ autoComplete: 'new-password' }}
-            rules={[{ required: true, min: 8, max: 256 }]}
-          />
-        </DrawerForm>,
-        <Popconfirm
-          key="status"
-          title={`确定${record.status === 'active' ? '停用' : '启用'}账号 ${String(record.username)}？`}
-          onConfirm={() => void updateStatus(record)}
-        >
-          <Button type="link" size="small">
-            {record.status === 'active' ? '停用' : '启用'}
-          </Button>
-        </Popconfirm>,
-        <Popconfirm
-          key="delete"
-          title={`确定删除账号 ${String(record.username)}？`}
-          onConfirm={() => void deleteRecord(record)}
-        >
-          <Button type="link" danger size="small">
-            删除
-          </Button>
-        </Popconfirm>,
+          </Dropdown>
+        ),
       ];
     },
   };
@@ -171,15 +238,19 @@ export default function AdminAccounts() {
       columns={[...columns, actionColumn]}
       paginated
       toolBarRender={() => [
-        <Button key="create" type="primary" onClick={() => setEditorOpen(true)}>
-          新建账号
-        </Button>,
+        can('system.account.create') && assign && (
+          <Button key="create" type="primary" onClick={() => void openEditor()}>
+            新建账号
+          </Button>
+        ),
       ]}
     >
       <AdminEditorDrawer
-        open={editorOpen}
-        title="新建管理员账号"
-        onClose={() => setEditorOpen(false)}
+        open={!!editor}
+        formKey={String(record?.id ?? 'new')}
+        initialValues={{ ...record, enabled: record?.status !== 'disabled' }}
+        title={record ? '编辑管理员账号' : '新建管理员账号'}
+        onClose={() => setEditor(undefined)}
         onSave={saveEditor}
       >
         <Form.Item
@@ -187,24 +258,59 @@ export default function AdminAccounts() {
           name="username"
           rules={[{ required: true, message: '请输入账号。' }, { max: 64 }]}
         >
-          <Input autoComplete="off" />
+          <Input autoComplete="off" disabled={!!record} />
         </Form.Item>
+        {!record && (
+          <Form.Item
+            label="初始密码"
+            name="password"
+            rules={[
+              { required: true, message: '请输入初始密码。' },
+              { min: 8, message: '密码至少为 8 位。' },
+              { max: 256 },
+            ]}
+          >
+            <Input.Password autoComplete="new-password" />
+          </Form.Item>
+        )}
         <Form.Item
-          label="初始密码"
-          name="password"
-          rules={[
-            { required: true, message: '请输入初始密码。' },
-            { min: 8, message: '密码至少为 8 位。' },
-            { max: 256 },
-          ]}
+          label="所属角色"
+          name="role_id"
+          rules={[{ required: true, message: '请选择角色。' }]}
         >
-          <Input.Password autoComplete="new-password" />
+          <Select
+            disabled={!assign || self}
+            placeholder="请选择启用中的角色"
+            options={[
+              ...(editor?.options ?? []).map((o) => ({
+                label: o.name,
+                value: o.id,
+              })),
+              ...(record?.role_id &&
+              !editor?.options.some((o) => o.id === record.role_id)
+                ? [
+                    {
+                      label: String(record.role_name),
+                      value: Number(record.role_id),
+                      disabled: true,
+                    },
+                  ]
+                : []),
+            ]}
+          />
         </Form.Item>
         <Form.Item label="邮箱" name="email" rules={[{ type: 'email' }]}>
           <Input />
         </Form.Item>
         <Form.Item label="手机号" name="mobile">
           <Input />
+        </Form.Item>
+        <Form.Item label="账号状态" name="enabled" valuePropName="checked">
+          <Switch
+            disabled={!!record && (self || !can('system.account.status'))}
+            checkedChildren="启用"
+            unCheckedChildren="停用"
+          />
         </Form.Item>
       </AdminEditorDrawer>
     </AdminTable>

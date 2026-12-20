@@ -12,6 +12,11 @@ class AdminPermission:
     group: str
 
     async def __call__(self, request: Request, admin: CurrentAdmin) -> AdminAccount:
+        if (
+            self.code.startswith("system.policy.")
+            and not request.app.state.settings.developer_tools
+        ):
+            raise HTTPException(403, "开发工具未启用")
         # FastAPI may expose a sub-router-local ``route.path`` here, without
         # prefixes added by parent routers. Use the full request path so it
         # matches the API paths stored in Casbin.

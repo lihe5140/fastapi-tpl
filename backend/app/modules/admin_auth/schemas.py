@@ -28,6 +28,7 @@ class AdminResponse(BaseModel):
     mobile: str | None
     status: str
     last_login_at: datetime | None
+    permissions: list[str] = Field(default_factory=list, description="当前可用 API 权限编码")
     must_change_password: bool = Field(description="是否必须先修改临时密码")
 
 

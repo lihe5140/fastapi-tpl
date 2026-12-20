@@ -83,3 +83,19 @@ WHERE version_num = '0005_accounts_assets';
 从 `0001_initial` 升级时新增资源表。使用同一个 `APP_ENV_FILE` 执行迁移和同步。非开发环境在启动时只校验目录，检测到差异会停止启动。首次同步保留现有策略。后续同步前核对变更清单，删除接口或修改方法、路径将撤销对应旧授权，升级后须重新审核授权。同步结果记录在操作日志中。
 
 回退前停止服务，使用新版本的 `.venv/bin/alembic downgrade 0001_initial` 删除目录表，再切回旧版代码。降级不会恢复已撤销的授权，按升级前备份核对并恢复相关策略。
+
+## 0003_menu_layout 与单角色升级
+
+1. 备份菜单、账号和策略。先在旧版检查下列查询结果，整理多角色或无角色账号，确保至少有一个启用的管理员仅绑定 `super_admin`。新版只接受一个有效角色，遇到多角色不会自动选取或合并。确认既有业务角色具备当前管理员和退出登录权限。
+
+   ```sql
+   SELECT a.id, a.username, COUNT(g.id) AS role_count
+   FROM admin_account a
+   LEFT JOIN casbin_rule g ON g.ptype='g' AND g.v0=CAST(a.id AS CHAR)
+   WHERE a.deleted_at IS NULL
+   GROUP BY a.id, a.username HAVING COUNT(g.id) <> 1;
+   ```
+
+2. 旧实例停止写入后，在同一配置下执行 `./run.sh upgrade` 和 `./run.sh sync-resources`。迁移将默认角色、菜单管理移至系统管理，将原权限目录改为开发工具，保留菜单编码与页面地址。定制过目录名称、路径或父级的安装需核对层级。开发工具可用 `ENABLE_DEVELOPER_TOOLS=false` 关闭。
+3. 同步会让旧的批量成员绑定及独立菜单、API 授权接口失效，撤销这些接口的旧策略。前后端一起部署。用超级管理员检查普通管理角色是否需要新增的编辑账号、分配角色和配置权限能力。在保存统一授权前，核对旧版单独授予的菜单和 API 是否符合新的操作映射。
+4. 回退时停止写入，执行 `.venv/bin/alembic downgrade 0002_api_resources` 恢复默认菜单布局，切回旧版前后端，按备份核对并恢复资源目录、菜单及授权。菜单降级不会恢复已撤销的授权或会话。

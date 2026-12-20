@@ -1,57 +1,59 @@
 from datetime import datetime
+from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field
 
 
-class RoleCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=64)
-    code: str = Field(min_length=2, max_length=64, pattern=r"^[a-z][a-z0-9_]*$")
+class MenuGrant(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    menu_code: str = Field(description="菜单编码")
+    actions: list[str] = Field(max_length=100, description="选中的操作，包含查看")
+
+
+class ActionOption(BaseModel):
+    code: str = Field(description="操作编码")
+    name: str = Field(description="操作名称")
+    disabled: bool = Field(description="超出当前管理员授权范围")
+    requires: list[str] = Field(description="该操作同时授予的同菜单操作")
+
+
+class PermissionNode(BaseModel):
+    code: str = Field(description="菜单编码")
+    name: str = Field(description="菜单名称")
+    actions: list[ActionOption] = Field(description="可配置操作，目录为空")
+    children: list["PermissionNode"] = Field(description="下级菜单")
 
 
 class RoleUpdate(BaseModel):
-    name: str | None = Field(default=None, min_length=1, max_length=64)
-    status: str | None = Field(default=None, pattern=r"^(active|disabled)$")
-
-
-class RoleResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    name: str
-    code: str
-    status: str
-    created_at: datetime
-
-
-class RoleBindingsUpdate(BaseModel):
-    admin_ids: list[int] = Field(max_length=1000)
-
-
-class PermissionGrant(BaseModel):
-    method: str
-    path: str
-
-    @field_validator("method")
-    @classmethod
-    def normalize_method(cls, value: str) -> str:
-        return value.upper()
-
-
-class RolePermissionsUpdate(BaseModel):
-    permissions: list[PermissionGrant] = Field(max_length=1000)
-
-
-class RoleMenusUpdate(BaseModel):
-    menu_codes: list[str] = Field(
-        max_length=1000,
-        description="该角色可见的菜单编码；提交后整体替换已有菜单授权",
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    name: str | None = Field(default=None, min_length=1, max_length=64, description="角色名称")
+    status: Literal["active", "disabled"] | None = Field(default=None, description="角色状态")
+    permissions: list[MenuGrant] | None = Field(
+        default=None, max_length=1000, description="整体替换可配置的菜单和操作，省略时保留授权"
     )
 
 
-class RoleMenusResponse(BaseModel):
-    role_id: int = Field(description="角色 ID")
-    role_code: str = Field(description="角色编码")
-    menu_codes: list[str] = Field(description="该角色已授权的菜单编码")
+class RoleCreate(RoleUpdate):
+    name: str = Field(min_length=1, max_length=64, description="角色名称")
+    code: str = Field(
+        min_length=2, max_length=64, pattern=r"^[a-z][a-z0-9_]*$", description="稳定角色编码"
+    )
+    status: Literal["active", "disabled"] = Field(default="active", description="角色状态")
+
+
+class RoleOption(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int = Field(description="角色 ID")
+    name: str = Field(description="角色名称")
+
+
+class RoleResponse(RoleOption):
+    code: str = Field(description="角色编码")
+    status: str = Field(description="角色状态")
+    created_at: datetime = Field(description="创建时间")
+    member_count: int = Field(default=0, description="成员数，含停用账号")
+    manageable: bool = Field(default=False, description="是否在当前管理员可管理范围内")
+    permissions: list[MenuGrant] | None = Field(default=None, description="当前角色的菜单及操作")
 
 
 class CasbinRuleResponse(BaseModel):

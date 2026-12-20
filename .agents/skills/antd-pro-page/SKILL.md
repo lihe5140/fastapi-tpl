@@ -23,8 +23,8 @@ Apply this skill when working on active pages, navigation, forms, tables, or fro
 2. Before using an Ant Design component in new code, run `npx antd info <Component>` and follow the installed version's API.
 3. Prefer ProTable's `request` pattern for data lists and expose clear loading, success, validation, and backend-error feedback.
 4. Confirm destructive actions. Do not hide backend permission failures or pretend an operation succeeded when the API rejects it.
-5. When editing role authorization, treat administrator bindings, API grants, and menu grants as separate payloads. API resources are method-and-path pairs; menu grants use menu codes.
+5. Use one role selector in the account Drawer. Save role metadata and `permissions: [{menu_code, actions}]` together in the role Drawer. Honor disabled actions and their `requires` dependencies. Use effective codes from `/auth/me` for buttons and keep role editing independent of developer tools.
 
 ## Verification
 
-Run `ppnpm run tsc`, `ppnpm run biome:lint`, `ppnpm run test`, and `ppnpm run build` for relevant frontend changes. If a command cannot run because dependencies or local services are unavailable, report that directly.
+Run `pnpm run tsc`, `pnpm run biome:lint`, `pnpm run test`, and `pnpm run build` for relevant frontend changes. If a command cannot run because dependencies or local services are unavailable, report that directly.

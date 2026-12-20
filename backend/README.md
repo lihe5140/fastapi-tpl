@@ -64,7 +64,7 @@ uv venv --managed-python
 
 `frontend-admin` 使用管理员登录接口获取 JWT，并在 ProLayout 的 `menu.request` 中请求当前菜单。管理员账号、角色、菜单维护页面调用本后端管理 API；前端静态路由仍需与菜单配置中的路径对应。
 
-菜单授权通过 `GET/PUT /api/v1/admin/roles/{role_id}/menus` 查询和整体替换，策略写入 `casbin_rule` 的 `p` 规则，操作值为 `MENU`；API 权限仍使用 HTTP 方法作为操作值，两类授权共用策略表但不会互相覆盖。现有菜单迁移时会获得 `legacy_menu_{id}` 编码，可在菜单编辑接口中改成静态路由编码，原角色菜单授权会随编码迁移。完成升级后，首次超级管理员账号可见全部启用且可见的菜单。
+账号通过 `POST /api/v1/admin/accounts` 或 `PATCH /api/v1/admin/accounts/{account_id}` 设置单个 `role_id`，可分配选项来自 `GET /api/v1/admin/role-options`。角色编辑器读取 `GET /api/v1/admin/role-permission-tree` 和角色详情，一次提交基本信息与 `permissions` 到角色创建或更新接口。服务端将菜单及操作解析为 Casbin 的 MENU 和 HTTP 方法策略，详见[管理说明](../docs/admin_operations.md)。
 
 ## 本地依赖配置
 

@@ -1,0 +1,25 @@
+from app.modules.admin_account.permissions import ACTIONS as ACCOUNTS
+from app.modules.admin_menu.permissions import ACTIONS as MENUS
+from app.modules.asset.permissions import ACTIONS as ASSETS
+from app.modules.system_log.permissions import ACTIONS as LOGS
+
+BASE_APIS = {"system.auth.me", "system.auth.logout"}
+TOOL_MENUS = {"admin.permissions", "admin.api_resources", "admin.policies"}
+ACTIONS: dict[str, dict[str, tuple[str, ...]]] = {
+    **ACCOUNTS,
+    **MENUS,
+    **ASSETS,
+    **LOGS,
+    "admin.roles": {
+        "view": ("查看", "system.role.list", "system.role.detail"),
+        "create": ("新增", "system.role.create"),
+        "edit": ("编辑", "system.role.update"),
+        "grant": ("配置权限", "system.role.grant"),
+        "delete": ("删除", "system.role.delete"),
+    },
+    "admin.api_resources": {
+        "view": ("查看", "system.policy.resources"),
+        "sync": ("同步资源", "system.policy.sync"),
+    },
+    "admin.policies": {"view": ("查看", "system.policy.list")},
+}

@@ -1,12 +1,13 @@
 import asyncio
 import time
+from collections import Counter
 from pathlib import Path
 
 import casbin
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.modules.admin_policy.models import CasbinRule, PolicyRevision
+from app.modules.admin_policy.models import AdminRole, CasbinRule, PolicyRevision
 
 
 class PolicyManager:
@@ -19,6 +20,10 @@ class PolicyManager:
     async def reload(self) -> None:
         async with self.session_factory() as session:
             rows = (await session.scalars(select(CasbinRule).order_by(CasbinRule.id))).all()
+            active = set(
+                await session.scalars(select(AdminRole.code).where(AdminRole.status == "active"))
+            )
+            bindings = Counter(r.v0 for r in rows if r.ptype == "g")
             revision = await session.get(PolicyRevision, 1)
             current_revision = revision.version if revision else 0
 
@@ -30,7 +35,8 @@ class PolicyManager:
             if row.ptype == "p":
                 enforcer.add_policy(*values)
             elif row.ptype == "g":
-                enforcer.add_grouping_policy(*values)
+                if row.v1 in active and bindings[row.v0] == 1:
+                    enforcer.add_grouping_policy(*values)
             else:
                 raise ValueError(f"Unsupported Casbin policy type: {row.ptype}")
         self.enforcer = enforcer

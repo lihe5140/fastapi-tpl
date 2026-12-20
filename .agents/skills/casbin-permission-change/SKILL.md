@@ -26,7 +26,8 @@ Apply this skill whenever a change affects `casbin_rule`, administrator role bin
 
 1. Check `backend/app/permissions/admin_model.conf`, the relevant files under `backend/app/modules/admin_policy/`, and the frontend authorization editor when applicable.
 2. Validate grants against active catalog rows matching the discovered code, method and path. Uppercase methods and use `keymatch_path()` for FastAPI path parameters before storing or comparing Casbin rules.
-3. Keep menu grants separate from API grants. Use menu codes at the API boundary and the shared encoding helper for stored policies.
+3. Bind one role per account through the account endpoints. Preserve bindings on role disable, revoke sessions, and reject deletion while members remain. Validate the target role and actor scope on the server.
+   Save menu actions atomically with role metadata. Define module actions in `permissions.py` and aggregate them in `admin_policy/permissions.py`. Resolve `view` and shared dependencies into distinct MENU and method/path policies. Omitting `permissions` preserves existing grants. Check grant authority independently of role editing.
 4. On policy writes, bump the revision in the transaction. After commit, reload the local enforcer and publish Redis invalidation using the helpers in `admin_policy/changes.py`. Preserve existing audit logging.
 5. Preserve `super_admin` protections: its built-in API and menu policy cannot be replaced, and at least one active super administrator must remain.
 6. Update both the backend and role authorization UI when payload semantics change.

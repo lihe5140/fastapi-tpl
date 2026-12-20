@@ -1,16 +1,24 @@
 import type { ActionType, ProColumns } from '@ant-design/pro-components';
-import { Button, Form, Input, message, Popconfirm, Select } from 'antd';
+import { Button, Form, Input, message, Popconfirm, Switch } from 'antd';
 import { useRef, useState } from 'react';
 import AdminEditorDrawer from '@/components/AdminEditorDrawer';
 import AdminTable, { type AdminRecord } from '@/components/AdminTable';
-import { adminRequest, backendError } from '@/services/backend';
-import RoleAuthorizationDrawer from './components/RoleAuthorizationDrawer';
+import {
+  adminRequest,
+  backendError,
+  getAdminModuleData,
+} from '@/services/backend';
+import { usePermissions } from '../usePermissions';
+import PermissionTree, {
+  type PermissionNode,
+} from './components/PermissionTree';
 
 const endpoint = '/api/v1/admin/roles';
 
 const columns: ProColumns<AdminRecord>[] = [
   { title: '角色名称', dataIndex: 'name' },
   { title: '角色编码', dataIndex: 'code', copyable: true },
+  { title: '成员数量', dataIndex: 'member_count' },
   {
     title: '状态',
     dataIndex: 'status',
@@ -28,41 +36,52 @@ const columns: ProColumns<AdminRecord>[] = [
 
 export default function AdminRoles() {
   const actionRef = useRef<ActionType | undefined>(undefined);
-  const [editor, setEditor] = useState<{ record?: AdminRecord }>();
-  const [authorizingRole, setAuthorizingRole] = useState<AdminRecord>();
-
-  const saveEditor = async (values: Record<string, unknown>) => {
-    const roleId = editor?.record?.id;
-    if (roleId === undefined) {
-      await adminRequest(endpoint, {
-        method: 'POST',
-        data: { name: values.name, code: values.code },
-      });
-      message.success('角色已创建。');
-    } else {
-      await adminRequest(`${endpoint}/${roleId}`, {
-        method: 'PATCH',
-        data: { name: values.name, status: values.status },
-      });
-      message.success('角色信息已更新。');
-    }
-    void actionRef.current?.reload();
-  };
-
-  const updateStatus = async (record: AdminRecord) => {
-    const id = record.id;
-    if (id === undefined) return;
-    const nextStatus = record.status === 'active' ? 'disabled' : 'active';
+  const { can } = usePermissions();
+  const [editor, setEditor] = useState<{
+    record?: AdminRecord;
+    tree?: PermissionNode[];
+  }>();
+  const [opening, setOpening] = useState(false);
+  const openEditor = async (record?: AdminRecord) => {
+    if (opening) return;
+    setOpening(true);
     try {
-      await adminRequest(`${endpoint}/${id}`, {
-        method: 'PATCH',
-        data: { status: nextStatus },
-      });
-      message.success(nextStatus === 'active' ? '已启用。' : '已停用。');
-      void actionRef.current?.reload();
+      const grant = can('system.role.grant') && record?.code !== 'super_admin';
+      const [detail, tree] = await Promise.all([
+        record && grant
+          ? getAdminModuleData<AdminRecord>(`${endpoint}/${record.id}`)
+          : record,
+        grant
+          ? getAdminModuleData<PermissionNode[]>(
+              '/api/v1/admin/role-permission-tree',
+            )
+          : undefined,
+      ]);
+      setEditor({ record: detail, tree });
     } catch (error) {
       message.error(backendError(error));
+    } finally {
+      setOpening(false);
     }
+  };
+  const saveEditor = async (values: Record<string, unknown>) => {
+    const record = editor?.record;
+    await adminRequest(record ? `${endpoint}/${record.id}` : endpoint, {
+      method: record ? 'PATCH' : 'POST',
+      data: {
+        name: values.name,
+        ...(!record && { code: values.code }),
+        status: values.enabled ? 'active' : 'disabled',
+        ...(editor?.tree &&
+          (!record ||
+            JSON.stringify(values.permissions) !==
+              JSON.stringify(record.permissions)) && {
+            permissions: values.permissions ?? [],
+          }),
+      },
+    });
+    message.success(record ? '角色已更新。' : '角色已创建。');
+    void actionRef.current?.reload();
   };
 
   const deleteRecord = async (record: AdminRecord) => {
@@ -82,52 +101,40 @@ export default function AdminRoles() {
     fixed: 'right',
     render: (_, record) => {
       return [
-        <Button
-          key="authorize"
-          type="link"
-          size="small"
-          disabled={record.status !== 'active'}
-          onClick={() => setAuthorizingRole(record)}
-        >
-          授权
-        </Button>,
-        <Button
-          key="edit"
-          type="link"
-          size="small"
-          onClick={() => setEditor({ record })}
-        >
-          编辑
-        </Button>,
-        <Popconfirm
-          key="status"
-          title={`确定${record.status === 'active' ? '停用' : '启用'}角色 ${String(record.name)}？`}
-          onConfirm={() => void updateStatus(record)}
-        >
+        can('system.role.update') && record.manageable === true && (
           <Button
+            key="edit"
             type="link"
             size="small"
-            disabled={
-              record.code === 'super_admin' && record.status === 'active'
-            }
+            disabled={opening}
+            onClick={() => void openEditor(record)}
           >
-            {record.status === 'active' ? '停用' : '启用'}
+            编辑
           </Button>
-        </Popconfirm>,
-        <Popconfirm
-          key="delete"
-          title={`确定删除角色 ${String(record.name)}？`}
-          onConfirm={() => void deleteRecord(record)}
-        >
-          <Button
-            type="link"
-            danger
-            size="small"
-            disabled={record.code === 'super_admin'}
-          >
-            删除
-          </Button>
-        </Popconfirm>,
+        ),
+        can('system.role.delete') &&
+          record.manageable === true &&
+          record.code !== 'super_admin' && (
+            <Popconfirm
+              key="delete"
+              title={`确定删除角色 ${String(record.name)}？`}
+              onConfirm={() => void deleteRecord(record)}
+            >
+              <Button
+                type="link"
+                danger
+                size="small"
+                disabled={Number(record.member_count) > 0}
+                title={
+                  Number(record.member_count) > 0
+                    ? '请先调整成员角色'
+                    : undefined
+                }
+              >
+                删除
+              </Button>
+            </Popconfirm>
+          ),
       ];
     },
   };
@@ -139,16 +146,27 @@ export default function AdminRoles() {
       actionRef={actionRef}
       columns={[...columns, actionColumn]}
       toolBarRender={() => [
-        <Button key="create" type="primary" onClick={() => setEditor({})}>
-          新建角色
-        </Button>,
+        can('system.role.create') && (
+          <Button
+            key="create"
+            type="primary"
+            disabled={opening}
+            onClick={() => void openEditor()}
+          >
+            新建角色
+          </Button>
+        ),
       ]}
     >
       <AdminEditorDrawer
         formKey={String(editor?.record?.id ?? 'new')}
         open={Boolean(editor)}
         title={editor?.record ? '编辑角色' : '新建角色'}
-        initialValues={editor?.record}
+        width={820}
+        initialValues={{
+          ...editor?.record,
+          enabled: editor?.record?.status !== 'disabled',
+        }}
         onClose={() => setEditor(undefined)}
         onSave={saveEditor}
       >
@@ -178,22 +196,32 @@ export default function AdminRoles() {
             <Input />
           </Form.Item>
         )}
-        {editor?.record && (
-          <Form.Item label="状态" name="status" rules={[{ required: true }]}>
-            <Select
-              disabled={editor?.record.code === 'super_admin'}
-              options={[
-                { label: '启用', value: 'active' },
-                { label: '停用', value: 'disabled' },
-              ]}
-            />
+        <Form.Item
+          label="角色状态"
+          name="enabled"
+          valuePropName="checked"
+          extra={
+            Number(editor?.record?.member_count) > 0 &&
+            editor?.record?.code !== 'super_admin'
+              ? '停用会撤销所有成员的登录会话，保留成员关系。'
+              : undefined
+          }
+        >
+          <Switch
+            disabled={editor?.record?.code === 'super_admin'}
+            checkedChildren="启用"
+            unCheckedChildren="停用"
+          />
+        </Form.Item>
+        {editor?.record?.code === 'super_admin' && (
+          <p>超级管理员拥有全部权限，内置授权不可修改。</p>
+        )}
+        {editor?.tree && (
+          <Form.Item label="菜单与操作权限" name="permissions">
+            <PermissionTree nodes={editor.tree} />
           </Form.Item>
         )}
       </AdminEditorDrawer>
-      <RoleAuthorizationDrawer
-        role={authorizingRole}
-        onClose={() => setAuthorizingRole(undefined)}
-      />
     </AdminTable>
   );
 }

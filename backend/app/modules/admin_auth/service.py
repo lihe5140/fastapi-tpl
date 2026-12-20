@@ -16,6 +16,7 @@ from app.core.security import (
 )
 from app.core.time import utcnow
 from app.modules.admin_auth.models import AdminAccount, AdminRefreshToken
+from app.modules.admin_policy.membership import has_active_role
 from app.modules.system_log.service import add_login_log
 from app.modules.user_auth.models import UserAccount, UserAuthIdentity, UserRefreshToken
 
@@ -89,7 +90,11 @@ async def admin_login(
         await session.commit()
         raise HTTPException(status_code=401, detail="Invalid username or password")
 
-    if admin.status != "active" or (admin.locked_until and admin.locked_until > now):
+    if (
+        admin.status != "active"
+        or (admin.locked_until and admin.locked_until > now)
+        or not await has_active_role(session, admin.id)
+    ):
         add_login_log(
             session,
             request,
@@ -129,7 +134,10 @@ async def admin_login(
     admin.last_login_at = now
     admin.last_login_ip = request.client.host if request.client else None
     result, _ = await _issue_tokens(
-        session, request, account_type="admin", account_id=admin.id,
+        session,
+        request,
+        account_type="admin",
+        account_id=admin.id,
         session_version=admin.session_version,
     )
     add_login_log(
@@ -179,9 +187,7 @@ async def register_user(
             provider="local",
         )
     )
-    result, _ = await _issue_tokens(
-        session, request, account_type="user", account_id=user.id
-    )
+    result, _ = await _issue_tokens(session, request, account_type="user", account_id=user.id)
     add_login_log(
         session,
         request,
@@ -315,7 +321,12 @@ async def rotate_refresh_token(
         if account_type == "admin"
         else await session.get(UserAccount, current.account_id)
     )
-    if account is None or account.status != "active" or account.deleted_at is not None:
+    if (
+        account is None
+        or account.status != "active"
+        or account.deleted_at is not None
+        or (isinstance(account, AdminAccount) and not await has_active_role(session, account.id))
+    ):
         await session.execute(
             update(token_model)
             .where(token_model.token_family == current.token_family)

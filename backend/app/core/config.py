@@ -21,6 +21,13 @@ class Settings(BaseSettings):
     app_name: str = "FastAPI Template"
     environment: str = "dev"
     debug: bool = False
+    enable_developer_tools: bool | None = None
+
+    @property
+    def developer_tools(self) -> bool:
+        if self.enable_developer_tools is None:
+            return self.environment == "dev"
+        return self.enable_developer_tools
 
     database_host: str = "127.0.0.1"
     database_port: int = 3306

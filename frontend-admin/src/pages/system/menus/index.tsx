@@ -13,6 +13,7 @@ import { useRef, useState } from 'react';
 import AdminEditorDrawer from '@/components/AdminEditorDrawer';
 import AdminTable, { type AdminRecord } from '@/components/AdminTable';
 import { adminRequest, backendError } from '@/services/backend';
+import { usePermissions } from '../usePermissions';
 
 const endpoint = '/api/v1/admin/menus';
 
@@ -45,6 +46,7 @@ function flattenMenus(items: AdminRecord[]): AdminRecord[] {
 }
 
 export default function AdminMenus() {
+  const { can } = usePermissions();
   const actionRef = useRef<ActionType | undefined>(undefined);
   const [editor, setEditor] = useState<{ record?: AdminRecord }>();
   const [menuRecords, setMenuRecords] = useState<AdminRecord[]>([]);
@@ -101,23 +103,27 @@ export default function AdminMenus() {
     fixed: 'right',
     render: (_, record) => {
       return [
-        <Button
-          key="edit"
-          type="link"
-          size="small"
-          onClick={() => setEditor({ record })}
-        >
-          编辑
-        </Button>,
-        <Popconfirm
-          key="delete"
-          title={`确定删除菜单 ${String(record.name)}？`}
-          onConfirm={() => void deleteRecord(record)}
-        >
-          <Button type="link" danger size="small">
-            删除
+        can('system.menu.update') && (
+          <Button
+            key="edit"
+            type="link"
+            size="small"
+            onClick={() => setEditor({ record })}
+          >
+            编辑
           </Button>
-        </Popconfirm>,
+        ),
+        can('system.menu.delete') && !record.bound && (
+          <Popconfirm
+            key="delete"
+            title={`确定删除菜单 ${String(record.name)}？`}
+            onConfirm={() => void deleteRecord(record)}
+          >
+            <Button type="link" danger size="small">
+              删除
+            </Button>
+          </Popconfirm>
+        ),
       ];
     },
   };
@@ -131,9 +137,11 @@ export default function AdminMenus() {
       onRecordsLoaded={setMenuRecords}
       expandable={{}}
       toolBarRender={() => [
-        <Button key="create" type="primary" onClick={() => setEditor({})}>
-          新建菜单
-        </Button>,
+        can('system.menu.create') && (
+          <Button key="create" type="primary" onClick={() => setEditor({})}>
+            新建菜单
+          </Button>
+        ),
       ]}
     >
       <AdminEditorDrawer
@@ -164,7 +172,7 @@ export default function AdminMenus() {
             },
           ]}
         >
-          <Input />
+          <Input disabled={editor?.record?.bound === true} />
         </Form.Item>
         <Form.Item
           label="菜单名称"
@@ -198,6 +206,7 @@ export default function AdminMenus() {
           rules={[{ required: true }]}
         >
           <Select
+            disabled={editor?.record?.bound === true}
             options={[
               { label: '目录', value: 'catalog' },
               { label: '页面菜单', value: 'menu' },

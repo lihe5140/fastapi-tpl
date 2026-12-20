@@ -1,8 +1,7 @@
-import logging
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from sqlalchemy import String, cast, delete, func, select, update
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,119 +13,179 @@ from app.modules.admin_account.schemas import (
     AdminAccountResponse,
     AdminCreate,
     AdminStatusUpdate,
+    AdminUpdate,
 )
-from app.modules.admin_auth.models import AdminAccount, AdminRefreshToken
+from app.modules.admin_auth.models import AdminAccount
 from app.modules.admin_auth.schemas import NewPassword
 from app.modules.admin_auth.service import revoke_admin_sessions
+from app.modules.admin_policy.changes import _bump_policy_revision, _notify_policy_change
 from app.modules.admin_policy.dependencies import require_admin_permission
-from app.modules.admin_policy.models import AdminRole, CasbinRule, PolicyRevision
+from app.modules.admin_policy.models import AdminRole, CasbinRule
+from app.modules.admin_policy.service import RoleScope, load_scope
 from app.modules.system_log.service import add_operation_log
 
 router = APIRouter(prefix="/admin/accounts", tags=["管理员账号"])
-logger = logging.getLogger(__name__)
 
 
-async def _bump_policy_revision(session: AsyncSession) -> None:
-    revision = await session.scalar(
-        select(PolicyRevision).where(PolicyRevision.id == 1).with_for_update()
+def account_roles(scope: RoleScope, account_id: int) -> list[str]:
+    return [code for code, ids in scope.members.items() if account_id in ids]
+
+
+def account_response(account: AdminAccount, scope: RoleScope) -> AdminAccountResponse:
+    result = AdminAccountResponse.model_validate(account)
+    codes = account_roles(scope, account.id)
+    result.manageable = all(scope.manages(code) for code in codes)
+    if len(codes) == 1 and codes[0] in scope.roles:
+        role = scope.roles[codes[0]]
+        result.role_id = role.id
+        result.role_name = role.name + ("（已停用）" if role.status == "disabled" else "")
+    elif codes:
+        result.role_name = "请重新分配角色"
+    return result
+
+
+async def target(session: AsyncSession, scope: RoleScope, account_id: int) -> AdminAccount:
+    account = await session.get(
+        AdminAccount, account_id, with_for_update=True, populate_existing=True
     )
-    if revision is None:
-        session.add(PolicyRevision(id=1, version=1))
-    else:
-        revision.version += 1
-    await session.flush()
+    if not account or account.deleted_at is not None:
+        raise HTTPException(404, "管理员账号不存在")
+    if not account_response(account, scope).manageable:
+        raise HTTPException(403, "无法管理该账号")
+    return account
 
 
-async def _has_super_admin_role(session: AsyncSession, account_id: int) -> bool:
-    return (
-        await session.scalar(
-            select(CasbinRule.id)
-            .where(
-                CasbinRule.ptype == "g",
-                CasbinRule.v0 == str(account_id),
-                CasbinRule.v1 == "super_admin",
-            )
-            .limit(1)
-        )
-    ) is not None
+def assignable(scope: RoleScope, role_id: int) -> AdminRole:
+    role = next((r for r in scope.roles.values() if r.id == role_id), None)
+    if not role or role.status != "active":
+        raise HTTPException(422, "请选择启用中的角色")
+    if not scope.manages(role.code):
+        raise HTTPException(403, "无法分配该角色")
+    return role
 
 
-async def _ensure_another_super_admin(session: AsyncSession, account_id: int) -> None:
-    super_role = await session.scalar(
-        select(AdminRole).where(AdminRole.code == "super_admin").with_for_update()
-    )
-    if super_role is None:
-        return
-    if not await _has_super_admin_role(session, account_id):
-        return
-    count = await session.scalar(
-        select(func.count(AdminAccount.id))
-        .join(CasbinRule, CasbinRule.v0 == cast(AdminAccount.id, String))
-        .where(
-            CasbinRule.ptype == "g",
-            CasbinRule.v1 == "super_admin",
-            AdminAccount.id != account_id,
-            AdminAccount.status == "active",
-            AdminAccount.deleted_at.is_(None),
-        )
-    )
-    if not count:
-        raise HTTPException(
-            status_code=409, detail="At least one active super administrator is required"
-        )
-
-
-async def _notify_policy_change(request: Request) -> None:
-    manager = request.app.state.policy_manager
-    await manager.reload()
-    try:
-        await request.app.state.redis.publish(
-            "fastapi-template:policy:changed", str(manager.revision)
-        )
-    except Exception:
-        logger.exception("Could not publish administrator policy-change notification")
-
-
-@router.get(
-    "",
-    response_model=AdminAccountPage,
-    summary="分页查询管理员账号",
-    description="按管理员 ID 倒序返回未删除的账号，包含启用和禁用状态。",
-)
+@router.get("", summary="分页查询管理员账号")
 async def list_accounts(
     session: DBSession,
-    _admin: Annotated[
+    admin: Annotated[
         AdminAccount, Depends(require_admin_permission("system.account.list", "管理员账号"))
     ],
-    page: int = Query(default=1, ge=1, description="页码，从 1 开始"),
-    page_size: int = Query(default=20, ge=1, le=100, description="每页记录数，范围为 1 到 100"),
+    page: int = Query(1, ge=1, description="页码"),
+    page_size: int = Query(20, ge=1, le=100, description="每页记录数"),
 ) -> AdminAccountPage:
+    scope = await load_scope(session, admin.id)
     filters = [AdminAccount.deleted_at.is_(None)]
     total = await session.scalar(select(func.count()).select_from(AdminAccount).where(*filters))
-    accounts = (
-        await session.scalars(
-            select(AdminAccount)
-            .where(*filters)
-            .order_by(AdminAccount.id.desc())
-            .offset((page - 1) * page_size)
-            .limit(page_size)
-        )
-    ).all()
+    rows = await session.scalars(
+        select(AdminAccount)
+        .where(*filters)
+        .order_by(AdminAccount.id.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    )
     return AdminAccountPage(
-        items=[AdminAccountResponse.model_validate(account) for account in accounts],
+        items=[account_response(a, scope) for a in rows],
         total=total or 0,
         page=page,
         page_size=page_size,
     )
 
 
-@router.post(
-    "",
-    response_model=AdminAccountResponse,
-    status_code=status.HTTP_201_CREATED,
-    summary="创建管理员账号",
-    description="创建新的后台管理员账号；初始密码至少为 8 位。",
-)
+async def save_account(
+    session: AsyncSession,
+    request: Request,
+    actor: AdminAccount,
+    body: AdminUpdate,
+    account_id: int | None = None,
+    *,
+    status_only: bool = False,
+) -> AdminAccountResponse:
+    scope = await load_scope(session, actor.id, lock=True)
+    creating = isinstance(body, AdminCreate)
+    if isinstance(body, AdminCreate):
+        scope.require(request, "system.account.create")
+        if not body.username.strip():
+            raise HTTPException(422, "请输入账号")
+        account = AdminAccount(
+            username=body.username.strip(),
+            password_hash=hash_password(body.password),
+            status=body.status,
+            must_change_password=True,
+            password_changed_at=utcnow(),
+        )
+        session.add(account)
+        try:
+            await session.flush()
+        except IntegrityError as exc:
+            raise HTTPException(409, "管理员账号已存在") from exc
+    else:
+        scope.require(request, "system.account.status" if status_only else "system.account.update")
+        if account_id is None:
+            raise HTTPException(404, "账号不存在")
+        account = await target(session, scope, account_id)
+    if "email" in body.model_fields_set:
+        account.email = body.email.strip().casefold() if body.email else None
+    if "mobile" in body.model_fields_set:
+        account.mobile = body.mobile.strip() if body.mobile else None
+
+    previous = account_roles(scope, account.id)
+    changed = False
+    if "role_id" in body.model_fields_set:
+        if not body.role_id:
+            raise HTTPException(422, "必须选择一个角色")
+        existing = scope.roles.get(previous[0]) if len(previous) == 1 else None
+        if not existing or existing.id != body.role_id:
+            if actor.id == account.id:
+                raise HTTPException(409, "不能修改自己的角色")
+            scope.require(request, "system.role.options")
+            role = assignable(scope, body.role_id)
+            await session.execute(
+                delete(CasbinRule).where(CasbinRule.ptype == "g", CasbinRule.v0 == str(account.id))
+            )
+            for code in previous:
+                scope.members[code].discard(account.id)
+            session.add(CasbinRule(ptype="g", v0=str(account.id), v1=role.code))
+            scope.members[role.code].add(account.id)
+            changed = True
+
+    if body.status is not None and body.status != account.status:
+        scope.require(request, "system.account.status")
+        if actor.id == account.id:
+            raise HTTPException(409, "不能停用自己的账号")
+        account.status = body.status
+        changed = True
+    if not creating and changed:
+        await revoke_admin_sessions(session, account)
+    operation = (
+        "create_admin_account"
+        if creating
+        else "set_admin_status"
+        if status_only
+        else "update_admin_account"
+    )
+    add_operation_log(
+        session,
+        request,
+        actor,
+        operation=operation,
+        description=f"保存管理员 {account.username}",
+        params={
+            "account_id": account.id,
+            "status": account.status,
+            "previous_roles": previous,
+            "roles": account_roles(scope, account.id),
+        },
+        response_status=201 if creating else 200,
+    )
+    if changed:
+        await _bump_policy_revision(session)
+    await session.commit()
+    if changed:
+        await _notify_policy_change(request)
+    return account_response(account, scope)
+
+
+@router.post("", status_code=201, summary="创建管理员并分配角色")
 async def create_account(
     body: AdminCreate,
     request: Request,
@@ -135,41 +194,23 @@ async def create_account(
         AdminAccount, Depends(require_admin_permission("system.account.create", "管理员账号"))
     ],
 ) -> AdminAccountResponse:
-    account = AdminAccount(
-        username=body.username.strip(),
-        password_hash=hash_password(body.password),
-        must_change_password=True,
-        email=body.email.strip().casefold() if body.email else None,
-        mobile=body.mobile.strip() if body.mobile else None,
-        status="active",
-        password_changed_at=utcnow(),
-    )
-    session.add(account)
-    await session.flush()
-    add_operation_log(
-        session,
-        request,
-        actor,
-        operation="create_admin_account",
-        description=f"Created administrator {account.username}",
-        params={"username": account.username},
-        response_status=201,
-    )
-    try:
-        await session.commit()
-    except IntegrityError:
-        await session.rollback()
-        raise HTTPException(status_code=409, detail="Username already exists") from None
-    await session.refresh(account)
-    return AdminAccountResponse.model_validate(account)
+    return await save_account(session, request, actor, body)
 
 
-@router.patch(
-    "/{account_id}/status",
-    response_model=AdminAccountResponse,
-    summary="启用或禁用管理员账号",
-    description=("更新管理员账号状态；禁用账号时会撤销该账号现有的刷新令牌。"),
-)
+@router.patch("/{account_id}", summary="编辑管理员账号")
+async def update_account(
+    account_id: int,
+    body: AdminUpdate,
+    request: Request,
+    session: DBSession,
+    actor: Annotated[
+        AdminAccount, Depends(require_admin_permission("system.account.update", "管理员账号"))
+    ],
+) -> AdminAccountResponse:
+    return await save_account(session, request, actor, body, account_id)
+
+
+@router.patch("/{account_id}/status", summary="启用或禁用管理员账号")
 async def update_account_status(
     account_id: int,
     body: AdminStatusUpdate,
@@ -179,33 +220,17 @@ async def update_account_status(
         AdminAccount, Depends(require_admin_permission("system.account.status", "管理员账号"))
     ],
 ) -> AdminAccountResponse:
-    account = await session.get(AdminAccount, account_id, with_for_update=True)
-    if account is None or account.deleted_at is not None:
-        raise HTTPException(status_code=404, detail="Administrator not found")
-    if body.status == "disabled":
-        await _ensure_another_super_admin(session, account.id)
-    account.status = body.status
-    if body.status == "disabled":
-        await revoke_admin_sessions(session, account)
-    add_operation_log(
+    return await save_account(
         session,
         request,
         actor,
-        operation="set_admin_status",
-        description=f"Set administrator {account.username} to {body.status}",
-        params={"account_id": account.id, "status": body.status},
+        AdminUpdate.model_validate(body.model_dump()),
+        account_id,
+        status_only=True,
     )
-    await session.commit()
-    await session.refresh(account)
-    return AdminAccountResponse.model_validate(account)
 
 
-@router.delete(
-    "/{account_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
-    summary="删除管理员账号",
-    description=("软删除管理员并撤销刷新令牌；不可删除当前账号或唯一的超级管理员。"),
-)
+@router.delete("/{account_id}", status_code=204, summary="删除管理员账号")
 async def delete_account(
     account_id: int,
     request: Request,
@@ -214,22 +239,14 @@ async def delete_account(
         AdminAccount, Depends(require_admin_permission("system.account.delete", "管理员账号"))
     ],
 ) -> None:
-    account = await session.get(AdminAccount, account_id, with_for_update=True)
-    if account is None or account.deleted_at is not None:
-        raise HTTPException(status_code=404, detail="Administrator not found")
-    if account.id == actor.id:
-        raise HTTPException(status_code=409, detail="You cannot delete your own account")
-    await _ensure_another_super_admin(session, account.id)
+    scope = await load_scope(session, actor.id, lock=True)
+    scope.require(request, "system.account.delete")
+    account = await target(session, scope, account_id)
+    if actor.id == account.id:
+        raise HTTPException(409, "不能删除自己的账号")
     account.deleted_at = utcnow()
     account.status = "disabled"
-    await session.execute(
-        update(AdminRefreshToken)
-        .where(
-            AdminRefreshToken.account_id == account.id,
-            AdminRefreshToken.revoked_at.is_(None),
-        )
-        .values(revoked_at=utcnow())
-    )
+    await revoke_admin_sessions(session, account)
     await session.execute(
         delete(CasbinRule).where(CasbinRule.ptype == "g", CasbinRule.v0 == str(account.id))
     )
@@ -239,27 +256,12 @@ async def delete_account(
         request,
         actor,
         operation="delete_admin_account",
-        description=f"Deleted administrator {account.username}",
+        description=f"删除管理员 {account.username}",
         params={"account_id": account.id},
         response_status=204,
     )
     await session.commit()
     await _notify_policy_change(request)
-
-
-async def _session_target(
-    session: AsyncSession, actor: AdminAccount, account_id: int
-) -> AdminAccount:
-    account = await session.get(
-        AdminAccount, account_id, with_for_update=True, populate_existing=True
-    )
-    if account is None or account.deleted_at is not None:
-        raise HTTPException(status_code=404, detail="管理员账号不存在")
-    if await _has_super_admin_role(session, account_id) and not await _has_super_admin_role(
-        session, actor.id
-    ):
-        raise HTTPException(status_code=403, detail="只有超级管理员可以管理此账号的会话")
-    return account
 
 
 @router.post("/{account_id}/reset-password", status_code=204, summary="设置临时密码")
@@ -273,7 +275,9 @@ async def reset_password(
     ],
     session: DBSession,
 ) -> None:
-    account = await _session_target(session, admin, account_id)
+    scope = await load_scope(session, admin.id, lock=True)
+    scope.require(request, "system.account.reset_password")
+    account = await target(session, scope, account_id)
     account.password_hash = hash_password(body.new_password)
     account.password_changed_at = utcnow()
     account.must_change_password = True
@@ -303,7 +307,9 @@ async def revoke_sessions(
     ],
     session: DBSession,
 ) -> None:
-    account = await _session_target(session, admin, account_id)
+    scope = await load_scope(session, admin.id, lock=True)
+    scope.require(request, "system.account.revoke_sessions")
+    account = await target(session, scope, account_id)
     await revoke_admin_sessions(session, account)
     add_operation_log(
         session,

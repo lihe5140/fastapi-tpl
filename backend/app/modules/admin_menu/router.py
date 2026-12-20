@@ -17,6 +17,7 @@ from app.modules.admin_menu.schemas import (
 )
 from app.modules.admin_policy.dependencies import require_admin_permission
 from app.modules.admin_policy.models import AdminMenu, CasbinRule, PolicyRevision
+from app.modules.admin_policy.permissions import ACTIONS, TOOL_MENUS
 from app.modules.admin_policy.resources import MENU_POLICY_ACTION, menu_policy_path
 from app.modules.system_log.service import add_operation_log
 
@@ -26,6 +27,7 @@ router = APIRouter(prefix="/admin/menus", tags=["菜单管理"])
 
 def _to_response(menu: AdminMenu) -> AdminMenuResponse:
     return AdminMenuResponse(
+        bound=menu.code in ACTIONS or menu.code in TOOL_MENUS,
         id=menu.id,
         code=menu.code,
         parent_id=menu.parent_id,
@@ -71,7 +73,7 @@ def _build_tree(menus: list[AdminMenu]) -> list[AdminMenuResponse]:
     return roots
 
 
-async def _load_menu_tree(session: AsyncSession) -> list[AdminMenuResponse]:
+async def _load_menu_tree(session: AsyncSession, *, tools: bool = True) -> list[AdminMenuResponse]:
     menus = (
         await session.scalars(
             select(AdminMenu).order_by(
@@ -81,7 +83,7 @@ async def _load_menu_tree(session: AsyncSession) -> list[AdminMenuResponse]:
             )
         )
     ).all()
-    return _build_tree(list(menus))
+    return _build_tree([m for m in menus if tools or m.code not in TOOL_MENUS])
 
 
 async def _get_menu_response(session: AsyncSession, menu_id: int) -> AdminMenuResponse:
@@ -183,7 +185,7 @@ def _filter_runtime_menu(
     )
 
     if menu.menu_type == "catalog":
-        if not allowed and not children:
+        if not children:
             return None
     elif not allowed:
         return None
@@ -217,7 +219,7 @@ async def get_current_menus(
     admin: CurrentAdmin,
     session: DBSession,
 ) -> list[ProMenuItem]:
-    tree = await _load_menu_tree(session)
+    tree = await _load_menu_tree(session, tools=request.app.state.settings.developer_tools)
     policy_manager = request.app.state.policy_manager
     return [
         visible
@@ -233,12 +235,13 @@ async def get_current_menus(
     description="查询所有菜单项供管理员维护，包含禁用和隐藏状态的菜单。",
 )
 async def list_menus(
+    request: Request,
     session: DBSession,
     _admin: Annotated[
         AdminAccount, Depends(require_admin_permission("system.menu.list", "菜单管理"))
     ],
 ) -> list[AdminMenuResponse]:
-    return await _load_menu_tree(session)
+    return await _load_menu_tree(session, tools=request.app.state.settings.developer_tools)
 
 
 @router.get(
@@ -334,6 +337,12 @@ async def update_menu(
     if any(field in changes and changes[field] is None for field in non_nullable_fields):
         raise HTTPException(status_code=422, detail="必填菜单字段不能设置为 null")
 
+    if menu.code in ACTIONS or menu.code in TOOL_MENUS:
+        if (
+            changes.get("code", menu.code) != menu.code
+            or changes.get("menu_type", menu.menu_type) != menu.menu_type
+        ):
+            raise HTTPException(409, "已关联业务权限的菜单不允许更改编码或类型")
     if "parent_id" in changes:
         await _validate_parent(session, changes["parent_id"], current_menu_id=menu.id)
 
@@ -418,6 +427,8 @@ async def delete_menu(
     if menu is None:
         raise HTTPException(status_code=404, detail="菜单不存在")
 
+    if menu.code in ACTIONS or menu.code in TOOL_MENUS:
+        raise HTTPException(409, "该菜单已关联业务权限，请先解除映射或改为隐藏")
     has_children = await session.scalar(
         select(AdminMenu.id).where(AdminMenu.parent_id == menu.id).limit(1)
     )

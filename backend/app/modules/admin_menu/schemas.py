@@ -48,17 +48,13 @@ class AdminMenuCreate(BaseModel):
         description="稳定菜单编码；建议与前端静态路由 name 对应",
     )
     name: str = Field(min_length=1, max_length=64, description="菜单中文显示名称")
-    parent_id: int | None = Field(
-        default=None, ge=1, description="父级菜单 ID；为空表示顶级菜单"
-    )
+    parent_id: int | None = Field(default=None, ge=1, description="父级菜单 ID；为空表示顶级菜单")
     path: str | None = Field(default=None, max_length=255, description="对应的前端静态路由路径")
     icon: str | None = Field(default=None, max_length=100, description="Ant Design 图标名称")
     menu_type: MenuType = Field(default="menu", description="菜单类型：目录、页面菜单或外链")
     is_visible: bool = Field(default=True, description="是否在动态菜单中显示")
     external_url: str | None = Field(default=None, max_length=512, description="外链地址")
-    target: Literal["_self", "_blank"] | None = Field(
-        default=None, description="外链打开方式"
-    )
+    target: Literal["_self", "_blank"] | None = Field(default=None, description="外链打开方式")
     hide_children_in_menu: bool = Field(default=False, description="是否隐藏子菜单")
     flat_menu: bool = Field(default=False, description="是否隐藏当前项并将子菜单提升到同级")
     hide_in_breadcrumb: bool = Field(default=False, description="是否在面包屑中隐藏")
@@ -124,21 +120,15 @@ class AdminMenuUpdate(BaseModel):
     name: str | None = Field(
         default=None, min_length=1, max_length=64, description="菜单中文显示名称"
     )
-    parent_id: int | None = Field(
-        default=None, ge=1, description="父级菜单 ID；为空表示顶级菜单"
-    )
+    parent_id: int | None = Field(default=None, ge=1, description="父级菜单 ID；为空表示顶级菜单")
     path: str | None = Field(default=None, max_length=255, description="对应的前端静态路由路径")
     icon: str | None = Field(default=None, max_length=100, description="Ant Design 图标名称")
     menu_type: MenuType | None = Field(default=None, description="菜单类型：目录、页面菜单或外链")
     is_visible: bool | None = Field(default=None, description="是否在动态菜单中显示")
     external_url: str | None = Field(default=None, max_length=512, description="外链地址")
-    target: Literal["_self", "_blank"] | None = Field(
-        default=None, description="外链打开方式"
-    )
+    target: Literal["_self", "_blank"] | None = Field(default=None, description="外链打开方式")
     hide_children_in_menu: bool | None = Field(default=None, description="是否隐藏子菜单")
-    flat_menu: bool | None = Field(
-        default=None, description="是否隐藏当前项并将子菜单提升到同级"
-    )
+    flat_menu: bool | None = Field(default=None, description="是否隐藏当前项并将子菜单提升到同级")
     hide_in_breadcrumb: bool | None = Field(default=None, description="是否在面包屑中隐藏")
     component: str | None = Field(
         default=None,
@@ -185,6 +175,7 @@ class AdminMenuUpdate(BaseModel):
 
 
 class AdminMenuResponse(BaseModel):
+    bound: bool = Field(default=False, description="菜单编码和类型已绑定业务权限")
     model_config = ConfigDict(from_attributes=True)
 
     id: int = Field(description="菜单主键 ID")

@@ -85,9 +85,18 @@ async def logout(
     description="根据当前访问令牌返回已登录管理员的基本信息。",
 )
 async def me(
+    request: Request,
     admin: Annotated[AdminAccount, Depends(require_admin_permission("system.auth.me", "身份认证"))],
 ) -> AdminResponse:
-    return AdminResponse.model_validate(admin)
+    result = AdminResponse.model_validate(admin)
+    state = request.app.state
+    result.permissions = [
+        code
+        for code, r in state.permission_resources.items()
+        if (state.settings.developer_tools or not code.startswith("system.policy."))
+        and state.policy_manager.enforce(str(admin.id), r.path, r.method)
+    ]
+    return result
 
 
 @router.post("/password", status_code=204, summary="修改本人密码并撤销已有会话")

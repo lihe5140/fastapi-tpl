@@ -294,7 +294,7 @@ backend/
 | `admin_menu` | 管理端动态菜单展示数据及静态路由映射 | id、parent_id、code、name、path、icon、menu_type、is_visible、sort_order |
 | `casbin_rule` | Casbin 角色关系和授权策略 | ptype、v0、v1、v2 等 |
 
-角色编码 `admin_role.code` 必须唯一，并作为 Casbin 规则中的角色标识。管理员与角色的关联写入 `casbin_rule` 的 `g` 规则；角色 API 权限和菜单可见权限写入 `p` 规则，API 操作是 HTTP 方法，菜单操作固定为 `MENU`，菜单资源为 `/__menu__/{code}`。`casbin_rule` 是授权关系的唯一事实来源，`admin_role` 只保存角色名称、状态等管理元数据，不另设账号角色或角色权限关联表。FastAPI 路由中的管理权限依赖声明稳定编码和分组，扫描后写入资源目录 `admin_api_resources`。角色授权同时校验当前路由和目录中的有效资源。日常请求继续使用 Casbin 内存策略鉴权。菜单授权则通过角色菜单接口读写 Casbin 策略。角色禁用时清理相关 `g` 绑定；角色删除时同时清理对应 `g`、`p` 规则。事务提交后发布策略版本通知；失败时不得只更新其中一处。Casbin 规则应设置适配器兼容的唯一约束，避免重复策略。
+角色编码 `admin_role.code` 必须唯一，并作为 Casbin 规则中的角色标识。管理员与角色的关联写入 `casbin_rule` 的 `g` 规则；角色 API 权限和菜单可见权限写入 `p` 规则，API 操作是 HTTP 方法，菜单操作固定为 `MENU`，菜单资源为 `/__menu__/{code}`。`casbin_rule` 是授权关系的唯一事实来源，`admin_role` 只保存角色名称、状态等管理元数据，不另设账号角色或角色权限关联表。FastAPI 路由中的管理权限依赖声明稳定编码和分组，扫描后写入资源目录 `admin_api_resources`。角色授权同时校验当前路由和目录中的有效资源。日常请求继续使用 Casbin 内存策略鉴权。账号接口维护唯一的 `g` 绑定。角色接口一次保存菜单和操作授权。停用角色会保留成员绑定、撤销成员会话，并从有效权限中排除该角色。仅允许删除无成员的普通角色，删除时清理其 `p` 策略。事务提交后发布策略版本通知；失败时不得只更新其中一处。Casbin 规则应设置适配器兼容的唯一约束，避免重复策略。
 
 ### 5.4 用户端核心表
 
@@ -654,7 +654,7 @@ async def get_users():
 
 注意：选择 Casbin 异步 SQLAlchemy Adapter 时，应在项目初始化阶段验证当前版本与 SQLAlchemy 2.x、所选 MySQL 异步驱动的兼容性。若 Adapter 的异步能力或维护状态不满足要求，可选择自行实现适配层或采用经过验证的持久化方式，不要把同步数据库调用放进异步请求路径。
 
-### 7.5 菜单和 API 权限分离
+### 7.5 菜单与操作统一配置，API 独立鉴权
 
 Ant Design Pro 的页面路由和组件保持静态配置；`admin_menu` 只存储动态导航数据。菜单 `name` 保存中文显示名称，`code` 是 Casbin 菜单授权使用的稳定编码，`path` 与前端静态路由路径对应，数据库不负责下发组件。`GET /api/v1/admin/menus/current` 根据当前管理员的角色及 Casbin `MENU` 策略返回 ProLayout 菜单树；目录在至少有一个可见子项时可以自动显示，禁用或隐藏的菜单及其子树不会返回。角色菜单授权保存在 `casbin_rule`，API 方法授权也保存在同表，但使用不同的操作标识。隐藏菜单不构成安全控制；所有敏感 API 必须独立执行后端权限校验。
 

@@ -18,30 +18,29 @@
   },
   {
     "code": "admin.permissions",
-    "parent_code": "admin",
-    "name": "权限管理",
+    "name": "开发工具",
     "path": "/admin/permissions",
     "icon": "safetyCertificate",
     "menu_type": "catalog",
-    "sort_order": 20
+    "sort_order": 90
   },
   {
     "code": "admin.roles",
-    "parent_code": "admin.permissions",
+    "parent_code": "admin",
     "name": "角色管理",
     "path": "/admin/roles",
     "icon": "team",
     "menu_type": "menu",
-    "sort_order": 10
+    "sort_order": 20
   },
   {
     "code": "admin.menus",
-    "parent_code": "admin.permissions",
+    "parent_code": "admin",
     "name": "菜单管理",
     "path": "/admin/menus",
     "icon": "menu",
     "menu_type": "menu",
-    "sort_order": 20
+    "sort_order": 30
   },
   {
     "code": "admin.api_resources",
@@ -68,7 +67,7 @@
     "path": "/admin/logs",
     "icon": "fileSearch",
     "menu_type": "catalog",
-    "sort_order": 30
+    "sort_order": 40
   },
   {
     "code": "admin.logs.login",

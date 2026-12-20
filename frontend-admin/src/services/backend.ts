@@ -17,6 +17,7 @@ export type AdminUser = {
   mobile: string | null;
   status: string;
   must_change_password?: boolean;
+  permissions?: string[];
   last_login_at: string | null;
   name: string;
   access: 'admin';

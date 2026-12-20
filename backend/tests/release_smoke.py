@@ -33,6 +33,99 @@ def login(username, password):
     return call("POST", prefix + "/auth/login", data=dict(username=username, password=password))
 
 
+def check_delegation(root, roles, user, operator):
+    """The account editor and role editor must enforce delegation on the server."""
+    accounts = prefix + "/accounts"
+    role_url = prefix + "/roles"
+    owner = call("GET", prefix + "/auth/me", token=root)
+    root_role = next(r for r in roles if r["code"] == "super_admin")
+    owner_path = accounts + "/" + str(owner["id"])
+    call("PATCH", owner_path, token=root, data={"role_id": operator["id"]}, status=409)
+    call("PATCH", owner_path + "/status", token=root, data={"status": "disabled"}, status=409)
+    call(
+        "PATCH",
+        role_url + "/" + str(root_role["id"]),
+        token=root,
+        data={"permissions": []},
+        status=409,
+    )
+    limited = call(
+        "POST",
+        role_url,
+        token=root,
+        status=201,
+        data={
+            "code": "limited_manager",
+            "name": "受限管理员",
+            "status": "disabled",
+            "permissions": [
+                {"menu_code": "admin.accounts", "actions": ["create", "edit"]},
+                {"menu_code": "admin.roles", "actions": ["create", "edit"]},
+            ],
+        },
+    )
+    role_path = role_url + "/" + str(limited["id"])
+    existing = accounts + "/" + str(user["id"])
+    call("PATCH", existing, token=root, data={"role_id": limited["id"]}, status=422)
+    call("PATCH", role_path, token=root, data={"status": "active"})
+    detail = call("GET", role_path, token=root)
+    grants = {g["menu_code"]: set(g["actions"]) for g in detail["permissions"]}
+    assert grants["admin.accounts"] == {"view", "create", "edit", "assign"}
+    call("PATCH", existing, token=root, data={"role_id": limited["id"]})
+    assert call("GET", role_url + "/" + str(operator["id"]), token=root)["member_count"] == 0
+    token = login("smoke_reader", "Changed-test-only")["access_token"]
+    assert root_role["id"] not in {
+        r["id"] for r in call("GET", prefix + "/role-options", token=token)
+    }
+    call("PATCH", existing, token=token, data={"role_id": root_role["id"]}, status=409)
+    call("PATCH", owner_path, token=token, data={"email": "invalid@example.com"}, status=403)
+    call(
+        "POST",
+        accounts,
+        token=token,
+        status=403,
+        data={
+            "username": "forbidden_user",
+            "password": "Never-created",
+            "role_id": root_role["id"],
+        },
+    )
+    call(
+        "POST",
+        role_url,
+        token=token,
+        status=403,
+        data={
+            "code": "forbidden_role",
+            "name": "禁止授权",
+            "permissions": [{"menu_code": "assets", "actions": ["create"]}],
+        },
+    )
+    call(
+        "PATCH",
+        role_path,
+        token=root,
+        data={"permissions": [{"menu_code": "admin.roles", "actions": ["create", "grant"]}]},
+    )
+    call(
+        "POST",
+        role_url,
+        token=token,
+        status=403,
+        data={
+            "code": "outside_scope",
+            "name": "超出授权范围",
+            "permissions": [{"menu_code": "assets", "actions": ["create"]}],
+        },
+    )
+    call("PATCH", role_path, token=root, data={"status": "disabled"})
+    call("GET", prefix + "/auth/me", token=token, status=401)
+    call("PATCH", role_path, token=root, data={"status": "active"})
+    call("GET", prefix + "/auth/me", token=token, status=401)
+    call("PATCH", existing, token=root, data={"role_id": operator["id"]})
+    call("DELETE", role_path, token=root, status=204)
+
+
 def main():
     assert os.environ["DATABASE_NAME"].startswith("tpl_check_")
     assert origin.startswith("http://127.0.0.1:")
@@ -45,8 +138,10 @@ def main():
     codes = {row["code"] for row in resources}
     assert len(codes) == len(resources)
     assert {"assets.create", "system.policy.sync", "system.auth.me"} <= codes
-    assert not any(row["path"].endswith(("/login", "/refresh")) and
-                   "/auth/" in row["path"] for row in resources)
+    assert not any(
+        row["path"].endswith(("/login", "/refresh")) and "/auth/" in row["path"]
+        for row in resources
+    )
     filtered = call("GET", catalog + "?module=assets&method=GET&keyword=assets", token=root)
     assert [row["code"] for row in filtered] == ["assets.list"]
     assert not any(call("POST", catalog + "/sync", token=root).values())
@@ -57,10 +152,27 @@ def main():
         prefix + "/accounts",
         token=root,
         status=201,
-        data=dict(username="smoke_reader", password="Initial-test-only"),
+        data=dict(username="smoke_reader", password="Initial-test-only", role_id=operator["id"]),
     )
     role_path = prefix + "/roles/" + str(operator["id"])
-    call("PUT", role_path + "/bindings", token=root, data={"admin_ids": [user["id"]]}, status=204)
+    assert user["role_id"] == operator["id"]
+    assert call("GET", role_path, token=root)["member_count"] == 1
+    call("DELETE", role_path, token=root, status=409)
+    call(
+        "PATCH",
+        prefix + "/accounts/" + str(user["id"]),
+        token=root,
+        data={"email": "reader@example.com", "role_id": operator["id"]},
+    )
+    call("PATCH", role_path, token=root, data={"status": "disabled"})
+    call(
+        "POST",
+        prefix + "/auth/login",
+        data=dict(username="smoke_reader", password="Initial-test-only"),
+        status=401,
+    )
+    assert call("GET", role_path, token=root)["member_count"] == 1
+    call("PATCH", role_path, token=root, data={"status": "active"})
     temp = login("smoke_reader", "Initial-test-only")
     assert call("GET", prefix + "/auth/me", token=temp["access_token"])["must_change_password"]
     call("GET", prefix + "/menus/current", token=temp["access_token"], status=403)
@@ -75,28 +187,40 @@ def main():
         "POST", prefix + "/auth/refresh", data={"refresh_token": temp["refresh_token"]}, status=401
     )
     call("GET", prefix + "/auth/me", token=temp["access_token"], status=401)
+    check_delegation(root, roles, user, operator)
     reader = login("smoke_reader", "Changed-test-only")
     reader = call("POST", prefix + "/auth/refresh", data={"refresh_token": reader["refresh_token"]})
     token = reader["access_token"]
     call("POST", catalog + "/sync", token=token, status=403)
-    call("PUT", role_path + "/permissions", token=root, status=422,
-         data={"permissions": [{"path": prefix + "/auth/login", "method": "POST"}]})
+    call(
+        "PATCH",
+        role_path,
+        token=root,
+        status=422,
+        data={"permissions": [{"path": prefix + "/auth/login", "method": "POST"}]},
+    )
     assets = prefix + "/assets"
     assert call("GET", prefix + "/menus/current", token=token) == []
     call("GET", assets, token=token, status=403)
     call(
-        "PUT",
-        role_path + "/permissions",
+        "PATCH",
+        role_path,
         token=root,
-        status=204,
-        data={
-            "permissions": [
-                {"method": "GET", "path": assets},
-                {"method": "GET", "path": prefix + "/auth/me"},
-            ]
-        },
+        status=422,
+        data={"name": "回滚", "permissions": [{"menu_code": "assets", "actions": ["bad"]}]},
     )
-    call("PUT", role_path + "/menus", token=root, status=204, data={"menu_codes": ["assets"]})
+    assert call("GET", role_path, token=root)["name"] == operator["name"]
+    tree = call("GET", prefix + "/role-permission-tree", token=root)
+    assert any(menu["code"] == "assets" for menu in tree)
+    call(
+        "PATCH",
+        role_path,
+        token=root,
+        data={"permissions": [{"menu_code": "assets", "actions": ["view"]}]},
+    )
+    assert call("GET", role_path, token=root)["permissions"] == [
+        {"menu_code": "assets", "actions": ["view"]}
+    ]
     assert [m["path"] for m in call("GET", prefix + "/menus/current", token=token)] == ["/assets"]
     row = call("POST", assets, token=root, data={"name": "测试资产"}, status=201)
     page = call("GET", assets + "?page_size=1", token=token)

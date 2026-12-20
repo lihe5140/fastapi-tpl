@@ -49,7 +49,7 @@ async def list_orders(
 1. Inspect the neighboring module's model, schema, router, service, tests, and registered permission resources before choosing the change point.
 2. Keep request and response schemas explicit. Write Chinese field descriptions and Chinese OpenAPI summaries/descriptions.
 3. For new or changed persistent fields, add SQLAlchemy `comment` text and an Alembic migration. Do not rely on `create_all` for deployed schema upgrades.
-4. Include the router in `app/api/v1/router.py`. For each grantable operation, use one HTTP method and a unique, stable permission code. Its first segment identifies the module. Supply a Chinese group and route summary. Route discovery builds the catalog automatically. See [Casbin permission changes](../casbin-permission-change/SKILL.md) for synchronization and grant changes.
+4. Include the router in `app/api/v1/router.py`. For each grantable operation, use one HTTP method and a unique, stable permission code. Its first segment identifies the module. Supply a Chinese group and route summary. Route discovery builds the catalog automatically. Map resource codes to business actions in the module’s `permissions.py` and register them in `admin_policy/permissions.py` for the unified role editor. See [Casbin permission changes](../casbin-permission-change/SKILL.md) for synchronization and grant changes.
 5. Write the administrator operation audit record in the same transaction as the mutation. Permission or role changes must bump policy revision, reload Casbin, and publish the Redis invalidation notification using the existing helper pattern.
 6. Preserve password hashing, refresh-token revocation, soft-delete, and last-super-admin safeguards for account operations.
 

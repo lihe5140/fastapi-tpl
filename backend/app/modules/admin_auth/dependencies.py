@@ -8,6 +8,7 @@ from sqlalchemy import select
 from app.core.security import decode_access_claims
 from app.database.dependencies import DBSession
 from app.modules.admin_auth.models import AdminAccount
+from app.modules.admin_policy.membership import has_active_role
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -31,7 +32,11 @@ async def get_current_admin(
             AdminAccount.deleted_at.is_(None),
         )
     )
-    if account is None or account.status != "active":
+    if (
+        account is None
+        or account.status != "active"
+        or not await has_active_role(session, account.id)
+    ):
         raise HTTPException(status_code=401, detail="Account unavailable")
     if claims.get("session_version", 0) != account.session_version:
         raise HTTPException(status_code=401, detail="会话已撤销，请重新登录")

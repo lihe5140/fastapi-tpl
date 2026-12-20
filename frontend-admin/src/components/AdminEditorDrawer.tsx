@@ -5,6 +5,7 @@ import { backendError } from '@/services/backend';
 type AdminEditorDrawerProps = {
   open: boolean;
   title: string;
+  width?: number;
   formKey?: string;
   initialValues?: Record<string, unknown>;
   onClose: () => void;
@@ -15,6 +16,7 @@ type AdminEditorDrawerProps = {
 export default function AdminEditorDrawer({
   open,
   title,
+  width = 560,
   formKey,
   initialValues,
   onClose,
@@ -28,7 +30,7 @@ export default function AdminEditorDrawer({
     <Drawer
       open={open}
       title={title}
-      size="min(560px, 100vw)"
+      size={`min(${width}px, 100vw)`}
       destroyOnHidden
       styles={{ footer: { textAlign: 'end' } }}
       onClose={saving ? undefined : onClose}

@@ -7,6 +7,7 @@ import {
   backendError,
   getAdminModuleData,
 } from '@/services/backend';
+import { usePermissions } from '../usePermissions';
 import { moduleName, type PolicyRecord, permissionKey } from './permissions';
 
 const endpoint = '/api/v1/admin/policy-resources';
@@ -51,6 +52,7 @@ const columns: ProColumns<AdminRecord>[] = [
 ];
 
 export default function ApiResources() {
+  const { can } = usePermissions();
   const actionRef = useRef<ActionType>(undefined);
   const [syncing, setSyncing] = useState(false);
   const sync = async () => {
@@ -108,29 +110,32 @@ export default function ApiResources() {
           title: '操作',
           valueType: 'option',
           fixed: 'right',
-          render: (_, row) => (
-            <Button
-              type="link"
-              size="small"
-              disabled={row.status !== 'active'}
-              onClick={() => void showRoles(row)}
-            >
-              关联角色
-            </Button>
-          ),
+          render: (_, row) =>
+            can('system.policy.list') && (
+              <Button
+                type="link"
+                size="small"
+                disabled={row.status !== 'active'}
+                onClick={() => void showRoles(row)}
+              >
+                关联角色
+              </Button>
+            ),
         },
       ]}
       toolBarRender={() => [
-        <Popconfirm
-          key="sync"
-          title="同步当前服务的 API 资源？"
-          description="已移除或变更接口的旧授权将被撤销。"
-          onConfirm={sync}
-        >
-          <Button type="primary" loading={syncing}>
-            同步资源
-          </Button>
-        </Popconfirm>,
+        can('system.policy.sync') && (
+          <Popconfirm
+            key="sync"
+            title="同步当前服务的 API 资源？"
+            description="已移除或变更接口的旧授权将被撤销。"
+            onConfirm={sync}
+          >
+            <Button type="primary" loading={syncing}>
+              同步资源
+            </Button>
+          </Popconfirm>
+        ),
       ]}
     />
   );
