@@ -18,6 +18,14 @@ def menu_policy_path(code: str) -> str:
 
 # This version-controlled registry replaces a permission-resource database table.
 PERMISSION_RESOURCES = (
+    PermissionResource("GET", "/api/v1/admin/assets", "查询资产"),
+    PermissionResource("POST", "/api/v1/admin/assets", "登记资产"),
+    PermissionResource(
+        "POST", "/api/v1/admin/accounts/{account_id}/reset-password", "重置账号密码"
+    ),
+    PermissionResource(
+        "DELETE", "/api/v1/admin/accounts/{account_id}/sessions", "撤销账号全部会话"
+    ),
     PermissionResource("GET", "/api/v1/admin/auth/me", "查询当前管理员"),
     PermissionResource("POST", "/api/v1/admin/auth/logout", "管理员退出登录"),
     PermissionResource("GET", "/api/v1/admin/accounts", "查询管理员账号"),
@@ -37,9 +45,7 @@ PERMISSION_RESOURCES = (
     PermissionResource("PATCH", "/api/v1/admin/roles/{role_id}", "更新管理员角色"),
     PermissionResource("DELETE", "/api/v1/admin/roles/{role_id}", "删除管理员角色"),
     PermissionResource("PUT", "/api/v1/admin/roles/{role_id}/bindings", "设置角色成员"),
-    PermissionResource(
-        "PUT", "/api/v1/admin/roles/{role_id}/permissions", "设置角色 API 权限"
-    ),
+    PermissionResource("PUT", "/api/v1/admin/roles/{role_id}/permissions", "设置角色 API 权限"),
     PermissionResource("GET", "/api/v1/admin/roles/{role_id}/menus", "查询角色菜单权限"),
     PermissionResource("PUT", "/api/v1/admin/roles/{role_id}/menus", "设置角色菜单权限"),
     PermissionResource("GET", "/api/v1/admin/policies", "查询 Casbin 策略"),

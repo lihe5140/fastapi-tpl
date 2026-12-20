@@ -1,6 +1,15 @@
 from datetime import datetime
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.time import utcnow
@@ -28,6 +37,12 @@ class AdminAccount(Base):
         default="active",
         nullable=False,
         comment="账号状态：active 启用，disabled 禁用",
+    )
+    session_version: Mapped[int] = mapped_column(
+        Integer, server_default="0", nullable=False, comment="管理员会话版本"
+    )
+    must_change_password: Mapped[bool] = mapped_column(
+        Boolean, server_default="0", nullable=False, comment="下次登录必须更改密码"
     )
     password_changed_at: Mapped[datetime | None] = mapped_column(
         DateTime, comment="最近一次修改密码的时间"

@@ -35,6 +35,7 @@ def create_access_token(
     settings: Settings,
     account_type: Literal["admin", "user"],
     account_id: int,
+    session_version: int = 0,
 ) -> str:
     if account_type == "admin":
         secret = settings.admin_jwt_secret_key.get_secret_value()
@@ -59,10 +60,12 @@ def create_access_token(
         "iat": now,
         "exp": now + timedelta(minutes=lifetime),
     }
+    if account_type == "admin":
+        payload["session_version"] = session_version
     return jwt.encode(payload, secret, algorithm=algorithm)
 
 
-def decode_access_token(settings: Settings, token: str, account_type: str) -> int:
+def decode_access_claims(settings: Settings, token: str, account_type: str) -> dict:
     if account_type == "admin":
         secret = settings.admin_jwt_secret_key.get_secret_value()
         algorithm = settings.admin_jwt_algorithm
@@ -84,4 +87,8 @@ def decode_access_token(settings: Settings, token: str, account_type: str) -> in
     )
     if payload.get("token_type") != f"{account_type}_access":
         raise jwt.InvalidTokenError("Wrong token type")
-    return int(payload["sub"])
+    return payload
+
+
+def decode_access_token(settings: Settings, token: str, account_type: str) -> int:
+    return int(decode_access_claims(settings, token, account_type)["sub"])

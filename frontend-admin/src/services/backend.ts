@@ -16,6 +16,7 @@ export type AdminUser = {
   email: string | null;
   mobile: string | null;
   status: string;
+  must_change_password?: boolean;
   last_login_at: string | null;
   name: string;
   access: 'admin';
@@ -175,4 +176,10 @@ export async function adminRequest<T>(
   options: BackendRequestOptions,
 ): Promise<T> {
   return requestBackend<T>(url, options);
+}
+
+export function backendError(error: unknown): string {
+  const detail = (error as { response?: { data?: { detail?: unknown } } })
+    .response?.data?.detail;
+  return typeof detail === 'string' ? detail : '操作失败，请稍后重试。';
 }

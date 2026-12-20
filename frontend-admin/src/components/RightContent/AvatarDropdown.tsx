@@ -1,7 +1,7 @@
 import { LogoutOutlined, SkinOutlined } from '@ant-design/icons';
 import { history, useModel } from '@umijs/max';
 import type { MenuProps } from 'antd';
-import { Spin } from 'antd';
+import { Modal, Spin } from 'antd';
 import React, { startTransition } from 'react';
 import { logoutAdmin } from '@/services/backend';
 import HeaderDropdown from '../HeaderDropdown';
@@ -11,6 +11,8 @@ type GlobalHeaderRightProps = {
 };
 
 const menuItems: MenuProps['items'] = [
+  { key: 'about', label: '关于系统' },
+  { key: 'password', label: '修改密码' },
   {
     key: 'theme',
     icon: <SkinOutlined />,
@@ -56,6 +58,14 @@ export const AvatarDropdown: React.FC<GlobalHeaderRightProps> = ({
         setInitialState((s) => ({ ...s, currentUser: undefined }));
       });
       void loginOut();
+      return;
+    }
+    if (key === 'about') {
+      Modal.info({
+        title: '关于系统',
+        content: `管理后台模板版本 ${__APP_VERSION__}`,
+        okText: '关闭',
+      });
       return;
     }
     if (key === 'theme') {

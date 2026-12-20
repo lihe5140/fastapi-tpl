@@ -1,0 +1,63 @@
+name: Template checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend-admin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.30.3
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend-admin/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run tsc
+      - run: pnpm run biome:lint
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm run test
+      - run: pnpm run build
+  backend:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        install: [new, upgrade]
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci-disposable
+          MYSQL_ROOT_HOST: '%'
+          MYSQL_DATABASE: tpl_check_ci
+        ports: ['3306:3306']
+        options: --health-cmd="mysqladmin ping" --health-interval=5s --health-timeout=3s --health-retries=30
+      redis:
+        image: redis:7
+        ports: ['6379:6379']
+    env:
+      APP_ENV_FILE: ${{ github.workspace }}/backend/env/.env.dev.example
+      DATABASE_PASSWORD: ci-disposable
+      DATABASE_NAME: tpl_check_ci
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+      - run: python3 scripts/check_versions.py
+      - if: github.ref_type == 'tag'
+        name: Match release tag to the template version
+        run: test "$GITHUB_REF_NAME" = "v$(cat VERSION)"
+      - run: cd backend && uv venv --managed-python && ./run.sh sync
+      - if: matrix.install == 'new'
+        run: scripts/check_install.sh
+      - if: matrix.install == 'upgrade'
+        run: |
+          git archive 6ad60ca29a50f5b09d153c20a9e78ad142328937 backend | tar x -C "$RUNNER_TEMP"
+          scripts/check_install.sh "$RUNNER_TEMP/backend"

@@ -52,6 +52,7 @@ class Settings(BaseSettings):
     admin_login_max_failures: int = 5
     admin_login_lock_minutes: int = 15
     cors_origins: list[str] = Field(default_factory=list)
+    audit_retention_days: int = Field(default=180, ge=1, description="审计日志保留天数")
     log_level: str = "INFO"
 
     @field_validator(

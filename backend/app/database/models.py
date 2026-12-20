@@ -2,10 +2,12 @@
 
 from app.modules.admin_auth.models import AdminAccount, AdminProfile, AdminRefreshToken
 from app.modules.admin_policy.models import AdminMenu, AdminRole, CasbinRule, PolicyRevision
+from app.modules.asset.models import Asset
 from app.modules.system_log.models import LoginLog, OperationLog
 from app.modules.user_auth.models import UserAccount, UserAuthIdentity, UserProfile, UserRefreshToken
 
 __all__ = [
+    "Asset",
     "AdminAccount",
     "AdminMenu",
     "AdminProfile",

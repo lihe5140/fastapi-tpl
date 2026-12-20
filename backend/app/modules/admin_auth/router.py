@@ -1,22 +1,29 @@
-from fastapi import APIRouter, Depends, Request
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.rate_limit import clear_login_rate_limit, enforce_login_rate_limit
+from app.core.security import hash_password, verify_password
+from app.core.time import utcnow
 from app.database.dependencies import get_db
 from app.modules.admin_auth.dependencies import get_current_admin
 from app.modules.admin_auth.models import AdminAccount
 from app.modules.admin_auth.schemas import (
     AdminLoginRequest,
     AdminResponse,
+    PasswordChange,
     RefreshRequest,
     TokenResponse,
 )
 from app.modules.admin_auth.service import (
     admin_login,
+    revoke_admin_sessions,
     revoke_refresh_token,
     rotate_refresh_token,
 )
 from app.modules.admin_policy.dependencies import require_admin_permission
+from app.modules.system_log.service import add_operation_log
 
 router = APIRouter(prefix="/admin/auth", tags=["管理员认证"])
 
@@ -84,3 +91,32 @@ async def me(
     admin: AdminAccount = Depends(require_admin_permission()),
 ) -> AdminResponse:
     return AdminResponse.model_validate(admin)
+
+
+@router.post("/password", status_code=204, summary="修改本人密码并撤销已有会话")
+async def change_password(
+    body: PasswordChange,
+    request: Request,
+    admin: Annotated[AdminAccount, Depends(get_current_admin)],
+    session: Annotated[AsyncSession, Depends(get_db)],
+) -> None:
+    await enforce_login_rate_limit(request, f"admin-password:{admin.id}")
+    await session.refresh(admin, with_for_update=True)
+    if not verify_password(body.current_password, admin.password_hash):
+        raise HTTPException(status_code=400, detail="当前密码错误")
+    if body.current_password == body.new_password:
+        raise HTTPException(status_code=400, detail="新密码须与当前密码不同")
+    admin.password_hash = hash_password(body.new_password)
+    admin.password_changed_at = utcnow()
+    admin.must_change_password = False
+    await revoke_admin_sessions(session, admin)
+    add_operation_log(
+        session,
+        request,
+        admin,
+        module="admin_auth",
+        operation="change_password",
+        description="修改本人密码",
+        response_status=204,
+    )
+    await session.commit()

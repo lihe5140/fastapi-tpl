@@ -1,4 +1,5 @@
 import logging
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import String, cast, delete, func, select, update
@@ -8,15 +9,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.security import hash_password
 from app.core.time import utcnow
 from app.database.dependencies import get_db
-from app.modules.admin_auth.models import AdminAccount, AdminRefreshToken
-from app.modules.admin_policy.dependencies import require_admin_permission
-from app.modules.admin_policy.models import AdminRole, CasbinRule, PolicyRevision
 from app.modules.admin_account.schemas import (
     AdminAccountPage,
     AdminAccountResponse,
     AdminCreate,
     AdminStatusUpdate,
 )
+from app.modules.admin_auth.models import AdminAccount, AdminRefreshToken
+from app.modules.admin_auth.schemas import NewPassword
+from app.modules.admin_auth.service import revoke_admin_sessions
+from app.modules.admin_policy.dependencies import require_admin_permission
+from app.modules.admin_policy.models import AdminRole, CasbinRule, PolicyRevision
 from app.modules.system_log.service import add_operation_log
 
 router = APIRouter(prefix="/admin/accounts", tags=["管理员账号"])
@@ -131,6 +134,7 @@ async def create_account(
     account = AdminAccount(
         username=body.username.strip(),
         password_hash=hash_password(body.password),
+        must_change_password=True,
         email=body.email.strip().casefold() if body.email else None,
         mobile=body.mobile.strip() if body.mobile else None,
         status="active",
@@ -178,14 +182,7 @@ async def update_account_status(
         await _ensure_another_super_admin(session, account.id)
     account.status = body.status
     if body.status == "disabled":
-        await session.execute(
-            update(AdminRefreshToken)
-            .where(
-                AdminRefreshToken.account_id == account.id,
-                AdminRefreshToken.revoked_at.is_(None),
-            )
-            .values(revoked_at=utcnow())
-        )
+        await revoke_admin_sessions(session, account)
     add_operation_log(
         session,
         request,
@@ -245,3 +242,68 @@ async def delete_account(
     )
     await session.commit()
     await _notify_policy_change(request)
+
+
+async def _session_target(
+    session: AsyncSession, actor: AdminAccount, account_id: int
+) -> AdminAccount:
+    account = await session.get(
+        AdminAccount, account_id, with_for_update=True, populate_existing=True
+    )
+    if account is None or account.deleted_at is not None:
+        raise HTTPException(status_code=404, detail="管理员账号不存在")
+    if await _has_super_admin_role(session, account_id) and not await _has_super_admin_role(
+        session, actor.id
+    ):
+        raise HTTPException(status_code=403, detail="只有超级管理员可以管理此账号的会话")
+    return account
+
+
+@router.post("/{account_id}/reset-password", status_code=204, summary="设置临时密码")
+async def reset_password(
+    account_id: int,
+    body: NewPassword,
+    request: Request,
+    admin: Annotated[AdminAccount, Depends(require_admin_permission())],
+    session: Annotated[AsyncSession, Depends(get_db)],
+) -> None:
+    account = await _session_target(session, admin, account_id)
+    account.password_hash = hash_password(body.new_password)
+    account.password_changed_at = utcnow()
+    account.must_change_password = True
+    account.failed_login_count = 0
+    account.locked_until = None
+    await revoke_admin_sessions(session, account)
+    add_operation_log(
+        session,
+        request,
+        admin,
+        module="admin_account",
+        operation="reset_password",
+        description="重置临时密码",
+        params={"id": account_id},
+        response_status=204,
+    )
+    await session.commit()
+
+
+@router.delete("/{account_id}/sessions", status_code=204, summary="撤销账号所有设备会话")
+async def revoke_sessions(
+    account_id: int,
+    request: Request,
+    admin: Annotated[AdminAccount, Depends(require_admin_permission())],
+    session: Annotated[AsyncSession, Depends(get_db)],
+) -> None:
+    account = await _session_target(session, admin, account_id)
+    await revoke_admin_sessions(session, account)
+    add_operation_log(
+        session,
+        request,
+        admin,
+        module="admin_account",
+        operation="revoke_sessions",
+        description="撤销全部会话",
+        params={"id": account_id},
+        response_status=204,
+    )
+    await session.commit()

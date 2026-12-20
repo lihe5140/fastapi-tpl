@@ -1,11 +1,13 @@
 import { LockOutlined, UserOutlined } from '@ant-design/icons';
 import { LoginForm, ProFormText } from '@ant-design/pro-components';
-import { history, SelectLang, useModel } from '@umijs/max';
+import { SelectLang } from '@umijs/max';
 import { Alert } from 'antd';
 import { createStyles } from 'antd-style';
 import React, { useState } from 'react';
 import { Footer } from '@/components';
 import { getCurrentAdmin, loginAdmin } from '@/services/backend';
+
+import { brand } from '../../../../config/brand';
 
 const useStyles = createStyles(({ token }) => ({
   container: {
@@ -15,9 +17,7 @@ const useStyles = createStyles(({ token }) => ({
     overflow: 'auto',
     backgroundColor: token.colorBgLayout,
     backgroundImage:
-      "linear-gradient(135deg, rgba(240, 247, 255, 0.96), rgba(247, 249, 252, 0.9)), url('https://mdn.alipayobjects.com/yuyan_qk0oxh/afts/img/V-_oS6r-i7wAAAAAAAAAAAAAFl94AQBr')",
-    backgroundPosition: 'center',
-    backgroundSize: 'cover',
+      'linear-gradient(42deg, #fff 23%, #f2f9fc 40%, #dceffa 59%, #e1e6f9 76%, #f9f9fd 100%)',
   },
   language: {
     position: 'fixed',
@@ -34,18 +34,22 @@ const useStyles = createStyles(({ token }) => ({
     },
   },
   content: {
-    display: 'flex',
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: '40px 16px',
+    padding: '32px 16px',
   },
-  loginForm: {
-    width: '100%',
-    maxWidth: 440,
-    borderRadius: token.borderRadiusLG,
-    backgroundColor: token.colorBgContainer,
-    boxShadow: token.boxShadowSecondary,
+  formHeading: {
+    margin: '16px 0',
+    borderBottom: `1px solid ${token.colorBorderSecondary}`,
+    color: token.colorPrimary,
+    fontSize: token.fontSize,
+    fontWeight: 500,
+    textAlign: 'center',
+  },
+  headingText: {
+    display: 'inline-block',
+    marginBottom: -1,
+    padding: '12px 0',
+    borderBottom: `2px solid ${token.colorPrimary}`,
   },
 }));
 
@@ -67,7 +71,6 @@ function getSafeRedirect(): string {
 
 const LoginPage: React.FC = () => {
   const { styles } = useStyles();
-  const { setInitialState } = useModel('@@initialState');
   const [error, setError] = useState<string>();
 
   const onFinish = async (values: { username: string; password: string }) => {
@@ -75,8 +78,11 @@ const LoginPage: React.FC = () => {
     try {
       await loginAdmin(values.username, values.password);
       const currentUser = await getCurrentAdmin();
-      setInitialState((state) => ({ ...state, currentUser }));
-      history.replace(getSafeRedirect());
+      window.location.replace(
+        currentUser.must_change_password
+          ? '/account/password'
+          : getSafeRedirect(),
+      );
       return true;
     } catch (loginError) {
       const apiError = loginError as {
@@ -99,13 +105,15 @@ const LoginPage: React.FC = () => {
       </div>
       <div className={styles.content}>
         <LoginForm<{ username: string; password: string }>
-          className={styles.loginForm}
-          contentStyle={{ minWidth: 300, maxWidth: '75vw' }}
-          logo={<img alt="管理后台" src="/logo.svg" />}
-          title="管理后台"
-          subTitle="欢迎登录 FastAPI 管理平台"
+          contentStyle={{ maxWidth: '100%' }}
+          logo={<img alt={brand.name} src={brand.logo} />}
+          title={brand.loginTitle}
+          submitter={{ searchConfig: { submitText: '登录' } }}
           onFinish={onFinish}
         >
+          <h2 className={styles.formHeading}>
+            <span className={styles.headingText}>账户密码登录</span>
+          </h2>
           {error && (
             <Alert className="mb-6" message={error} showIcon type="error" />
           )}
@@ -113,6 +121,7 @@ const LoginPage: React.FC = () => {
             name="username"
             fieldProps={{
               size: 'large',
+              variant: 'filled',
               prefix: <UserOutlined />,
               autoComplete: 'username',
             }}
@@ -123,6 +132,7 @@ const LoginPage: React.FC = () => {
             name="password"
             fieldProps={{
               size: 'large',
+              variant: 'filled',
               prefix: <LockOutlined />,
               autoComplete: 'current-password',
             }}

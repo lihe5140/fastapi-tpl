@@ -1,4 +1,6 @@
 export default [
+  { path: '/account/password', component: './Password' },
+  { path: '/assets', component: './Assets', access: 'canAdmin' },
   {
     path: '/user/login',
     layout: false,

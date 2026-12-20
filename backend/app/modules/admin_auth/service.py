@@ -1,4 +1,5 @@
 from datetime import timedelta
+from typing import Literal
 from uuid import uuid4
 
 from fastapi import HTTPException, Request
@@ -30,9 +31,10 @@ async def _issue_tokens(
     session: AsyncSession,
     request: Request,
     *,
-    account_type: str,
+    account_type: Literal["admin", "user"],
     account_id: int,
     token_family: str | None = None,
+    session_version: int = 0,
 ) -> tuple[dict[str, str | int], AdminRefreshToken | UserRefreshToken]:
     access_seconds, refresh_days = _token_lifetime(request, account_type)
     raw_refresh = create_refresh_token()
@@ -50,7 +52,7 @@ async def _issue_tokens(
     return (
         {
             "access_token": create_access_token(
-                request.app.state.settings, account_type, account_id
+                request.app.state.settings, account_type, account_id, session_version
             ),
             "refresh_token": raw_refresh,
             "token_type": "bearer",
@@ -127,7 +129,8 @@ async def admin_login(
     admin.last_login_at = now
     admin.last_login_ip = request.client.host if request.client else None
     result, _ = await _issue_tokens(
-        session, request, account_type="admin", account_id=admin.id
+        session, request, account_type="admin", account_id=admin.id,
+        session_version=admin.session_version,
     )
     add_login_log(
         session,
@@ -260,12 +263,19 @@ async def rotate_refresh_token(
     session: AsyncSession,
     request: Request,
     raw_token: str,
-    account_type: str,
+    account_type: Literal["admin", "user"],
 ) -> dict[str, str | int]:
     token_model = AdminRefreshToken if account_type == "admin" else UserRefreshToken
-    account_model = AdminAccount if account_type == "admin" else UserAccount
     token_hash = hash_refresh_token(raw_token)
-    current = await session.scalar(
+    locked_admin = None
+    # Serialize administrator refresh and revocation in account-then-token order.
+    if account_type == "admin":
+        owner_id = await session.scalar(
+            select(AdminRefreshToken.account_id).where(AdminRefreshToken.token_hash == token_hash)
+        )
+        if owner_id is not None:
+            locked_admin = await session.get(AdminAccount, owner_id, with_for_update=True)
+    current: AdminRefreshToken | UserRefreshToken | None = await session.scalar(
         select(token_model).where(token_model.token_hash == token_hash).with_for_update()
     )
     if current is None:
@@ -300,7 +310,11 @@ async def rotate_refresh_token(
         await session.commit()
         raise HTTPException(status_code=401, detail="Refresh token expired")
 
-    account = await session.get(account_model, current.account_id)
+    account = (
+        locked_admin
+        if account_type == "admin"
+        else await session.get(UserAccount, current.account_id)
+    )
     if account is None or account.status != "active" or account.deleted_at is not None:
         await session.execute(
             update(token_model)
@@ -317,6 +331,7 @@ async def rotate_refresh_token(
         account_type=account_type,
         account_id=current.account_id,
         token_family=current.token_family,
+        session_version=account.session_version if isinstance(account, AdminAccount) else 0,
     )
     current.replaced_by_id = replacement.id
     add_login_log(
@@ -337,12 +352,12 @@ async def revoke_refresh_token(
     session: AsyncSession,
     request: Request,
     raw_token: str,
-    account_type: str,
+    account_type: Literal["admin", "user"],
     account_id: int,
     username: str,
 ) -> None:
     token_model = AdminRefreshToken if account_type == "admin" else UserRefreshToken
-    row = await session.scalar(
+    row: AdminRefreshToken | UserRefreshToken | None = await session.scalar(
         select(token_model)
         .where(token_model.token_hash == hash_refresh_token(raw_token))
         .with_for_update()
@@ -360,3 +375,13 @@ async def revoke_refresh_token(
             status="success",
         )
     await session.commit()
+
+
+async def revoke_admin_sessions(session: AsyncSession, account: AdminAccount) -> None:
+    """Caller holds the account lock and commits with the audit record."""
+    account.session_version += 1
+    await session.execute(
+        update(AdminRefreshToken)
+        .where(AdminRefreshToken.account_id == account.id, AdminRefreshToken.revoked_at.is_(None))
+        .values(revoked_at=utcnow())
+    )

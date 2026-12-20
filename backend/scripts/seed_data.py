@@ -18,7 +18,7 @@ def load_data(filename: str) -> list[dict[str, Any]]:
     return data
 
 
-async def seed_data() -> None:
+async def seed_data(*, fresh_install: bool = False) -> None:
     from sqlalchemy import select
 
     from app.database.session import SessionFactory, engine
@@ -40,6 +40,11 @@ async def seed_data() -> None:
 
     try:
         async with SessionFactory() as session:
+            if fresh_install:
+                from app.modules.admin_auth.models import AdminAccount
+                for model in (AdminAccount, AdminRole, AdminMenu, CasbinRule):
+                    if await session.scalar(select(model.id).limit(1)) is not None:
+                        raise SystemExit("首次安装要求空的账号、角色、菜单和策略表；升级请执行 Alembic 迁移")
             roles = {
                 role.code: role
                 for role in (await session.scalars(select(AdminRole))).all()
@@ -162,7 +167,14 @@ def main() -> None:
         default="dev",
         help="配置环境，当前仅支持 dev",
     )
+    parser.add_argument("--fresh-install", action="store_true",
+                        help="使用部署环境的 APP_ENV_FILE，仅初始化全新安装")
     args = parser.parse_args()
+    if args.fresh_install:
+        if not os.environ.get("APP_ENV_FILE"):
+            raise SystemExit("请显式指定部署的 APP_ENV_FILE")
+        asyncio.run(seed_data(fresh_install=True))
+        return
 
     env_file = BACKEND_ROOT / "env" / f".env.{args.env}"
     if not env_file.is_file():

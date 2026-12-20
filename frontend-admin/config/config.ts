@@ -115,7 +115,7 @@ export default defineConfig({
    * @name layout 插件
    * @doc https://umijs.org/docs/max/layout-menu
    */
-  title: 'Ant Design Pro',
+  title: defaultSettings.title as string,
   layout: {
     locale: true,
     ...defaultSettings,
@@ -232,6 +232,9 @@ export default defineConfig({
   requestRecord: {},
   exportStatic: {},
   define: {
+    'process.env.UMI_APP_BRAND_NAME': process.env.UMI_APP_BRAND_NAME || '',
+    'process.env.UMI_APP_BRAND_LOGO': process.env.UMI_APP_BRAND_LOGO || '',
+    'process.env.UMI_APP_LOGIN_TITLE': process.env.UMI_APP_LOGIN_TITLE || '',
     'process.env.CI': process.env.CI,
     'process.env.COMMIT_HASH': commitHash,
     __APP_VERSION__: require('./../package.json').version,

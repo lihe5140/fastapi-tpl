@@ -3,6 +3,9 @@ import { playwright } from '@vitest/browser-playwright';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+  define: {
+    'process.env.UMI_APP_BACKEND_API_BASE_URL': JSON.stringify(''),
+  },
   plugins: [
     {
       name: 'vitest-md-raw-loader',

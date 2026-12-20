@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import time
+import tomllib
 from contextlib import asynccontextmanager
 from pathlib import Path
 from uuid import uuid4
@@ -80,11 +81,14 @@ def create_app() -> FastAPI:
             await engine.dispose()
             logger.info("Application stopped")
 
+    with (Path(__file__).resolve().parents[1] / "pyproject.toml").open("rb") as metadata:
+        version = tomllib.load(metadata)["project"]["version"]
+
     application = FastAPI(
         title=settings.app_name,
         description="单企业 API 文档；接口说明和分组标签均为中文。",
         debug=settings.debug,
-        version="0.1.0",
+        version=version,
         lifespan=lifespan,
         openapi_tags=[
             {
@@ -142,7 +146,8 @@ def create_app() -> FastAPI:
         response = await call_next(request)
         response.headers["X-Request-ID"] = request_id
         logger.info(
-            "request completed",
+            "request completed id=%r method=%s path=%s status=%s",
+            request_id, request.method, request.url.path, response.status_code,
             extra={
                 "request_id": request_id,
                 "method": request.method,

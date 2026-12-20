@@ -4,6 +4,8 @@ import { Divider } from 'antd';
 import { createStyles } from 'antd-style';
 import React from 'react';
 
+import { brand } from '../../../config/brand';
+
 const getRepoUrl = () => {
   if (!packageJson.repository) return undefined;
   const repo =
@@ -66,7 +68,7 @@ const Footer: React.FC = () => {
   return (
     <div className={styles.footer}>
       <div className={styles.copyright}>
-        FastAPI + Ant Design Pro 管理后台基础模板 &copy; {year}
+        {brand.name} &copy; {year}
       </div>
       <div className={styles.meta}>
         <span className={styles.group}>

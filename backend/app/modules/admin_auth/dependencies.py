@@ -4,7 +4,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.security import decode_access_token
+from app.core.security import decode_access_claims
 from app.database.dependencies import get_db
 from app.modules.admin_auth.models import AdminAccount
 
@@ -19,7 +19,8 @@ async def get_current_admin(
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise HTTPException(status_code=401, detail="Not authenticated")
     try:
-        admin_id = decode_access_token(request.app.state.settings, credentials.credentials, "admin")
+        claims = decode_access_claims(request.app.state.settings, credentials.credentials, "admin")
+        admin_id = int(claims["sub"])
     except (jwt.InvalidTokenError, ValueError, TypeError):
         raise HTTPException(status_code=401, detail="Invalid access token") from None
 
@@ -31,4 +32,10 @@ async def get_current_admin(
     )
     if account is None or account.status != "active":
         raise HTTPException(status_code=401, detail="Account unavailable")
+    if claims.get("session_version", 0) != account.session_version:
+        raise HTTPException(status_code=401, detail="会话已撤销，请重新登录")
+    if account.must_change_password and request.url.path not in {
+        "/api/v1/admin/auth/password", "/api/v1/admin/auth/me", "/api/v1/admin/auth/logout",
+    }:
+        raise HTTPException(status_code=403, detail="请先修改临时密码")
     return account

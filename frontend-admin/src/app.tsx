@@ -117,7 +117,11 @@ export const layout: RunTimeLayoutConfig = ({
 }) => ({
   menu: {
     request: async () => {
-      if (!initialState?.currentUser) return [];
+      if (
+        !initialState?.currentUser ||
+        initialState.currentUser.must_change_password
+      )
+        return [];
       const menus = await getCurrentAdminMenus();
       return [
         { name: '欢迎页', path: '/welcome', icon: <HomeOutlined /> },
@@ -153,6 +157,13 @@ export const layout: RunTimeLayoutConfig = ({
   },
   footerRender: () => <Footer />,
   onPageChange: () => {
+    if (
+      initialState?.currentUser?.must_change_password &&
+      !['/account/password', loginPath].includes(history.location.pathname)
+    ) {
+      history.replace('/account/password');
+      return;
+    }
     if (!initialState?.currentUser && history.location.pathname !== loginPath) {
       history.replace(getLoginRedirect());
     }

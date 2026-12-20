@@ -1,5 +1,7 @@
 import {
   type ActionType,
+  ModalForm,
+  ProFormText,
   PageContainer,
   type ProColumns,
   ProTable,
@@ -27,7 +29,11 @@ import React, {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { adminRequest, getAdminModuleData } from '@/services/backend';
+import {
+  adminRequest,
+  backendError,
+  getAdminModuleData,
+} from '@/services/backend';
 import { pageContainerAffixProps } from '@/utils/pageContainer';
 import './Admin.css';
 
@@ -259,12 +265,6 @@ const modules: Record<string, ModuleConfig> = {
   },
 };
 
-function getErrorDetail(error: unknown): string {
-  const detail = (error as { response?: { data?: { detail?: unknown } } })
-    .response?.data?.detail;
-  return typeof detail === 'string' ? detail : '操作失败，请稍后重试。';
-}
-
 function textValue(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
@@ -373,7 +373,7 @@ const Admin: React.FC = () => {
       setEditor(undefined);
       void actionRef.current?.reload();
     } catch (error) {
-      message.error(getErrorDetail(error));
+      message.error(backendError(error));
     }
   };
 
@@ -396,7 +396,7 @@ const Admin: React.FC = () => {
       message.success(nextStatus === 'active' ? '已启用。' : '已停用。');
       void actionRef.current?.reload();
     } catch (error) {
-      message.error(getErrorDetail(error));
+      message.error(backendError(error));
     }
   };
 
@@ -416,7 +416,7 @@ const Admin: React.FC = () => {
       message.success('已删除。');
       void actionRef.current?.reload();
     } catch (error) {
-      message.error(getErrorDetail(error));
+      message.error(backendError(error));
     }
   };
 
@@ -431,6 +431,55 @@ const Admin: React.FC = () => {
           render: (_, record) => {
             if (pathname === '/admin/accounts') {
               return [
+                <Popconfirm
+                  key="sessions"
+                  title={`撤销 ${String(record.username)} 在所有设备上的会话？`}
+                  onConfirm={async () => {
+                    try {
+                      await adminRequest(
+                        `/api/v1/admin/accounts/${record.id}/sessions`,
+                        { method: 'DELETE' },
+                      );
+                      message.success('会话已撤销');
+                    } catch (error) {
+                      message.error(backendError(error));
+                    }
+                  }}
+                >
+                  <Button type="link" size="small">
+                    撤销会话
+                  </Button>
+                </Popconfirm>,
+                <ModalForm<{ new_password: string }>
+                  key="password"
+                  title={`重置 ${String(record.username)} 的密码`}
+                  trigger={
+                    <Button type="link" size="small">
+                      重置密码
+                    </Button>
+                  }
+                  modalProps={{ destroyOnHidden: true }}
+                  onFinish={async (data) => {
+                    try {
+                      await adminRequest(
+                        `/api/v1/admin/accounts/${record.id}/reset-password`,
+                        { method: 'POST', data },
+                      );
+                      message.success('临时密码已设置，该账号须重新登录并改密');
+                      return true;
+                    } catch (error) {
+                      message.error(backendError(error));
+                      return false;
+                    }
+                  }}
+                >
+                  <ProFormText.Password
+                    name="new_password"
+                    label="临时密码"
+                    fieldProps={{ autoComplete: 'new-password' }}
+                    rules={[{ required: true, min: 8, max: 256 }]}
+                  />
+                </ModalForm>,
                 <Popconfirm
                   key="status"
                   title={`确定${record.status === 'active' ? '停用' : '启用'}账号 ${String(record.username)}？`}
@@ -629,7 +678,7 @@ const Admin: React.FC = () => {
               ? { data: result, success: true, total: result.length }
               : { data: result.items, success: true, total: result.total };
           } catch (error) {
-            message.error(getErrorDetail(error));
+            message.error(backendError(error));
             return { data: [], success: false, total: 0 };
           }
         }}
@@ -967,7 +1016,7 @@ const RoleAuthorizationDrawer: React.FC<RoleAuthorizationDrawerProps> = ({
             .map((policy) => permissionKey(policy.values[2], policy.values[1])),
         );
       } catch (error) {
-        if (!cancelled) message.error(getErrorDetail(error));
+        if (!cancelled) message.error(backendError(error));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -988,7 +1037,7 @@ const RoleAuthorizationDrawer: React.FC<RoleAuthorizationDrawerProps> = ({
       });
       message.success('角色成员已更新。');
     } catch (error) {
-      message.error(getErrorDetail(error));
+      message.error(backendError(error));
     } finally {
       setSaving(false);
     }
@@ -1008,7 +1057,7 @@ const RoleAuthorizationDrawer: React.FC<RoleAuthorizationDrawerProps> = ({
       });
       message.success('API 权限已更新。');
     } catch (error) {
-      message.error(getErrorDetail(error));
+      message.error(backendError(error));
     } finally {
       setSaving(false);
     }
@@ -1024,7 +1073,7 @@ const RoleAuthorizationDrawer: React.FC<RoleAuthorizationDrawerProps> = ({
       });
       message.success('菜单权限已更新。');
     } catch (error) {
-      message.error(getErrorDetail(error));
+      message.error(backendError(error));
     } finally {
       setSaving(false);
     }

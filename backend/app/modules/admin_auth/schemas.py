@@ -28,3 +28,12 @@ class AdminResponse(BaseModel):
     mobile: str | None
     status: str
     last_login_at: datetime | None
+    must_change_password: bool = Field(description="是否必须先修改临时密码")
+
+
+class NewPassword(BaseModel):
+    new_password: str = Field(min_length=8, max_length=256, description="新密码")
+
+
+class PasswordChange(NewPassword):
+    current_password: str = Field(min_length=1, max_length=256, description="当前密码")

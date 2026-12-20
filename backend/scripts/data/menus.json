@@ -87,5 +87,11 @@
     "icon": "profile",
     "menu_type": "menu",
     "sort_order": 20
+  },
+  {
+    "code": "assets",
+    "name": "资产登记",
+    "path": "/assets",
+    "sort_order": 20
   }
 ]

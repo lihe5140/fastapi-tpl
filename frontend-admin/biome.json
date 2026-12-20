@@ -18,6 +18,8 @@
       "!**/cloudflare-worker",
       "!**/mock",
       "!**/dist",
+      "!**/e2e-out",
+      "!**/.vitest",
       "!**/server",
       "!**/public",
       "!**/coverage",
