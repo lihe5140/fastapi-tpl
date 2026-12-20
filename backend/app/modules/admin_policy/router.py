@@ -1,19 +1,19 @@
-import logging
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy import delete, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database.dependencies import get_db
+from app.database.dependencies import DBSession
 from app.modules.admin_auth.models import AdminAccount
+from app.modules.admin_policy.changes import _bump_policy_revision, _notify_policy_change
 from app.modules.admin_policy.dependencies import require_admin_permission
-from app.modules.admin_policy.models import AdminMenu, AdminRole, CasbinRule, PolicyRevision
+from app.modules.admin_policy.models import AdminApiResource, AdminMenu, AdminRole, CasbinRule
 from app.modules.admin_policy.resources import (
     MENU_POLICY_ACTION,
-    PERMISSION_RESOURCES,
+    keymatch_path,
     menu_policy_path,
-    resource_key,
+    sync_resources,
 )
 from app.modules.admin_policy.schemas import (
     CasbinRuleResponse,
@@ -25,34 +25,11 @@ from app.modules.admin_policy.schemas import (
     RolePermissionsUpdate,
     RoleResponse,
     RoleUpdate,
+    SyncResult,
 )
 from app.modules.system_log.service import add_operation_log
 
-logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/admin", tags=["角色与权限"])
-
-
-async def _bump_policy_revision(session: AsyncSession) -> None:
-    revision = await session.scalar(
-        select(PolicyRevision).where(PolicyRevision.id == 1).with_for_update()
-    )
-    if revision is None:
-        session.add(PolicyRevision(id=1, version=1))
-    else:
-        revision.version += 1
-    await session.flush()
-
-
-async def _notify_policy_change(request: Request) -> None:
-    manager = request.app.state.policy_manager
-    await manager.reload()
-    try:
-        await request.app.state.redis.publish(
-            "fastapi-template:policy:changed", str(manager.revision)
-        )
-    except Exception:
-        # Workers reconcile against policy_revision in MySQL every five seconds.
-        logger.exception("Could not publish policy-change notification")
 
 
 @router.get(
@@ -62,8 +39,10 @@ async def _notify_policy_change(request: Request) -> None:
     description="按角色 ID 顺序返回系统中已配置的管理员角色。",
 )
 async def list_roles(
-    session: AsyncSession = Depends(get_db),
-    _admin: AdminAccount = Depends(require_admin_permission()),
+    session: DBSession,
+    _admin: Annotated[
+        AdminAccount, Depends(require_admin_permission("system.role.list", "角色管理"))
+    ],
 ) -> list[RoleResponse]:
     roles = (await session.scalars(select(AdminRole).order_by(AdminRole.id))).all()
     return [RoleResponse.model_validate(role) for role in roles]
@@ -79,8 +58,10 @@ async def list_roles(
 async def create_role(
     body: RoleCreate,
     request: Request,
-    session: AsyncSession = Depends(get_db),
-    admin: AdminAccount = Depends(require_admin_permission()),
+    session: DBSession,
+    admin: Annotated[
+        AdminAccount, Depends(require_admin_permission("system.role.create", "角色管理"))
+    ],
 ) -> RoleResponse:
     role = AdminRole(name=body.name.strip(), code=body.code, status="active")
     session.add(role)
@@ -110,8 +91,10 @@ async def create_role(
 )
 async def get_role(
     role_id: int,
-    session: AsyncSession = Depends(get_db),
-    _admin: AdminAccount = Depends(require_admin_permission()),
+    session: DBSession,
+    _admin: Annotated[
+        AdminAccount, Depends(require_admin_permission("system.role.detail", "角色管理"))
+    ],
 ) -> RoleResponse:
     role = await session.get(AdminRole, role_id)
     if role is None:
@@ -129,8 +112,10 @@ async def update_role(
     role_id: int,
     body: RoleUpdate,
     request: Request,
-    session: AsyncSession = Depends(get_db),
-    admin: AdminAccount = Depends(require_admin_permission()),
+    session: DBSession,
+    admin: Annotated[
+        AdminAccount, Depends(require_admin_permission("system.role.update", "角色管理"))
+    ],
 ) -> RoleResponse:
     role = await session.get(AdminRole, role_id, with_for_update=True)
     if role is None:
@@ -169,16 +154,15 @@ async def update_role(
     "/roles/{role_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="删除管理员角色",
-    description=(
-        "删除角色及其 Casbin 成员关系和权限策略；"
-        "内置超级管理员角色不能删除。"
-    ),
+    description=("删除角色及其 Casbin 成员关系和权限策略；内置超级管理员角色不能删除。"),
 )
 async def delete_role(
     role_id: int,
     request: Request,
-    session: AsyncSession = Depends(get_db),
-    admin: AdminAccount = Depends(require_admin_permission()),
+    session: DBSession,
+    admin: Annotated[
+        AdminAccount, Depends(require_admin_permission("system.role.delete", "角色管理"))
+    ],
 ) -> None:
     role = await session.get(AdminRole, role_id, with_for_update=True)
     if role is None:
@@ -210,17 +194,16 @@ async def delete_role(
     "/roles/{role_id}/bindings",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="设置角色成员",
-    description=(
-        "整体替换角色绑定的管理员账号；"
-        "超级管理员角色必须至少保留一名成员。"
-    ),
+    description=("整体替换角色绑定的管理员账号；超级管理员角色必须至少保留一名成员。"),
 )
 async def set_role_bindings(
     role_id: int,
     body: RoleBindingsUpdate,
     request: Request,
-    session: AsyncSession = Depends(get_db),
-    admin: AdminAccount = Depends(require_admin_permission()),
+    session: DBSession,
+    admin: Annotated[
+        AdminAccount, Depends(require_admin_permission("system.role.bindings", "角色管理"))
+    ],
 ) -> None:
     role = await session.get(AdminRole, role_id, with_for_update=True)
     if role is None:
@@ -233,24 +216,25 @@ async def set_role_bindings(
         raise HTTPException(status_code=409, detail="At least one super administrator is required")
     if admin_ids:
         found_ids = set(
-            (await session.scalars(
-                select(AdminAccount.id).where(
-                    AdminAccount.id.in_(admin_ids),
-                    AdminAccount.status == "active",
-                    AdminAccount.deleted_at.is_(None),
+            (
+                await session.scalars(
+                    select(AdminAccount.id).where(
+                        AdminAccount.id.in_(admin_ids),
+                        AdminAccount.status == "active",
+                        AdminAccount.deleted_at.is_(None),
+                    )
                 )
-            )).all()
+            ).all()
         )
         if found_ids != set(admin_ids):
-            raise HTTPException(status_code=422, detail="One or more administrator accounts are invalid")
+            raise HTTPException(
+                status_code=422, detail="One or more administrator accounts are invalid"
+            )
 
     await session.execute(
         delete(CasbinRule).where(CasbinRule.ptype == "g", CasbinRule.v1 == role.code)
     )
-    session.add_all(
-        CasbinRule(ptype="g", v0=str(admin_id), v1=role.code)
-        for admin_id in admin_ids
-    )
+    session.add_all(CasbinRule(ptype="g", v0=str(admin_id), v1=role.code) for admin_id in admin_ids)
     await _bump_policy_revision(session)
     add_operation_log(
         session,
@@ -270,16 +254,17 @@ async def set_role_bindings(
     status_code=status.HTTP_204_NO_CONTENT,
     summary="设置角色 API 权限",
     description=(
-        "整体替换角色可访问的 API 权限；权限必须来自已注册的 API 资源，"
-        "超级管理员策略不可修改。"
+        "整体替换角色可访问的 API 权限；权限必须来自已注册的 API 资源，超级管理员策略不可修改。"
     ),
 )
 async def set_role_permissions(
     role_id: int,
     body: RolePermissionsUpdate,
     request: Request,
-    session: AsyncSession = Depends(get_db),
-    admin: AdminAccount = Depends(require_admin_permission()),
+    session: DBSession,
+    admin: Annotated[
+        AdminAccount, Depends(require_admin_permission("system.role.permissions", "角色管理"))
+    ],
 ) -> None:
     role = await session.get(AdminRole, role_id, with_for_update=True)
     if role is None:
@@ -292,15 +277,25 @@ async def set_role_permissions(
             detail="The built-in super_admin policy cannot be replaced",
         )
 
-    permissions: set[tuple[str, str]] = set()
+    catalog = request.app.state.permission_resources
+    active = await session.scalars(
+        select(AdminApiResource).where(AdminApiResource.status == "active").with_for_update()
+    )
+    allowed = {
+        (row.method, keymatch_path(row.path))
+        for row in active
+        if row.code in catalog
+        and (catalog[row.code].method, catalog[row.code].path) == (row.method, row.path)
+    }
+    permissions = set()
     for grant in body.permissions:
-        try:
-            permissions.add(resource_key(grant.method, grant.path))
-        except ValueError:
+        key = (grant.method, keymatch_path(grant.path))
+        if key not in allowed:
             raise HTTPException(
                 status_code=422,
-                detail=f"Unregistered permission resource: {grant.method} {grant.path}",
-            ) from None
+                detail=f"未注册或已失效的权限资源：{grant.method} {grant.path}",
+            )
+        permissions.add(key)
 
     await session.execute(
         delete(CasbinRule).where(
@@ -335,17 +330,17 @@ async def set_role_permissions(
 )
 async def get_role_menus(
     role_id: int,
-    session: AsyncSession = Depends(get_db),
-    _admin: AdminAccount = Depends(require_admin_permission()),
+    session: DBSession,
+    _admin: Annotated[
+        AdminAccount, Depends(require_admin_permission("system.role.get_menus", "角色管理"))
+    ],
 ) -> RoleMenusResponse:
     role = await session.get(AdminRole, role_id)
     if role is None:
         raise HTTPException(status_code=404, detail="角色不存在")
 
     if role.code == "super_admin":
-        codes = (
-            await session.scalars(select(AdminMenu.code).order_by(AdminMenu.code))
-        ).all()
+        codes = (await session.scalars(select(AdminMenu.code).order_by(AdminMenu.code))).all()
         return RoleMenusResponse(
             role_id=role.id,
             role_code=role.code,
@@ -374,16 +369,17 @@ async def get_role_menus(
     status_code=status.HTTP_204_NO_CONTENT,
     summary="设置角色菜单权限",
     description=(
-        "整体替换指定角色的菜单可见权限，菜单编码来自菜单管理；"
-        "超级管理员的内置菜单授权不可修改。"
+        "整体替换指定角色的菜单可见权限，菜单编码来自菜单管理；超级管理员的内置菜单授权不可修改。"
     ),
 )
 async def set_role_menus(
     role_id: int,
     body: RoleMenusUpdate,
     request: Request,
-    session: AsyncSession = Depends(get_db),
-    admin: AdminAccount = Depends(require_admin_permission()),
+    session: DBSession,
+    admin: Annotated[
+        AdminAccount, Depends(require_admin_permission("system.role.set_menus", "角色管理"))
+    ],
 ) -> None:
     role = await session.get(AdminRole, role_id, with_for_update=True)
     if role is None:
@@ -397,9 +393,7 @@ async def set_role_menus(
     if menu_codes:
         existing_codes = set(
             (
-                await session.scalars(
-                    select(AdminMenu.code).where(AdminMenu.code.in_(menu_codes))
-                )
+                await session.scalars(select(AdminMenu.code).where(AdminMenu.code.in_(menu_codes)))
             ).all()
         )
         if existing_codes != set(menu_codes):
@@ -446,10 +440,14 @@ async def set_role_menus(
     description="读取数据库中保存的 Casbin 权限策略和角色继承关系。",
 )
 async def list_policies(
-    session: AsyncSession = Depends(get_db),
-    _admin: AdminAccount = Depends(require_admin_permission()),
+    session: DBSession,
+    _admin: Annotated[
+        AdminAccount, Depends(require_admin_permission("system.policy.list", "权限资源"))
+    ],
 ) -> list[CasbinRuleResponse]:
-    rows = (await session.scalars(select(CasbinRule).order_by(CasbinRule.ptype, CasbinRule.id))).all()
+    rows = (
+        await session.scalars(select(CasbinRule).order_by(CasbinRule.ptype, CasbinRule.id))
+    ).all()
     return [
         CasbinRuleResponse(
             id=row.id,
@@ -464,15 +462,66 @@ async def list_policies(
     "/policy-resources",
     response_model=list[PermissionResourceResponse],
     summary="查询可授权 API 资源",
-    description=(
-        "返回代码中注册的 API 方法、路径和名称，"
-        "角色权限配置只能选择这些资源。"
-    ),
+    description="查询数据库中的管理端 API 目录，默认仅返回有效资源。",
 )
 async def list_policy_resources(
-    _admin: AdminAccount = Depends(require_admin_permission()),
+    session: DBSession,
+    _admin: Annotated[
+        AdminAccount, Depends(require_admin_permission("system.policy.resources", "权限资源"))
+    ],
+    module: str = "",
+    group_name: str = "",
+    method: str = "",
+    status: Literal["active", "inactive", "all"] = "active",
+    keyword: str = "",
 ) -> list[PermissionResourceResponse]:
-    return [
-        PermissionResourceResponse(method=item.method, path=item.path, name=item.name)
-        for item in PERMISSION_RESOURCES
-    ]
+    model = AdminApiResource
+    query = select(model).order_by(model.module, model.group_name, model.sort, model.id)
+    if status != "all":
+        query = query.where(model.status == status)
+    if module:
+        query = query.where(model.module == module)
+    if group_name:
+        query = query.where(model.group_name.contains(group_name, autoescape=True))
+    if method:
+        query = query.where(model.method == method.upper())
+    if keyword:
+        query = query.where(
+            or_(
+                *(
+                    column.contains(keyword, autoescape=True)
+                    for column in (model.name, model.path, model.code)
+                )
+            )
+        )
+    return [PermissionResourceResponse.model_validate(row) for row in await session.scalars(query)]
+
+
+@router.post(
+    "/policy-resources/sync",
+    summary="同步 API 权限资源",
+    description="按当前服务路由更新目录，撤销已移除或变更接口的旧授权。",
+)
+async def sync_policy_resources(
+    request: Request,
+    session: DBSession,
+    admin: Annotated[
+        AdminAccount, Depends(require_admin_permission("system.policy.sync", "权限资源"))
+    ],
+) -> SyncResult:
+    try:
+        result = await sync_resources(session, request.app.state.permission_resources)
+    except IntegrityError as exc:
+        raise HTTPException(409, "资源编码或路径冲突，请检查路由及历史资源。") from exc
+    add_operation_log(
+        session,
+        request,
+        admin,
+        operation="sync_resources",
+        description="同步 API 权限资源",
+        params=result.model_dump(),
+    )
+    await session.commit()
+    if result.revoked:
+        await _notify_policy_change(request)
+    return result

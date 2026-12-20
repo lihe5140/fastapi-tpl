@@ -118,6 +118,7 @@ init() {
   run_module scripts.create_database
   "$ALEMBIC_BIN" upgrade head
   run_module scripts.seed_data --env=dev
+  run_module scripts.sync_resources
 }
 
 seed() {
@@ -147,6 +148,7 @@ reset() {
   info "重新创建数据库表"
   "$ALEMBIC_BIN" upgrade head
   run_module scripts.seed_data --env=dev
+  run_module scripts.sync_resources
   info "数据库重建及初始数据导入完成；请运行 ./run.sh admin-create 创建首个管理员。"
 }
 
@@ -169,6 +171,7 @@ FastAPI Backend 本地开发命令
   ./run.sh init                       应用迁移并导入角色、菜单和 Casbin 初始数据
   ./run.sh seed [--env=dev]           幂等导入缺失的初始角色、菜单和 Casbin 策略
   ./run.sh revision "说明"            生成 Alembic 迁移
+  ./run.sh sync-resources             按当前路由同步 API 权限资源
   ./run.sh upgrade                    应用 Alembic 迁移
   ./run.sh reset                      清空开发库表、重建 Schema 并重新导入初始数据
   ./run.sh admin-create --username admin
@@ -188,6 +191,7 @@ case "${1:-help}" in
   seed) seed "$@" ;;
   revision) revision "$@" ;;
   upgrade) upgrade ;;
+  sync-resources) ensure_python; run_module scripts.sync_resources ;;
   reset) reset "$@" ;;
   admin-create) create_admin "$@" ;;
   help|-h|--help) usage ;;

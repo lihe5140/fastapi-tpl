@@ -1,13 +1,12 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.rate_limit import clear_login_rate_limit, enforce_login_rate_limit
 from app.core.security import hash_password, verify_password
 from app.core.time import utcnow
-from app.database.dependencies import get_db
-from app.modules.admin_auth.dependencies import get_current_admin
+from app.database.dependencies import DBSession
+from app.modules.admin_auth.dependencies import CurrentAdmin
 from app.modules.admin_auth.models import AdminAccount
 from app.modules.admin_auth.schemas import (
     AdminLoginRequest,
@@ -32,14 +31,12 @@ router = APIRouter(prefix="/admin/auth", tags=["管理员认证"])
     "/login",
     response_model=TokenResponse,
     summary="管理员登录",
-    description=(
-        "校验管理员账号和密码，验证通过后返回访问令牌及刷新令牌。"
-    ),
+    description=("校验管理员账号和密码，验证通过后返回访问令牌及刷新令牌。"),
 )
 async def login(
     body: AdminLoginRequest,
     request: Request,
-    session: AsyncSession = Depends(get_db),
+    session: DBSession,
 ) -> TokenResponse:
     await enforce_login_rate_limit(request, f"admin:{body.username}")
     tokens = await admin_login(session, request, body.username, body.password)
@@ -51,14 +48,12 @@ async def login(
     "/refresh",
     response_model=TokenResponse,
     summary="刷新管理员令牌",
-    description=(
-        "使用有效的刷新令牌轮换签发管理员访问令牌和新的刷新令牌。"
-    ),
+    description=("使用有效的刷新令牌轮换签发管理员访问令牌和新的刷新令牌。"),
 )
 async def refresh(
     body: RefreshRequest,
     request: Request,
-    session: AsyncSession = Depends(get_db),
+    session: DBSession,
 ) -> TokenResponse:
     tokens = await rotate_refresh_token(session, request, body.refresh_token, "admin")
     return TokenResponse(**tokens)
@@ -73,8 +68,10 @@ async def refresh(
 async def logout(
     request: Request,
     body: RefreshRequest,
-    session: AsyncSession = Depends(get_db),
-    admin: AdminAccount = Depends(require_admin_permission()),
+    session: DBSession,
+    admin: Annotated[
+        AdminAccount, Depends(require_admin_permission("system.auth.logout", "身份认证"))
+    ],
 ) -> None:
     await revoke_refresh_token(
         session, request, body.refresh_token, "admin", admin.id, admin.username
@@ -88,7 +85,7 @@ async def logout(
     description="根据当前访问令牌返回已登录管理员的基本信息。",
 )
 async def me(
-    admin: AdminAccount = Depends(require_admin_permission()),
+    admin: Annotated[AdminAccount, Depends(require_admin_permission("system.auth.me", "身份认证"))],
 ) -> AdminResponse:
     return AdminResponse.model_validate(admin)
 
@@ -97,8 +94,8 @@ async def me(
 async def change_password(
     body: PasswordChange,
     request: Request,
-    admin: Annotated[AdminAccount, Depends(get_current_admin)],
-    session: Annotated[AsyncSession, Depends(get_db)],
+    admin: CurrentAdmin,
+    session: DBSession,
 ) -> None:
     await enforce_login_rate_limit(request, f"admin-password:{admin.id}")
     await session.refresh(admin, with_for_update=True)

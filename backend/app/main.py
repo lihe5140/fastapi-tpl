@@ -31,6 +31,7 @@ from app.database.models import (  # noqa: F401
 )
 from app.database.session import SessionFactory, engine
 from app.modules.admin_policy.manager import PolicyManager
+from app.modules.admin_policy.resources import discover_resources, initialize_resources
 
 logger = logging.getLogger("fastapi_template")
 
@@ -49,6 +50,7 @@ def create_app() -> FastAPI:
             await redis_client.ping()
             async with engine.connect() as connection:
                 await connection.execute(text("SELECT 1"))
+            await initialize_resources(app, redis_client, check_only=settings.environment != "dev")
             policy_manager = PolicyManager(
                 SessionFactory,
                 Path(__file__).resolve().parent / "permissions" / "admin_model.conf",
@@ -57,7 +59,7 @@ def create_app() -> FastAPI:
         except Exception:
             await redis_client.aclose()
             await engine.dispose()
-            logger.exception("Required MySQL or Redis service is unavailable")
+            logger.exception("Application startup failed")
             raise
 
         app.state.settings = settings
@@ -173,6 +175,7 @@ def create_app() -> FastAPI:
         )
 
     application.include_router(api_router)
+    application.state.permission_resources = discover_resources(application)
     return application
 
 

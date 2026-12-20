@@ -40,6 +40,16 @@ def main():
     with open("../VERSION") as version:
         assert call("GET", "/openapi.json")["info"]["version"] == version.read().strip()
     root = login("smoke_owner", "Owner-test-only")["access_token"]
+    catalog = prefix + "/policy-resources"
+    resources = call("GET", catalog, token=root)
+    codes = {row["code"] for row in resources}
+    assert len(codes) == len(resources)
+    assert {"assets.create", "system.policy.sync", "system.auth.me"} <= codes
+    assert not any(row["path"].endswith(("/login", "/refresh")) and
+                   "/auth/" in row["path"] for row in resources)
+    filtered = call("GET", catalog + "?module=assets&method=GET&keyword=assets", token=root)
+    assert [row["code"] for row in filtered] == ["assets.list"]
+    assert not any(call("POST", catalog + "/sync", token=root).values())
     roles = call("GET", prefix + "/roles", token=root)
     operator = next(role for role in roles if role["code"] == "operator")
     user = call(
@@ -68,6 +78,9 @@ def main():
     reader = login("smoke_reader", "Changed-test-only")
     reader = call("POST", prefix + "/auth/refresh", data={"refresh_token": reader["refresh_token"]})
     token = reader["access_token"]
+    call("POST", catalog + "/sync", token=token, status=403)
+    call("PUT", role_path + "/permissions", token=root, status=422,
+         data={"permissions": [{"path": prefix + "/auth/login", "method": "POST"}]})
     assets = prefix + "/assets"
     assert call("GET", prefix + "/menus/current", token=token) == []
     call("GET", assets, token=token, status=403)

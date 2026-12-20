@@ -13,6 +13,7 @@
    ./run.sh sync
    .venv/bin/alembic upgrade head
    .venv/bin/python -m scripts.seed_data --fresh-install
+   ./run.sh sync-resources
    .venv/bin/python -m scripts.create_admin --username admin
    ```
 
@@ -67,7 +68,7 @@ WHERE version_num = '0005_accounts_assets';
 ## 模板发布后的升级约定
 
 - 在企业仓库的升级分支合入已审核的模板版本。检查企业自有迁移和共享注册入口，先在数据库副本上验证迁移。
-- 停止应用写入后备份数据库及配置，验证备份可在独立环境恢复。安装新版本依赖，执行 `.venv/bin/alembic upgrade head`，再切换 API 和前端产物。已有库沿用原有菜单和授权。
+- 停止应用写入后备份数据库及配置，验证备份可在独立环境恢复。安装新版本依赖，执行 `.venv/bin/alembic upgrade head` 和 `./run.sh sync-resources`，再切换 API 和前端产物。避免不同版本的实例同时同步目录。
 - 迁移失败时检查 MySQL 实际表结构和 Alembic 修订记录。恢复前保留升级后新增的业务数据，并用同版配置、代码和静态产物恢复。执行 `alembic downgrade base` 会删除模板表和数据，仅用于明确要清空的开发库或一次性测试库。
 
 ## 排障、审计与发布
@@ -76,3 +77,9 @@ WHERE version_num = '0005_accounts_assets';
 - 在浏览器网络面板获取响应头 `X-Request-ID`，执行 `journalctl -u enterprise-admin --since today | grep -F -- '请求ID'` 查找 API 请求记录。登录事件和管理操作可在后台“审计日志”查询。
 - 在 `backend/` 指定生产 `APP_ENV_FILE` 后执行 `.venv/bin/python -m scripts.prune_logs` 预览过期条数，确认企业保留周期并备份后加 `--apply` 执行。定时任务可保存标准输出的 JSON（截止时间、各表行数和执行模式），作为清理记录。
 - 发布前核对三处版本和变更记录。GitHub Actions 的根工作流覆盖全新安装和前端四项检查。后续发布带增量迁移的版本时，补充从上一发布版本升级的验证。若托管在其他平台，复用相同命令。发布负责人在检查通过的提交上创建 `vX.Y.Z` 标签，并将升级说明随标签发布。
+
+## 0002_api_resources 升级与回退
+
+从 `0001_initial` 升级时新增资源表。使用同一个 `APP_ENV_FILE` 执行迁移和同步。非开发环境在启动时只校验目录，检测到差异会停止启动。首次同步保留现有策略。后续同步前核对变更清单，删除接口或修改方法、路径将撤销对应旧授权，升级后须重新审核授权。同步结果记录在操作日志中。
+
+回退前停止服务，使用新版本的 `.venv/bin/alembic downgrade 0001_initial` 删除目录表，再切回旧版代码。降级不会恢复已撤销的授权，按升级前备份核对并恢复相关策略。

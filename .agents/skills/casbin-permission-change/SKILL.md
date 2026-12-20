@@ -1,6 +1,6 @@
 ---
 name: casbin-permission-change
-description: Change Casbin authorization, role membership, API grants, menu grants, or policy invalidation in the FastAPI backend and admin UI.
+description: Change the administrator API resource catalog, Casbin authorization, role membership, API grants, menu grants, or policy invalidation in the FastAPI backend and admin UI.
 ---
 
 # Casbin permission changes
@@ -15,12 +15,19 @@ Apply this skill whenever a change affects `casbin_rule`, administrator role bin
 - The authorization matcher checks the HTTP operation, including the method. Do not collapse a path into a method-agnostic grant.
 - `casbin_rule` is the source of truth. Do not reintroduce or write to legacy permission join tables.
 
+## API resource discovery and synchronization
+
+- `backend/app/modules/admin_policy/resources.py` discovers direct `Depends(require_admin_permission(code, group))` declarations on registered routes. Follow the [route dependency example](../fastapi-module/SKILL.md#route-dependencies). Preserve stable codes when changing names or groups.
+- `admin_api_resources` holds the catalog. `app.state.permission_resources` holds the running service's discovered routes. Keep authorization checks in the Casbin enforcer.
+- Development startup synchronizes automatically. Other environments check for drift at startup. During deployment, run `./run.sh sync-resources` from `backend/` after migrations and before starting the new version, using the same `APP_ENV_FILE`.
+- Review removed routes and method or path changes before synchronization. Sync retires removed resources and revokes affected ordinary-role grants. Review and explicitly reauthorize changed operations. Do not reuse a historical method and path under another code without a migration.
+
 ## Safe change procedure
 
-1. Read `admin_policy/model.conf`, `resources.py`, dependencies, manager, role router, and relevant frontend authorization code.
-2. Validate API grants against the registered `PERMISSION_RESOURCES`; normalize methods to uppercase and keep path matching semantics intact.
+1. Check `backend/app/permissions/admin_model.conf`, the relevant files under `backend/app/modules/admin_policy/`, and the frontend authorization editor when applicable.
+2. Validate grants against active catalog rows matching the discovered code, method and path. Uppercase methods and use `keymatch_path()` for FastAPI path parameters before storing or comparing Casbin rules.
 3. Keep menu grants separate from API grants. Use menu codes at the API boundary and the shared encoding helper for stored policies.
-4. On policy writes, update the policy revision transactionally, reload the local Casbin enforcer, and publish the Redis invalidation message. Preserve existing audit logging.
+4. On policy writes, bump the revision in the transaction. After commit, reload the local enforcer and publish Redis invalidation using the helpers in `admin_policy/changes.py`. Preserve existing audit logging.
 5. Preserve `super_admin` protections: its built-in API and menu policy cannot be replaced, and at least one active super administrator must remain.
 6. Update both the backend and role authorization UI when payload semantics change.
 

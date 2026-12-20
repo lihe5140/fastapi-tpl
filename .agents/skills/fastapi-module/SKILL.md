@@ -1,6 +1,6 @@
 ---
 name: fastapi-module
-description: Build or change backend features in this repository's FastAPI application, including models, schemas, routers, services, database migrations, and API documentation.
+description: Build or change backend features in this repository's FastAPI application, including dependency injection, models, schemas, routers, services, database migrations, and API documentation.
 ---
 
 # FastAPI module work
@@ -12,19 +12,49 @@ Apply this skill when adding or changing backend behavior under `backend/`.
 - This is a single-company application with no tenant scoping. `department_id` is reserved; do not add department behavior unless the task asks for it.
 - MySQL and Redis are local infrastructure. Redis is required for caching, policy notifications, and runtime services.
 - Use Python 3.12 and `uv`. Install dependencies with `uv pip`; run app commands through `backend/run.sh` or `uv run`.
-- Follow existing async FastAPI, SQLAlchemy 2 async session, Pydantic v2, and module boundaries. Reuse `get_db`, authentication dependencies, and shared response/error patterns.
+- Follow existing async FastAPI, SQLAlchemy 2 async session, Pydantic v2, and module boundaries. Keep FastAPI injection at the HTTP boundary. Pass the resolved session and actors into services as ordinary typed arguments.
+
+## Route dependencies
+
+Use the existing `Annotated` aliases in route and dependency signatures. Place required injected parameters before defaulted query parameters. Keep `Depends(...)` inside `Annotated` to avoid Ruff B008.
+
+| Parameter | Import from | Use |
+| --- | --- | --- |
+| `session: DBSession` | `app.database.dependencies` | Request-scoped SQLAlchemy session |
+| `admin: CurrentAdmin` | `app.modules.admin_auth.dependencies` | Administrator identity for authenticated operations such as changing one's own password |
+| `user: CurrentUser` | `app.modules.user_auth.dependencies` | Authenticated application user |
+
+For a grantable administrator API, declare the permission directly on the handler. `CurrentAdmin` alone only establishes identity. The permission dependency already returns the authenticated `AdminAccount`. Follow `app/modules/asset/router.py` for the full implementation.
+
+```python
+from typing import Annotated
+
+from fastapi import Depends
+
+from app.database.dependencies import DBSession
+from app.modules.admin_auth.models import AdminAccount
+from app.modules.admin_policy.dependencies import require_admin_permission
+
+
+async def list_orders(
+    session: DBSession,
+    admin: Annotated[AdminAccount, Depends(require_admin_permission("orders.list", "订单管理"))],
+    page: int = 1,
+):
+    ...
+```
 
 ## Implementation sequence
 
 1. Inspect the neighboring module's model, schema, router, service, tests, and registered permission resources before choosing the change point.
 2. Keep request and response schemas explicit. Write Chinese field descriptions and Chinese OpenAPI summaries/descriptions.
 3. For new or changed persistent fields, add SQLAlchemy `comment` text and an Alembic migration. Do not rely on `create_all` for deployed schema upgrades.
-4. Protected endpoints must use the repository's authorization dependency and be registered in `admin_policy/resources.py` when they are administrator API resources.
-5. Mutating administrator endpoints must write an operation audit record. Permission or role changes must bump policy revision, reload Casbin, and publish the Redis invalidation notification using the existing helper pattern.
+4. Include the router in `app/api/v1/router.py`. For each grantable operation, use one HTTP method and a unique, stable permission code. Its first segment identifies the module. Supply a Chinese group and route summary. Route discovery builds the catalog automatically. See [Casbin permission changes](../casbin-permission-change/SKILL.md) for synchronization and grant changes.
+5. Write the administrator operation audit record in the same transaction as the mutation. Permission or role changes must bump policy revision, reload Casbin, and publish the Redis invalidation notification using the existing helper pattern.
 6. Preserve password hashing, refresh-token revocation, soft-delete, and last-super-admin safeguards for account operations.
 
 ## Verification
 
-- Run targeted backend tests when present, plus `uv run ruff check app migrations` and `uv run mypy app` for Python changes when those tools are installed.
+- Use the [backend checks](../verify-change/SKILL.md#backend-checks) for Python changes. For dependency-only refactors, compare OpenAPI and discovered permissions before and after the change.
 - For schema changes, inspect the generated Alembic revision and verify upgrade/downgrade SQL. Never run reset against a non-development database.
 - Report any skipped database-dependent verification and why it could not run.

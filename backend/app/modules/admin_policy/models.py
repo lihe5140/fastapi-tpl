@@ -109,9 +109,7 @@ class AdminMenu(Base):
         comment="是否在面包屑中隐藏",
     )
     component: Mapped[str | None] = mapped_column(String(255), comment="前端页面组件路径")
-    permission_path: Mapped[str | None] = mapped_column(
-        String(255), comment="关联的 API 权限路径"
-    )
+    permission_path: Mapped[str | None] = mapped_column(String(255), comment="关联的 API 权限路径")
     permission_method: Mapped[str | None] = mapped_column(
         String(16), comment="关联的 API HTTP 方法"
     )
@@ -135,9 +133,7 @@ class AdminMenu(Base):
 class CasbinRule(Base):
     __tablename__ = "casbin_rule"
     __table_args__ = (
-        UniqueConstraint(
-            "ptype", "v0", "v1", "v2", "v3", "v4", "v5", name="uq_casbin_rule"
-        ),
+        UniqueConstraint("ptype", "v0", "v1", "v2", "v3", "v4", "v5", name="uq_casbin_rule"),
         Index("ix_casbin_rule_ptype_v0", "ptype", "v0"),
         {"comment": "Casbin 权限策略规则"},
     )
@@ -202,4 +198,30 @@ class PolicyRevision(Base):
         onupdate=utcnow,
         nullable=False,
         comment="策略版本最后更新时间",
+    )
+
+
+class AdminApiResource(Base):
+    __tablename__ = "admin_api_resources"
+    __table_args__ = (
+        UniqueConstraint("code", name="uq_api_resource_code"),
+        UniqueConstraint("method", "path", name="uq_api_resource_route"),
+        {"comment": "管理端可授权 API 目录"},
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, comment="资源主键 ID")
+    code: Mapped[str] = mapped_column(String(128), comment="稳定权限编码")
+    module: Mapped[str] = mapped_column(String(64), comment="所属业务模块")
+    group_name: Mapped[str] = mapped_column(String(100), comment="资源分组")
+    name: Mapped[str] = mapped_column(String(128), comment="资源名称")
+    method: Mapped[str] = mapped_column(String(16), comment="请求方法")
+    path: Mapped[str] = mapped_column(String(255, collation="ascii_bin"), comment="接口路径模板")
+    description: Mapped[str] = mapped_column(String(500), comment="资源说明")
+    sort: Mapped[int] = mapped_column(Integer, default=0, comment="显示顺序")
+    status: Mapped[str] = mapped_column(
+        String(16), comment="资源状态：active 正常，inactive 已失效"
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, comment="创建时间")
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, onupdate=utcnow, comment="最后更新时间"
     )

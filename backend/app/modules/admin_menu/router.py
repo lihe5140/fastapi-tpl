@@ -1,12 +1,13 @@
 import logging
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy import delete, select
+from sqlalchemy import CursorResult, delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database.dependencies import get_db
-from app.modules.admin_auth.dependencies import get_current_admin
+from app.database.dependencies import DBSession
+from app.modules.admin_auth.dependencies import CurrentAdmin
 from app.modules.admin_auth.models import AdminAccount
 from app.modules.admin_menu.schemas import (
     AdminMenuCreate,
@@ -213,17 +214,15 @@ def _filter_runtime_menu(
 )
 async def get_current_menus(
     request: Request,
-    admin: AdminAccount = Depends(get_current_admin),
-    session: AsyncSession = Depends(get_db),
+    admin: CurrentAdmin,
+    session: DBSession,
 ) -> list[ProMenuItem]:
     tree = await _load_menu_tree(session)
     policy_manager = request.app.state.policy_manager
     return [
         visible
         for menu in tree
-        if (
-            visible := _filter_runtime_menu(menu, str(admin.id), policy_manager)
-        ) is not None
+        if (visible := _filter_runtime_menu(menu, str(admin.id), policy_manager)) is not None
     ]
 
 
@@ -234,8 +233,10 @@ async def get_current_menus(
     description="查询所有菜单项供管理员维护，包含禁用和隐藏状态的菜单。",
 )
 async def list_menus(
-    session: AsyncSession = Depends(get_db),
-    _admin: AdminAccount = Depends(require_admin_permission()),
+    session: DBSession,
+    _admin: Annotated[
+        AdminAccount, Depends(require_admin_permission("system.menu.list", "菜单管理"))
+    ],
 ) -> list[AdminMenuResponse]:
     return await _load_menu_tree(session)
 
@@ -248,8 +249,10 @@ async def list_menus(
 )
 async def get_menu(
     menu_id: int,
-    session: AsyncSession = Depends(get_db),
-    _admin: AdminAccount = Depends(require_admin_permission()),
+    session: DBSession,
+    _admin: Annotated[
+        AdminAccount, Depends(require_admin_permission("system.menu.detail", "菜单管理"))
+    ],
 ) -> AdminMenuResponse:
     return await _get_menu_response(session, menu_id)
 
@@ -259,15 +262,15 @@ async def get_menu(
     response_model=AdminMenuResponse,
     status_code=status.HTTP_201_CREATED,
     summary="创建菜单",
-    description=(
-        "创建菜单并绑定前端静态路由编码；页面、目录和外链菜单的字段要求不同。"
-    ),
+    description=("创建菜单并绑定前端静态路由编码；页面、目录和外链菜单的字段要求不同。"),
 )
 async def create_menu(
     body: AdminMenuCreate,
     request: Request,
-    session: AsyncSession = Depends(get_db),
-    admin: AdminAccount = Depends(require_admin_permission()),
+    session: DBSession,
+    admin: Annotated[
+        AdminAccount, Depends(require_admin_permission("system.menu.create", "菜单管理"))
+    ],
 ) -> AdminMenuResponse:
     await _validate_parent(session, body.parent_id)
     menu = AdminMenu(**body.model_dump())
@@ -305,8 +308,10 @@ async def update_menu(
     menu_id: int,
     body: AdminMenuUpdate,
     request: Request,
-    session: AsyncSession = Depends(get_db),
-    admin: AdminAccount = Depends(require_admin_permission()),
+    session: DBSession,
+    admin: Annotated[
+        AdminAccount, Depends(require_admin_permission("system.menu.update", "菜单管理"))
+    ],
 ) -> AdminMenuResponse:
     menu = await session.get(AdminMenu, menu_id, with_for_update=True)
     if menu is None:
@@ -404,8 +409,10 @@ async def update_menu(
 async def delete_menu(
     menu_id: int,
     request: Request,
-    session: AsyncSession = Depends(get_db),
-    admin: AdminAccount = Depends(require_admin_permission()),
+    session: DBSession,
+    admin: Annotated[
+        AdminAccount, Depends(require_admin_permission("system.menu.delete", "菜单管理"))
+    ],
 ) -> None:
     menu = await session.get(AdminMenu, menu_id, with_for_update=True)
     if menu is None:
@@ -427,7 +434,7 @@ async def delete_menu(
             CasbinRule.v2 == MENU_POLICY_ACTION,
         )
     )
-    if deleted_policies.rowcount:
+    if isinstance(deleted_policies, CursorResult) and deleted_policies.rowcount:
         await _bump_policy_revision(session)
     add_operation_log(
         session,
@@ -441,5 +448,5 @@ async def delete_menu(
     )
     await session.delete(menu)
     await session.commit()
-    if deleted_policies.rowcount:
+    if isinstance(deleted_policies, CursorResult) and deleted_policies.rowcount:
         await _notify_policy_change(request)

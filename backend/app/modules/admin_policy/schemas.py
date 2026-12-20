@@ -61,6 +61,20 @@ class CasbinRuleResponse(BaseModel):
 
 
 class PermissionResourceResponse(BaseModel):
-    method: str
-    path: str
-    name: str
+    model_config = ConfigDict(from_attributes=True)
+
+    code: str = Field(description="稳定权限编码")
+    module: str = Field(description="所属模块")
+    group_name: str = Field(description="资源分组")
+    name: str = Field(description="资源名称")
+    method: str = Field(description="HTTP 方法")
+    path: str = Field(description="接口路径模板")
+    status: str = Field(description="资源状态")
+    description: str = Field(description="接口说明")
+
+
+class SyncResult(BaseModel):
+    created: int = Field(default=0, description="新增数量")
+    updated: int = Field(default=0, description="更新数量")
+    retired: int = Field(default=0, description="失效数量")
+    revoked: int = Field(default=0, description="撤销授权数量")

@@ -2,9 +2,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import func, select
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database.dependencies import get_db
+from app.database.dependencies import DBSession
 from app.modules.admin_auth.models import AdminAccount
 from app.modules.admin_policy.dependencies import require_admin_permission
 from app.modules.asset.models import Asset
@@ -17,8 +16,8 @@ router = APIRouter(prefix="/admin/assets", tags=["资产登记"])
 @router.get("", summary="分页查询资产")
 async def list_assets(
     request: Request,
-    admin: Annotated[AdminAccount, Depends(require_admin_permission())],
-    session: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminAccount, Depends(require_admin_permission("assets.list", "资产登记"))],
+    session: DBSession,
     page: int = Query(1, ge=1, description="页码"),
     page_size: int = Query(20, ge=1, le=100, description="每页记录数"),
     name: str = Query("", max_length=100, description="资产名称关键字"),
@@ -45,8 +44,8 @@ async def list_assets(
 async def create_asset(
     body: AssetCreate,
     request: Request,
-    admin: Annotated[AdminAccount, Depends(require_admin_permission())],
-    session: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminAccount, Depends(require_admin_permission("assets.create", "资产登记"))],
+    session: DBSession,
 ) -> AssetResponse:
     asset = Asset(name=body.name)
     session.add(asset)

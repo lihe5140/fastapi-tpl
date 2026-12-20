@@ -8,12 +8,11 @@ import {
   getAdminModuleData,
 } from '@/services/backend';
 
-type PolicyRecord = {
-  ptype: string;
-  values: string[];
-};
+import { moduleName, type PolicyRecord, permissionKey } from '../permissions';
 
 type PermissionResource = {
+  module: string;
+  group_name: string;
   method: string;
   path: string;
   name: string;
@@ -27,8 +26,28 @@ function toMenuTree(items: AdminRecord[]): DataNode[] {
   }));
 }
 
-function permissionKey(method: string, path: string): string {
-  return JSON.stringify([method, path]);
+function toPermissionTree(resources: PermissionResource[]): DataNode[] {
+  const modules = new Map<string, Map<string, DataNode[]>>();
+  for (const resource of resources) {
+    const { module, group_name, method, path, name } = resource;
+    const groups = modules.get(module) ?? new Map<string, DataNode[]>();
+    const items = groups.get(group_name) ?? [];
+    items.push({
+      key: permissionKey(method, path),
+      title: `${name} · ${method} ${path}`,
+    });
+    groups.set(group_name, items);
+    modules.set(module, groups);
+  }
+  return Array.from(modules, ([module, groups]) => ({
+    key: module,
+    title: moduleName(module),
+    children: Array.from(groups, ([group, children]) => ({
+      key: `${module}:${group}`,
+      title: group,
+      children,
+    })),
+  }));
 }
 
 type RoleAuthorizationDrawerProps = {
@@ -41,6 +60,7 @@ const RoleAuthorizationDrawer: FC<RoleAuthorizationDrawerProps> = ({
   onClose,
 }) => {
   const [loading, setLoading] = useState(false);
+  const [loadedRole, setLoadedRole] = useState<AdminRecord>();
   const [saving, setSaving] = useState(false);
   const [accounts, setAccounts] = useState<AdminRecord[]>([]);
   const [menus, setMenus] = useState<AdminRecord[]>([]);
@@ -71,6 +91,7 @@ const RoleAuthorizationDrawer: FC<RoleAuthorizationDrawerProps> = ({
       return all;
     };
     const load = async () => {
+      setLoadedRole(undefined);
       setLoading(true);
       try {
         const [allAccounts, allMenus, policies, menuGrants, allResources] =
@@ -86,6 +107,7 @@ const RoleAuthorizationDrawer: FC<RoleAuthorizationDrawerProps> = ({
             ),
           ]);
         if (cancelled) return;
+        setLoadedRole(role);
         setAccounts(allAccounts);
         setMenus(allMenus);
         setResources(allResources);
@@ -118,7 +140,7 @@ const RoleAuthorizationDrawer: FC<RoleAuthorizationDrawerProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [role?.id, roleCode]);
+  }, [role, roleCode]);
 
   const saveBindings = async () => {
     if (!role?.id) return;
@@ -177,10 +199,11 @@ const RoleAuthorizationDrawer: FC<RoleAuthorizationDrawerProps> = ({
       open={Boolean(role)}
       title={`角色授权：${String(role?.name ?? '')}`}
       size="min(760px, 100vw)"
+      loading={loading}
       destroyOnHidden
       onClose={onClose}
     >
-      {role && (
+      {role && role === loadedRole && (
         <Tabs
           items={[
             {
@@ -226,21 +249,29 @@ const RoleAuthorizationDrawer: FC<RoleAuthorizationDrawerProps> = ({
                   {isSuperAdmin && <p>超级管理员内置策略不可修改。</p>}
                   <Form layout="vertical">
                     <Form.Item label="允许访问的 API（按请求方法和路径区分）">
-                      <Select
-                        mode="multiple"
-                        showSearch
-                        optionFilterProp="label"
-                        loading={loading}
-                        disabled={loading || isDisabled || isSuperAdmin}
-                        value={permissionKeys}
-                        onChange={(values: string[]) =>
-                          setPermissionKeys(values)
-                        }
-                        options={resources.map((resource) => ({
-                          label: `${resource.method} ${resource.path} · ${resource.name}`,
-                          value: permissionKey(resource.method, resource.path),
-                        }))}
-                      />
+                      {!loading && (
+                        <Tree
+                          checkable
+                          selectable={false}
+                          defaultExpandAll
+                          height={420}
+                          disabled={saving || isDisabled || isSuperAdmin}
+                          checkedKeys={permissionKeys}
+                          treeData={toPermissionTree(resources)}
+                          onCheck={(checked) => {
+                            const keys = new Set(
+                              Array.isArray(checked)
+                                ? checked
+                                : checked.checked,
+                            );
+                            setPermissionKeys(
+                              resources
+                                .map((r) => permissionKey(r.method, r.path))
+                                .filter((k) => keys.has(k)),
+                            );
+                          }}
+                        />
+                      )}
                     </Form.Item>
                   </Form>
                   <Button

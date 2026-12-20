@@ -1,9 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.rate_limit import clear_login_rate_limit, enforce_login_rate_limit
-from app.database.dependencies import get_db
+from app.database.dependencies import DBSession
 from app.modules.admin_auth.schemas import RefreshRequest, TokenResponse
 from app.modules.admin_auth.service import (
     register_user,
@@ -11,8 +10,8 @@ from app.modules.admin_auth.service import (
     rotate_refresh_token,
     user_login,
 )
-from app.modules.user_auth.dependencies import get_current_user
-from app.modules.user_auth.models import UserAccount, UserProfile
+from app.modules.user_auth.dependencies import CurrentUser
+from app.modules.user_auth.models import UserProfile
 from app.modules.user_auth.schemas import (
     UserLoginRequest,
     UserProfileResponse,
@@ -29,15 +28,12 @@ profile_router = APIRouter(prefix="/app/profile", tags=["用户资料"])
     "/register",
     response_model=TokenResponse,
     summary="用户注册",
-    description=(
-        "创建用户账号并签发访问令牌和刷新令牌；"
-        "注册功能关闭时返回 403。"
-    ),
+    description=("创建用户账号并签发访问令牌和刷新令牌；注册功能关闭时返回 403。"),
 )
 async def register(
     body: UserRegisterRequest,
     request: Request,
-    session: AsyncSession = Depends(get_db),
+    session: DBSession,
 ) -> TokenResponse:
     if not request.app.state.settings.user_registration_enabled:
         raise HTTPException(status_code=403, detail="User registration is disabled")
@@ -57,15 +53,12 @@ async def register(
     "/login",
     response_model=TokenResponse,
     summary="用户登录",
-    description=(
-        "使用邮箱或手机号及密码验证身份，"
-        "成功后返回访问令牌和刷新令牌。"
-    ),
+    description=("使用邮箱或手机号及密码验证身份，成功后返回访问令牌和刷新令牌。"),
 )
 async def login(
     body: UserLoginRequest,
     request: Request,
-    session: AsyncSession = Depends(get_db),
+    session: DBSession,
 ) -> TokenResponse:
     await enforce_login_rate_limit(request, f"user:{body.identifier}")
     tokens = await user_login(session, request, body.identifier, body.password)
@@ -82,7 +75,7 @@ async def login(
 async def refresh(
     body: RefreshRequest,
     request: Request,
-    session: AsyncSession = Depends(get_db),
+    session: DBSession,
 ) -> TokenResponse:
     tokens = await rotate_refresh_token(session, request, body.refresh_token, "user")
     return TokenResponse(**tokens)
@@ -97,8 +90,8 @@ async def refresh(
 async def logout(
     request: Request,
     body: RefreshRequest,
-    session: AsyncSession = Depends(get_db),
-    user: UserAccount = Depends(get_current_user),
+    session: DBSession,
+    user: CurrentUser,
 ) -> None:
     await revoke_refresh_token(
         session,
@@ -116,7 +109,7 @@ async def logout(
     summary="获取当前用户信息",
     description="根据当前访问令牌返回已登录用户的基本信息。",
 )
-async def me(user: UserAccount = Depends(get_current_user)) -> UserResponse:
+async def me(user: CurrentUser) -> UserResponse:
     return UserResponse.model_validate(user)
 
 
@@ -127,8 +120,8 @@ async def me(user: UserAccount = Depends(get_current_user)) -> UserResponse:
     description="查询当前登录用户的资料；尚无资料记录时返回空资料对象。",
 )
 async def get_profile(
-    user: UserAccount = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    user: CurrentUser,
+    session: DBSession,
 ) -> UserProfileResponse:
     profile = await session.scalar(select(UserProfile).where(UserProfile.user_id == user.id))
     if profile is None:
@@ -140,14 +133,12 @@ async def get_profile(
     "",
     response_model=UserProfileResponse,
     summary="更新个人资料",
-    description=(
-        "按请求中提供的字段更新当前登录用户的资料，不传字段保持原值。"
-    ),
+    description=("按请求中提供的字段更新当前登录用户的资料，不传字段保持原值。"),
 )
 async def update_profile(
     body: UserProfileUpdate,
-    user: UserAccount = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    user: CurrentUser,
+    session: DBSession,
 ) -> UserProfileResponse:
     profile = await session.scalar(
         select(UserProfile).where(UserProfile.user_id == user.id).with_for_update()

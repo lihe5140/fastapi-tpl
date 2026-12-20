@@ -51,7 +51,7 @@ uv venv --managed-python
 - 管理后台菜单维护和当前管理员动态菜单：`/api/v1/admin/menus`；`GET /api/v1/admin/menus/current` 返回 ProLayout 菜单树
 - 用户邮箱/手机号密码注册、登录、刷新、退出、当前账号：`/api/v1/app/auth/*`
 - 用户本人资料读取和更新：`/api/v1/app/profile`
-- 管理员角色、Casbin `g` 角色绑定、`p` API/菜单权限及代码权限资源清单：`/api/v1/admin/*`
+- 管理员角色、Casbin `g` 角色绑定、`p` API/菜单权限及数据库中的 API 权限资源目录（`./run.sh sync-resources` 同步）：`/api/v1/admin/*`
 - 管理员账号创建/启停/软删除、登录日志和操作审计查询：`/api/v1/admin/accounts`、`/api/v1/admin/logs/*`
 - 两套独立 JWT 签发配置和 Refresh Token 表；Refresh Token 轮换、重放检测和登录审计
 - Casbin 策略版本写入 MySQL，Redis Pub/Sub 快速通知，多实例定期从 MySQL 校准

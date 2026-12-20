@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import hash_password
 from app.core.time import utcnow
-from app.database.dependencies import get_db
+from app.database.dependencies import DBSession
 from app.modules.admin_account.schemas import (
     AdminAccountPage,
     AdminAccountResponse,
@@ -71,7 +71,9 @@ async def _ensure_another_super_admin(session: AsyncSession, account_id: int) ->
         )
     )
     if not count:
-        raise HTTPException(status_code=409, detail="At least one active super administrator is required")
+        raise HTTPException(
+            status_code=409, detail="At least one active super administrator is required"
+        )
 
 
 async def _notify_policy_change(request: Request) -> None:
@@ -92,12 +94,12 @@ async def _notify_policy_change(request: Request) -> None:
     description="按管理员 ID 倒序返回未删除的账号，包含启用和禁用状态。",
 )
 async def list_accounts(
+    session: DBSession,
+    _admin: Annotated[
+        AdminAccount, Depends(require_admin_permission("system.account.list", "管理员账号"))
+    ],
     page: int = Query(default=1, ge=1, description="页码，从 1 开始"),
-    page_size: int = Query(
-        default=20, ge=1, le=100, description="每页记录数，范围为 1 到 100"
-    ),
-    session: AsyncSession = Depends(get_db),
-    _admin: AdminAccount = Depends(require_admin_permission()),
+    page_size: int = Query(default=20, ge=1, le=100, description="每页记录数，范围为 1 到 100"),
 ) -> AdminAccountPage:
     filters = [AdminAccount.deleted_at.is_(None)]
     total = await session.scalar(select(func.count()).select_from(AdminAccount).where(*filters))
@@ -128,8 +130,10 @@ async def list_accounts(
 async def create_account(
     body: AdminCreate,
     request: Request,
-    session: AsyncSession = Depends(get_db),
-    actor: AdminAccount = Depends(require_admin_permission()),
+    session: DBSession,
+    actor: Annotated[
+        AdminAccount, Depends(require_admin_permission("system.account.create", "管理员账号"))
+    ],
 ) -> AdminAccountResponse:
     account = AdminAccount(
         username=body.username.strip(),
@@ -164,16 +168,16 @@ async def create_account(
     "/{account_id}/status",
     response_model=AdminAccountResponse,
     summary="启用或禁用管理员账号",
-    description=(
-        "更新管理员账号状态；禁用账号时会撤销该账号现有的刷新令牌。"
-    ),
+    description=("更新管理员账号状态；禁用账号时会撤销该账号现有的刷新令牌。"),
 )
 async def update_account_status(
     account_id: int,
     body: AdminStatusUpdate,
     request: Request,
-    session: AsyncSession = Depends(get_db),
-    actor: AdminAccount = Depends(require_admin_permission()),
+    session: DBSession,
+    actor: Annotated[
+        AdminAccount, Depends(require_admin_permission("system.account.status", "管理员账号"))
+    ],
 ) -> AdminAccountResponse:
     account = await session.get(AdminAccount, account_id, with_for_update=True)
     if account is None or account.deleted_at is not None:
@@ -200,16 +204,15 @@ async def update_account_status(
     "/{account_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="删除管理员账号",
-    description=(
-        "软删除管理员并撤销刷新令牌；"
-        "不可删除当前账号或唯一的超级管理员。"
-    ),
+    description=("软删除管理员并撤销刷新令牌；不可删除当前账号或唯一的超级管理员。"),
 )
 async def delete_account(
     account_id: int,
     request: Request,
-    session: AsyncSession = Depends(get_db),
-    actor: AdminAccount = Depends(require_admin_permission()),
+    session: DBSession,
+    actor: Annotated[
+        AdminAccount, Depends(require_admin_permission("system.account.delete", "管理员账号"))
+    ],
 ) -> None:
     account = await session.get(AdminAccount, account_id, with_for_update=True)
     if account is None or account.deleted_at is not None:
@@ -264,8 +267,11 @@ async def reset_password(
     account_id: int,
     body: NewPassword,
     request: Request,
-    admin: Annotated[AdminAccount, Depends(require_admin_permission())],
-    session: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[
+        AdminAccount,
+        Depends(require_admin_permission("system.account.reset_password", "管理员账号")),
+    ],
+    session: DBSession,
 ) -> None:
     account = await _session_target(session, admin, account_id)
     account.password_hash = hash_password(body.new_password)
@@ -291,8 +297,11 @@ async def reset_password(
 async def revoke_sessions(
     account_id: int,
     request: Request,
-    admin: Annotated[AdminAccount, Depends(require_admin_permission())],
-    session: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[
+        AdminAccount,
+        Depends(require_admin_permission("system.account.revoke_sessions", "管理员账号")),
+    ],
+    session: DBSession,
 ) -> None:
     account = await _session_target(session, admin, account_id)
     await revoke_admin_sessions(session, account)
