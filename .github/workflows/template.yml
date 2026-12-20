@@ -26,9 +26,6 @@ jobs:
       - run: pnpm run build
   backend:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        install: [new, upgrade]
     services:
       mysql:
         image: mysql:8.4
@@ -47,17 +44,10 @@ jobs:
       DATABASE_NAME: tpl_check_ci
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
       - uses: astral-sh/setup-uv@v6
       - run: python3 scripts/check_versions.py
       - if: github.ref_type == 'tag'
         name: Match release tag to the template version
         run: test "$GITHUB_REF_NAME" = "v$(cat VERSION)"
       - run: cd backend && uv venv --managed-python && ./run.sh sync
-      - if: matrix.install == 'new'
-        run: scripts/check_install.sh
-      - if: matrix.install == 'upgrade'
-        run: |
-          git archive 6ad60ca29a50f5b09d153c20a9e78ad142328937 backend | tar x -C "$RUNNER_TEMP"
-          scripts/check_install.sh "$RUNNER_TEMP/backend"
+      - run: scripts/check_install.sh

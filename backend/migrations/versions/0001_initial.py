@@ -1,9 +1,8 @@
-"""Create initial application schema.
+"""Initialize the template database schema."""
 
-Revision ID: 0001_initial
-Revises: None
-"""
+import sqlalchemy as sa
 from alembic import op
+from sqlalchemy.dialects import mysql
 
 revision = "0001_initial"
 down_revision = None
@@ -12,31 +11,479 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.execute('\nCREATE TABLE admin_account (\n\tid BIGINT NOT NULL AUTO_INCREMENT, \n\tusername VARCHAR(64) NOT NULL, \n\tpassword_hash VARCHAR(255) NOT NULL, \n\temail VARCHAR(128), \n\tmobile VARCHAR(32), \n\tstatus VARCHAR(16) NOT NULL, \n\tpassword_changed_at DATETIME, \n\tlast_login_at DATETIME, \n\tlast_login_ip VARCHAR(45), \n\tfailed_login_count INTEGER NOT NULL, \n\tlocked_until DATETIME, \n\tcreated_at DATETIME NOT NULL, \n\tupdated_at DATETIME NOT NULL, \n\tdeleted_at DATETIME, \n\tCONSTRAINT pk_admin_account PRIMARY KEY (id), \n\tCONSTRAINT uq_admin_account_username UNIQUE (username)\n)\n\n')
-    op.execute('\nCREATE TABLE admin_menu (\n\tid BIGINT NOT NULL AUTO_INCREMENT, \n\tparent_id BIGINT, \n\tname VARCHAR(64) NOT NULL, \n\tpath VARCHAR(255), \n\tcomponent VARCHAR(255), \n\tpermission_path VARCHAR(255), \n\tpermission_method VARCHAR(16), \n\tsort_order INTEGER NOT NULL, \n\tstatus VARCHAR(16) NOT NULL, \n\tcreated_at DATETIME NOT NULL, \n\tupdated_at DATETIME NOT NULL, \n\tCONSTRAINT pk_admin_menu PRIMARY KEY (id), \n\tCONSTRAINT fk_admin_menu_parent_id_admin_menu FOREIGN KEY(parent_id) REFERENCES admin_menu (id) ON DELETE SET NULL\n)\n\n')
-    op.execute('CREATE INDEX ix_admin_menu_parent_sort ON admin_menu (parent_id, sort_order)')
-    op.execute('\nCREATE TABLE admin_role (\n\tid BIGINT NOT NULL AUTO_INCREMENT, \n\tname VARCHAR(64) NOT NULL, \n\tcode VARCHAR(64) NOT NULL, \n\tstatus VARCHAR(16) NOT NULL, \n\tcreated_at DATETIME NOT NULL, \n\tupdated_at DATETIME NOT NULL, \n\tCONSTRAINT pk_admin_role PRIMARY KEY (id), \n\tCONSTRAINT uq_admin_role_code UNIQUE (code)\n)\n\n')
-    op.execute('\nCREATE TABLE casbin_rule (\n\tid INTEGER NOT NULL AUTO_INCREMENT, \n\tptype VARCHAR(16) COLLATE ascii_bin NOT NULL, \n\tv0 VARCHAR(255) COLLATE ascii_bin NOT NULL, \n\tv1 VARCHAR(255) COLLATE ascii_bin NOT NULL, \n\tv2 VARCHAR(255) COLLATE ascii_bin NOT NULL, \n\tv3 VARCHAR(255) COLLATE ascii_bin NOT NULL, \n\tv4 VARCHAR(255) COLLATE ascii_bin NOT NULL, \n\tv5 VARCHAR(255) COLLATE ascii_bin NOT NULL, \n\tCONSTRAINT pk_casbin_rule PRIMARY KEY (id), \n\tCONSTRAINT uq_casbin_rule UNIQUE (ptype, v0, v1, v2, v3, v4, v5)\n)\n\n')
-    op.execute('CREATE INDEX ix_casbin_rule_ptype_v0 ON casbin_rule (ptype, v0)')
-    op.execute('\nCREATE TABLE policy_revision (\n\tid INTEGER NOT NULL AUTO_INCREMENT, \n\tversion BIGINT NOT NULL, \n\tupdated_at DATETIME NOT NULL, \n\tCONSTRAINT pk_policy_revision PRIMARY KEY (id)\n)\n\n')
-    op.execute('\nCREATE TABLE sys_login_log (\n\tid BIGINT NOT NULL AUTO_INCREMENT, \n\taccount_type VARCHAR(16) NOT NULL, \n\taccount_id BIGINT, \n\tusername VARCHAR(191) NOT NULL, \n\tlogin_type VARCHAR(32) NOT NULL, \n\tevent_type VARCHAR(32) NOT NULL, \n\tstatus VARCHAR(16) NOT NULL, \n\tfail_reason VARCHAR(255), \n\tip VARCHAR(45), \n\tuser_agent VARCHAR(512), \n\tcreated_at DATETIME NOT NULL, \n\tCONSTRAINT pk_sys_login_log PRIMARY KEY (id)\n)\n\n')
-    op.execute('CREATE INDEX ix_sys_login_account_created ON sys_login_log (account_type, account_id, created_at)')
-    op.execute('CREATE INDEX ix_sys_login_created_at ON sys_login_log (created_at)')
-    op.execute('\nCREATE TABLE sys_operation_log (\n\tid BIGINT NOT NULL AUTO_INCREMENT, \n\taccount_type VARCHAR(16) NOT NULL, \n\taccount_id BIGINT NOT NULL, \n\tusername VARCHAR(64) NOT NULL, \n\tmodule VARCHAR(64) NOT NULL, \n\toperation VARCHAR(64) NOT NULL, \n\tdescription VARCHAR(255), \n\trequest_method VARCHAR(16) NOT NULL, \n\trequest_path VARCHAR(512) NOT NULL, \n\trequest_params JSON, \n\tresponse_status INTEGER NOT NULL, \n\tip VARCHAR(45), \n\tuser_agent VARCHAR(512), \n\tduration_ms INTEGER NOT NULL, \n\tresult VARCHAR(16) NOT NULL, \n\terror_message TEXT, \n\tcreated_at DATETIME NOT NULL, \n\tCONSTRAINT pk_sys_operation_log PRIMARY KEY (id)\n)\n\n')
-    op.execute('CREATE INDEX ix_sys_operation_account_created ON sys_operation_log (account_type, account_id, created_at)')
-    op.execute('CREATE INDEX ix_sys_operation_created_at ON sys_operation_log (created_at)')
-    op.execute('\nCREATE TABLE user_account (\n\tid BIGINT NOT NULL AUTO_INCREMENT, \n\tmobile VARCHAR(32), \n\temail VARCHAR(128), \n\tstatus VARCHAR(16) NOT NULL, \n\tregistered_at DATETIME NOT NULL, \n\tlast_login_at DATETIME, \n\tlast_login_ip VARCHAR(45), \n\tcreated_at DATETIME NOT NULL, \n\tupdated_at DATETIME NOT NULL, \n\tdeleted_at DATETIME, \n\tCONSTRAINT pk_user_account PRIMARY KEY (id), \n\tCONSTRAINT uq_user_account_mobile UNIQUE (mobile), \n\tCONSTRAINT uq_user_account_email UNIQUE (email)\n)\n\n')
-    op.execute('\nCREATE TABLE admin_profile (\n\tid BIGINT NOT NULL AUTO_INCREMENT, \n\tadmin_id BIGINT NOT NULL, \n\treal_name VARCHAR(64), \n\tdepartment_id BIGINT, \n\tposition VARCHAR(64), \n\tavatar VARCHAR(512), \n\tcreated_at DATETIME NOT NULL, \n\tupdated_at DATETIME NOT NULL, \n\tCONSTRAINT pk_admin_profile PRIMARY KEY (id), \n\tCONSTRAINT uq_admin_profile_admin_id UNIQUE (admin_id), \n\tCONSTRAINT fk_admin_profile_admin_id_admin_account FOREIGN KEY(admin_id) REFERENCES admin_account (id) ON DELETE CASCADE\n)\n\n')
-    op.execute('\nCREATE TABLE admin_refresh_token (\n\tid BIGINT NOT NULL AUTO_INCREMENT, \n\taccount_id BIGINT NOT NULL, \n\ttoken_hash VARCHAR(64) NOT NULL, \n\ttoken_family VARCHAR(36) NOT NULL, \n\texpires_at DATETIME NOT NULL, \n\trevoked_at DATETIME, \n\treplaced_by_id BIGINT, \n\tcreated_at DATETIME NOT NULL, \n\tcreated_ip VARCHAR(45), \n\tuser_agent VARCHAR(512), \n\tCONSTRAINT pk_admin_refresh_token PRIMARY KEY (id), \n\tCONSTRAINT uq_admin_refresh_token_hash UNIQUE (token_hash), \n\tCONSTRAINT fk_admin_refresh_token_account_id_admin_account FOREIGN KEY(account_id) REFERENCES admin_account (id) ON DELETE CASCADE, \n\tCONSTRAINT fk_admin_refresh_token_replaced_by_id_admin_refresh_token FOREIGN KEY(replaced_by_id) REFERENCES admin_refresh_token (id) ON DELETE SET NULL\n)\n\n')
-    op.execute('CREATE INDEX ix_admin_refresh_account_family ON admin_refresh_token (account_id, token_family)')
-    op.execute('\nCREATE TABLE user_auth_identity (\n\tid BIGINT NOT NULL AUTO_INCREMENT, \n\tuser_id BIGINT NOT NULL, \n\tidentity_type VARCHAR(32) NOT NULL, \n\tidentifier VARCHAR(191) NOT NULL, \n\tcredential_hash VARCHAR(255), \n\tprovider VARCHAR(32), \n\tcreated_at DATETIME NOT NULL, \n\tupdated_at DATETIME NOT NULL, \n\tCONSTRAINT pk_user_auth_identity PRIMARY KEY (id), \n\tCONSTRAINT uq_user_auth_identity_type_identifier UNIQUE (identity_type, identifier), \n\tCONSTRAINT fk_user_auth_identity_user_id_user_account FOREIGN KEY(user_id) REFERENCES user_account (id) ON DELETE CASCADE\n)\n\n')
-    op.execute('CREATE INDEX ix_user_auth_identity_user_id ON user_auth_identity (user_id)')
-    op.execute('\nCREATE TABLE user_profile (\n\tid BIGINT NOT NULL AUTO_INCREMENT, \n\tuser_id BIGINT NOT NULL, \n\tnickname VARCHAR(64), \n\tavatar VARCHAR(512), \n\tgender INTEGER, \n\tbirthday DATE, \n\tsignature VARCHAR(255), \n\tcreated_at DATETIME NOT NULL, \n\tupdated_at DATETIME NOT NULL, \n\tCONSTRAINT pk_user_profile PRIMARY KEY (id), \n\tCONSTRAINT uq_user_profile_user_id UNIQUE (user_id), \n\tCONSTRAINT fk_user_profile_user_id_user_account FOREIGN KEY(user_id) REFERENCES user_account (id) ON DELETE CASCADE\n)\n\n')
-    op.execute('\nCREATE TABLE user_refresh_token (\n\tid BIGINT NOT NULL AUTO_INCREMENT, \n\taccount_id BIGINT NOT NULL, \n\ttoken_hash VARCHAR(64) NOT NULL, \n\ttoken_family VARCHAR(36) NOT NULL, \n\texpires_at DATETIME NOT NULL, \n\trevoked_at DATETIME, \n\treplaced_by_id BIGINT, \n\tcreated_at DATETIME NOT NULL, \n\tcreated_ip VARCHAR(45), \n\tuser_agent VARCHAR(512), \n\tCONSTRAINT pk_user_refresh_token PRIMARY KEY (id), \n\tCONSTRAINT uq_user_refresh_token_hash UNIQUE (token_hash), \n\tCONSTRAINT fk_user_refresh_token_account_id_user_account FOREIGN KEY(account_id) REFERENCES user_account (id) ON DELETE CASCADE, \n\tCONSTRAINT fk_user_refresh_token_replaced_by_id_user_refresh_token FOREIGN KEY(replaced_by_id) REFERENCES user_refresh_token (id) ON DELETE SET NULL\n)\n\n')
-    op.execute('CREATE INDEX ix_user_refresh_account_family ON user_refresh_token (account_id, token_family)')
+    op.create_table(
+        "admin_account",
+        sa.Column(
+            "id", sa.BigInteger(), autoincrement=True, nullable=False, comment="管理员主键 ID"
+        ),
+        sa.Column("username", sa.String(length=64), nullable=False, comment="管理员登录名"),
+        sa.Column(
+            "password_hash", sa.String(length=255), nullable=False, comment="管理员密码哈希值"
+        ),
+        sa.Column("email", sa.String(length=128), nullable=True, comment="管理员邮箱"),
+        sa.Column("mobile", sa.String(length=32), nullable=True, comment="管理员手机号"),
+        sa.Column(
+            "status",
+            sa.String(length=16),
+            nullable=False,
+            comment="账号状态：active 启用，disabled 禁用",
+        ),
+        sa.Column(
+            "session_version",
+            sa.Integer(),
+            server_default="0",
+            nullable=False,
+            comment="管理员会话版本",
+        ),
+        sa.Column(
+            "must_change_password",
+            sa.Boolean(),
+            server_default="0",
+            nullable=False,
+            comment="下次登录必须更改密码",
+        ),
+        sa.Column(
+            "password_changed_at", sa.DateTime(), nullable=True, comment="最近一次修改密码的时间"
+        ),
+        sa.Column("last_login_at", sa.DateTime(), nullable=True, comment="最近一次登录时间"),
+        sa.Column(
+            "last_login_ip", sa.String(length=45), nullable=True, comment="最近一次登录 IP 地址"
+        ),
+        sa.Column("failed_login_count", sa.Integer(), nullable=False, comment="连续登录失败次数"),
+        sa.Column("locked_until", sa.DateTime(), nullable=True, comment="账号锁定截止时间"),
+        sa.Column("created_at", sa.DateTime(), nullable=False, comment="账号创建时间"),
+        sa.Column("updated_at", sa.DateTime(), nullable=False, comment="账号最后更新时间"),
+        sa.Column("deleted_at", sa.DateTime(), nullable=True, comment="软删除时间；为空表示未删除"),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_admin_account")),
+        sa.UniqueConstraint("username", name="uq_admin_account_username"),
+        comment="后台管理员账号",
+    )
+    op.create_table(
+        "admin_menu",
+        sa.Column("id", sa.BigInteger(), autoincrement=True, nullable=False, comment="菜单主键 ID"),
+        sa.Column(
+            "parent_id", sa.BigInteger(), nullable=True, comment="父级菜单 ID；为空表示顶级菜单"
+        ),
+        sa.Column(
+            "code",
+            sa.String(length=64, collation="ascii_bin"),
+            nullable=False,
+            comment="菜单编码，用于匹配静态路由和 Casbin 菜单权限",
+        ),
+        sa.Column("name", sa.String(length=64), nullable=False, comment="菜单名称"),
+        sa.Column("path", sa.String(length=255), nullable=True, comment="前端路由路径"),
+        sa.Column("icon", sa.String(length=100), nullable=True, comment="Ant Design 图标名称"),
+        sa.Column(
+            "menu_type",
+            sa.String(length=16),
+            server_default=sa.text("'menu'"),
+            nullable=False,
+            comment="菜单类型：catalog 目录，menu 页面菜单，link 外部链接",
+        ),
+        sa.Column(
+            "is_visible",
+            sa.Boolean(),
+            server_default=sa.text("1"),
+            nullable=False,
+            comment="是否在动态菜单中显示",
+        ),
+        sa.Column("external_url", sa.String(length=512), nullable=True, comment="外部链接地址"),
+        sa.Column(
+            "target", sa.String(length=16), nullable=True, comment="链接打开方式，例如 _blank"
+        ),
+        sa.Column(
+            "hide_children_in_menu",
+            sa.Boolean(),
+            server_default=sa.text("0"),
+            nullable=False,
+            comment="是否在 ProLayout 菜单中隐藏子菜单",
+        ),
+        sa.Column(
+            "flat_menu",
+            sa.Boolean(),
+            server_default=sa.text("0"),
+            nullable=False,
+            comment="是否隐藏当前项并将子菜单提升到同级",
+        ),
+        sa.Column(
+            "hide_in_breadcrumb",
+            sa.Boolean(),
+            server_default=sa.text("0"),
+            nullable=False,
+            comment="是否在面包屑中隐藏",
+        ),
+        sa.Column("component", sa.String(length=255), nullable=True, comment="前端页面组件路径"),
+        sa.Column(
+            "permission_path", sa.String(length=255), nullable=True, comment="关联的 API 权限路径"
+        ),
+        sa.Column(
+            "permission_method", sa.String(length=16), nullable=True, comment="关联的 API HTTP 方法"
+        ),
+        sa.Column(
+            "sort_order", sa.Integer(), nullable=False, comment="同级菜单排序值，值越小越靠前"
+        ),
+        sa.Column(
+            "status",
+            sa.String(length=16),
+            nullable=False,
+            comment="菜单状态：active 启用，disabled 禁用",
+        ),
+        sa.Column("created_at", sa.DateTime(), nullable=False, comment="创建时间"),
+        sa.Column("updated_at", sa.DateTime(), nullable=False, comment="最后更新时间"),
+        sa.ForeignKeyConstraint(
+            ["parent_id"],
+            ["admin_menu.id"],
+            name=op.f("fk_admin_menu_parent_id_admin_menu"),
+            ondelete="SET NULL",
+        ),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_admin_menu")),
+        sa.UniqueConstraint("code", name="uq_admin_menu_code"),
+        comment="后台菜单",
+    )
+    op.create_index(
+        "ix_admin_menu_parent_sort", "admin_menu", ["parent_id", "sort_order"], unique=False
+    )
+    op.create_table(
+        "admin_role",
+        sa.Column("id", sa.BigInteger(), autoincrement=True, nullable=False, comment="角色主键 ID"),
+        sa.Column("name", sa.String(length=64), nullable=False, comment="角色显示名称"),
+        sa.Column("code", sa.String(length=64), nullable=False, comment="角色唯一编码"),
+        sa.Column(
+            "status",
+            sa.String(length=16),
+            nullable=False,
+            comment="角色状态：active 启用，disabled 禁用",
+        ),
+        sa.Column("created_at", sa.DateTime(), nullable=False, comment="角色创建时间"),
+        sa.Column("updated_at", sa.DateTime(), nullable=False, comment="角色最后更新时间"),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_admin_role")),
+        sa.UniqueConstraint("code", name="uq_admin_role_code"),
+        comment="后台管理员角色",
+    )
+    op.create_table(
+        "asset",
+        sa.Column("id", sa.BigInteger(), nullable=False, comment="资产 ID"),
+        sa.Column("name", sa.String(length=100), nullable=False, comment="资产名称"),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_asset")),
+        comment="企业资产登记",
+    )
+    op.create_table(
+        "casbin_rule",
+        sa.Column(
+            "id", sa.Integer(), autoincrement=True, nullable=False, comment="策略规则主键 ID"
+        ),
+        sa.Column(
+            "ptype",
+            sa.String(length=16, collation="ascii_bin"),
+            nullable=False,
+            comment="Casbin 规则类型：p 表示权限策略，g 表示角色关系",
+        ),
+        sa.Column(
+            "v0",
+            sa.String(length=255, collation="ascii_bin"),
+            nullable=False,
+            comment="规则字段 v0：策略主体或角色成员",
+        ),
+        sa.Column(
+            "v1",
+            sa.String(length=255, collation="ascii_bin"),
+            nullable=False,
+            comment="规则字段 v1：策略资源或目标角色",
+        ),
+        sa.Column(
+            "v2",
+            sa.String(length=255, collation="ascii_bin"),
+            nullable=False,
+            comment="规则字段 v2：策略操作",
+        ),
+        sa.Column(
+            "v3",
+            sa.String(length=255, collation="ascii_bin"),
+            nullable=False,
+            comment="规则扩展字段 v3",
+        ),
+        sa.Column(
+            "v4",
+            sa.String(length=255, collation="ascii_bin"),
+            nullable=False,
+            comment="规则扩展字段 v4",
+        ),
+        sa.Column(
+            "v5",
+            sa.String(length=255, collation="ascii_bin"),
+            nullable=False,
+            comment="规则扩展字段 v5",
+        ),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_casbin_rule")),
+        sa.UniqueConstraint("ptype", "v0", "v1", "v2", "v3", "v4", "v5", name="uq_casbin_rule"),
+        comment="Casbin 权限策略规则",
+    )
+    op.create_index("ix_casbin_rule_ptype_v0", "casbin_rule", ["ptype", "v0"], unique=False)
+    op.create_table(
+        "policy_revision",
+        sa.Column("id", sa.Integer(), nullable=False, comment="版本记录主键 ID"),
+        sa.Column("version", sa.BigInteger(), nullable=False, comment="当前策略版本号"),
+        sa.Column("updated_at", sa.DateTime(), nullable=False, comment="策略版本最后更新时间"),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_policy_revision")),
+        comment="Casbin 权限策略版本",
+    )
+    op.create_table(
+        "sys_login_log",
+        sa.Column(
+            "id", sa.BigInteger(), autoincrement=True, nullable=False, comment="登录日志主键 ID"
+        ),
+        sa.Column(
+            "account_type",
+            sa.String(length=16),
+            nullable=False,
+            comment="账号类型：admin 管理员，user 用户",
+        ),
+        sa.Column("account_id", sa.BigInteger(), nullable=True, comment="关联账号 ID"),
+        sa.Column(
+            "username", sa.String(length=191), nullable=False, comment="登录时使用的账号标识"
+        ),
+        sa.Column("login_type", sa.String(length=32), nullable=False, comment="登录方式"),
+        sa.Column("event_type", sa.String(length=32), nullable=False, comment="登录事件类型"),
+        sa.Column("status", sa.String(length=16), nullable=False, comment="登录结果状态"),
+        sa.Column("fail_reason", sa.String(length=255), nullable=True, comment="登录失败原因"),
+        sa.Column("ip", sa.String(length=45), nullable=True, comment="客户端 IP 地址"),
+        sa.Column("user_agent", sa.String(length=512), nullable=True, comment="客户端 User-Agent"),
+        sa.Column("created_at", sa.DateTime(), nullable=False, comment="登录事件发生时间"),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_sys_login_log")),
+        comment="登录审计日志",
+    )
+    op.create_index(
+        "ix_sys_login_account_created",
+        "sys_login_log",
+        ["account_type", "account_id", "created_at"],
+        unique=False,
+    )
+    op.create_index("ix_sys_login_created_at", "sys_login_log", ["created_at"], unique=False)
+    op.create_table(
+        "sys_operation_log",
+        sa.Column(
+            "id", sa.BigInteger(), autoincrement=True, nullable=False, comment="操作日志主键 ID"
+        ),
+        sa.Column(
+            "account_type",
+            sa.String(length=16),
+            nullable=False,
+            comment="操作账号类型：admin 管理员，user 用户",
+        ),
+        sa.Column("account_id", sa.BigInteger(), nullable=False, comment="操作账号 ID"),
+        sa.Column("username", sa.String(length=64), nullable=False, comment="操作账号名称"),
+        sa.Column("module", sa.String(length=64), nullable=False, comment="业务模块名称"),
+        sa.Column("operation", sa.String(length=64), nullable=False, comment="操作类型"),
+        sa.Column("description", sa.String(length=255), nullable=True, comment="操作说明"),
+        sa.Column("request_method", sa.String(length=16), nullable=False, comment="HTTP 请求方法"),
+        sa.Column("request_path", sa.String(length=512), nullable=False, comment="HTTP 请求路径"),
+        sa.Column("request_params", mysql.JSON(), nullable=True, comment="请求参数摘要"),
+        sa.Column("response_status", sa.Integer(), nullable=False, comment="HTTP 响应状态码"),
+        sa.Column("ip", sa.String(length=45), nullable=True, comment="客户端 IP 地址"),
+        sa.Column("user_agent", sa.String(length=512), nullable=True, comment="客户端 User-Agent"),
+        sa.Column("duration_ms", sa.Integer(), nullable=False, comment="请求处理耗时，单位毫秒"),
+        sa.Column("result", sa.String(length=16), nullable=False, comment="操作结果"),
+        sa.Column("error_message", sa.Text(), nullable=True, comment="错误信息"),
+        sa.Column("created_at", sa.DateTime(), nullable=False, comment="操作发生时间"),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_sys_operation_log")),
+        comment="后台操作审计日志",
+    )
+    op.create_index(
+        "ix_sys_operation_account_created",
+        "sys_operation_log",
+        ["account_type", "account_id", "created_at"],
+        unique=False,
+    )
+    op.create_index(
+        "ix_sys_operation_created_at", "sys_operation_log", ["created_at"], unique=False
+    )
+    op.create_table(
+        "user_account",
+        sa.Column("id", sa.BigInteger(), autoincrement=True, nullable=False, comment="用户主键 ID"),
+        sa.Column("mobile", sa.String(length=32), nullable=True, comment="用户手机号"),
+        sa.Column("email", sa.String(length=128), nullable=True, comment="用户邮箱"),
+        sa.Column(
+            "status",
+            sa.String(length=16),
+            nullable=False,
+            comment="账号状态：active 启用，disabled 禁用",
+        ),
+        sa.Column("registered_at", sa.DateTime(), nullable=False, comment="用户注册时间"),
+        sa.Column("last_login_at", sa.DateTime(), nullable=True, comment="最近一次登录时间"),
+        sa.Column(
+            "last_login_ip", sa.String(length=45), nullable=True, comment="最近一次登录 IP 地址"
+        ),
+        sa.Column("created_at", sa.DateTime(), nullable=False, comment="账号创建时间"),
+        sa.Column("updated_at", sa.DateTime(), nullable=False, comment="账号最后更新时间"),
+        sa.Column("deleted_at", sa.DateTime(), nullable=True, comment="软删除时间；为空表示未删除"),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_user_account")),
+        sa.UniqueConstraint("email", name="uq_user_account_email"),
+        sa.UniqueConstraint("mobile", name="uq_user_account_mobile"),
+        comment="用户账号",
+    )
+    op.create_table(
+        "admin_profile",
+        sa.Column("id", sa.BigInteger(), autoincrement=True, nullable=False, comment="资料主键 ID"),
+        sa.Column("admin_id", sa.BigInteger(), nullable=False, comment="关联的管理员账号 ID"),
+        sa.Column("real_name", sa.String(length=64), nullable=True, comment="管理员真实姓名"),
+        sa.Column("department_id", sa.BigInteger(), nullable=True, comment="部门 ID，预留字段"),
+        sa.Column("position", sa.String(length=64), nullable=True, comment="管理员岗位"),
+        sa.Column("avatar", sa.String(length=512), nullable=True, comment="管理员头像地址"),
+        sa.Column("created_at", sa.DateTime(), nullable=False, comment="资料创建时间"),
+        sa.Column("updated_at", sa.DateTime(), nullable=False, comment="资料最后更新时间"),
+        sa.ForeignKeyConstraint(
+            ["admin_id"],
+            ["admin_account.id"],
+            name=op.f("fk_admin_profile_admin_id_admin_account"),
+            ondelete="CASCADE",
+        ),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_admin_profile")),
+        sa.UniqueConstraint("admin_id", name="uq_admin_profile_admin_id"),
+        comment="后台管理员资料",
+    )
+    op.create_table(
+        "admin_refresh_token",
+        sa.Column(
+            "id", sa.BigInteger(), autoincrement=True, nullable=False, comment="令牌记录主键 ID"
+        ),
+        sa.Column("account_id", sa.BigInteger(), nullable=False, comment="所属管理员账号 ID"),
+        sa.Column("token_hash", sa.String(length=64), nullable=False, comment="刷新令牌哈希值"),
+        sa.Column("token_family", sa.String(length=36), nullable=False, comment="令牌轮换族 ID"),
+        sa.Column("expires_at", sa.DateTime(), nullable=False, comment="令牌过期时间"),
+        sa.Column("revoked_at", sa.DateTime(), nullable=True, comment="令牌撤销时间"),
+        sa.Column("replaced_by_id", sa.BigInteger(), nullable=True, comment="轮换后新令牌记录 ID"),
+        sa.Column("created_at", sa.DateTime(), nullable=False, comment="令牌创建时间"),
+        sa.Column(
+            "created_ip", sa.String(length=45), nullable=True, comment="创建令牌时的客户端 IP"
+        ),
+        sa.Column(
+            "user_agent",
+            sa.String(length=512),
+            nullable=True,
+            comment="创建令牌时的客户端 User-Agent",
+        ),
+        sa.ForeignKeyConstraint(
+            ["account_id"],
+            ["admin_account.id"],
+            name=op.f("fk_admin_refresh_token_account_id_admin_account"),
+            ondelete="CASCADE",
+        ),
+        sa.ForeignKeyConstraint(
+            ["replaced_by_id"],
+            ["admin_refresh_token.id"],
+            name=op.f("fk_admin_refresh_token_replaced_by_id_admin_refresh_token"),
+            ondelete="SET NULL",
+        ),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_admin_refresh_token")),
+        sa.UniqueConstraint("token_hash", name="uq_admin_refresh_token_hash"),
+        comment="后台管理员刷新令牌",
+    )
+    op.create_index(
+        "ix_admin_refresh_account_family",
+        "admin_refresh_token",
+        ["account_id", "token_family"],
+        unique=False,
+    )
+    op.create_table(
+        "user_auth_identity",
+        sa.Column(
+            "id", sa.BigInteger(), autoincrement=True, nullable=False, comment="身份记录主键 ID"
+        ),
+        sa.Column("user_id", sa.BigInteger(), nullable=False, comment="所属用户账号 ID"),
+        sa.Column(
+            "identity_type",
+            sa.String(length=32),
+            nullable=False,
+            comment="身份类型，例如邮箱、手机号",
+        ),
+        sa.Column("identifier", sa.String(length=191), nullable=False, comment="登录标识值"),
+        sa.Column(
+            "credential_hash", sa.String(length=255), nullable=True, comment="身份凭据哈希值"
+        ),
+        sa.Column("provider", sa.String(length=32), nullable=True, comment="身份认证提供方"),
+        sa.Column("created_at", sa.DateTime(), nullable=False, comment="身份记录创建时间"),
+        sa.Column("updated_at", sa.DateTime(), nullable=False, comment="身份记录最后更新时间"),
+        sa.ForeignKeyConstraint(
+            ["user_id"],
+            ["user_account.id"],
+            name=op.f("fk_user_auth_identity_user_id_user_account"),
+            ondelete="CASCADE",
+        ),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_user_auth_identity")),
+        sa.UniqueConstraint(
+            "identity_type", "identifier", name="uq_user_auth_identity_type_identifier"
+        ),
+        comment="用户登录身份凭据",
+    )
+    op.create_index(
+        "ix_user_auth_identity_user_id", "user_auth_identity", ["user_id"], unique=False
+    )
+    op.create_table(
+        "user_profile",
+        sa.Column("id", sa.BigInteger(), autoincrement=True, nullable=False, comment="资料主键 ID"),
+        sa.Column("user_id", sa.BigInteger(), nullable=False, comment="所属用户账号 ID"),
+        sa.Column("nickname", sa.String(length=64), nullable=True, comment="用户昵称"),
+        sa.Column("avatar", sa.String(length=512), nullable=True, comment="用户头像地址"),
+        sa.Column("gender", sa.Integer(), nullable=True, comment="用户性别编码"),
+        sa.Column("birthday", sa.Date(), nullable=True, comment="用户出生日期"),
+        sa.Column("signature", sa.String(length=255), nullable=True, comment="用户个性签名"),
+        sa.Column("created_at", sa.DateTime(), nullable=False, comment="资料创建时间"),
+        sa.Column("updated_at", sa.DateTime(), nullable=False, comment="资料最后更新时间"),
+        sa.ForeignKeyConstraint(
+            ["user_id"],
+            ["user_account.id"],
+            name=op.f("fk_user_profile_user_id_user_account"),
+            ondelete="CASCADE",
+        ),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_user_profile")),
+        sa.UniqueConstraint("user_id", name="uq_user_profile_user_id"),
+        comment="用户资料",
+    )
+    op.create_table(
+        "user_refresh_token",
+        sa.Column(
+            "id", sa.BigInteger(), autoincrement=True, nullable=False, comment="令牌记录主键 ID"
+        ),
+        sa.Column("account_id", sa.BigInteger(), nullable=False, comment="所属用户账号 ID"),
+        sa.Column("token_hash", sa.String(length=64), nullable=False, comment="刷新令牌哈希值"),
+        sa.Column("token_family", sa.String(length=36), nullable=False, comment="令牌轮换族 ID"),
+        sa.Column("expires_at", sa.DateTime(), nullable=False, comment="令牌过期时间"),
+        sa.Column("revoked_at", sa.DateTime(), nullable=True, comment="令牌撤销时间"),
+        sa.Column("replaced_by_id", sa.BigInteger(), nullable=True, comment="轮换后新令牌记录 ID"),
+        sa.Column("created_at", sa.DateTime(), nullable=False, comment="令牌创建时间"),
+        sa.Column(
+            "created_ip", sa.String(length=45), nullable=True, comment="创建令牌时的客户端 IP"
+        ),
+        sa.Column(
+            "user_agent",
+            sa.String(length=512),
+            nullable=True,
+            comment="创建令牌时的客户端 User-Agent",
+        ),
+        sa.ForeignKeyConstraint(
+            ["account_id"],
+            ["user_account.id"],
+            name=op.f("fk_user_refresh_token_account_id_user_account"),
+            ondelete="CASCADE",
+        ),
+        sa.ForeignKeyConstraint(
+            ["replaced_by_id"],
+            ["user_refresh_token.id"],
+            name=op.f("fk_user_refresh_token_replaced_by_id_user_refresh_token"),
+            ondelete="SET NULL",
+        ),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_user_refresh_token")),
+        sa.UniqueConstraint("token_hash", name="uq_user_refresh_token_hash"),
+        comment="用户刷新令牌",
+    )
+    op.create_index(
+        "ix_user_refresh_account_family",
+        "user_refresh_token",
+        ["account_id", "token_family"],
+        unique=False,
+    )
     op.execute(
-        "INSERT INTO policy_revision (id, version, updated_at) "
-        "VALUES (1, 0, UTC_TIMESTAMP())"
+        "INSERT INTO policy_revision (id, version, updated_at) VALUES (1, 0, UTC_TIMESTAMP())"
     )
 
 
@@ -51,6 +498,7 @@ def downgrade() -> None:
     op.drop_table("sys_login_log")
     op.drop_table("policy_revision")
     op.drop_table("casbin_rule")
+    op.drop_table("asset")
     op.drop_table("admin_role")
     op.drop_table("admin_menu")
     op.drop_table("admin_account")

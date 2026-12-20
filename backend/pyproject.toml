@@ -1,6 +1,6 @@
 [project]
 name = "fastapi-template"
-version = "0.2.0"
+version = "0.2.1"
 description = "Single-company FastAPI backend template"
 requires-python = ">=3.12.15,<3.13"
 dependencies = [
