@@ -8,7 +8,7 @@ import {
   getAdminModuleData,
 } from '@/services/backend';
 import { usePermissions } from '../usePermissions';
-import { moduleName, type PolicyRecord, permissionKey } from './permissions';
+import { moduleName } from './permissions';
 
 const endpoint = '/api/v1/admin/policy-resources';
 const columns: ProColumns<AdminRecord>[] = [
@@ -67,7 +67,7 @@ export default function ApiResources() {
       message.success(
         `新增 ${result.created}，更新 ${result.updated}，失效 ${result.retired}，撤销授权 ${result.revoked} 条。`,
       );
-      void actionRef.current?.reload();
+      void actionRef.current?.reload(true);
     } catch (error) {
       message.error(backendError(error));
     } finally {
@@ -76,23 +76,12 @@ export default function ApiResources() {
   };
   const showRoles = async (row: AdminRecord) => {
     try {
-      const policies = await getAdminModuleData<PolicyRecord[]>(
-        '/api/v1/admin/policies',
+      const roles = await getAdminModuleData<string[]>(
+        `${endpoint}/${row.id}/roles`,
       );
-      const key = permissionKey(String(row.method), String(row.path));
-      const roles = policies
-        .filter(
-          ({ ptype, values }) =>
-            ptype === 'p' &&
-            (permissionKey(values[2], values[1]) === key ||
-              (values[2] === '*' &&
-                values[1] === '/api/v1/admin/*' &&
-                row.path?.startsWith('/api/v1/admin/'))),
-        )
-        .map(({ values }) => values[0]);
       Modal.info({
         title: `${row.name} · 关联角色编码`,
-        content: [...new Set(roles)].join('、') || '暂无关联角色',
+        content: roles.join('、') || '暂无关联角色',
       });
     } catch (error) {
       message.error(backendError(error));
@@ -101,6 +90,8 @@ export default function ApiResources() {
   return (
     <AdminTable
       endpoint={endpoint}
+      paginated
+      pageSizeOptions={[20, 50, 100]}
       actionRef={actionRef}
       headerTitle="API 权限资源"
       filters={['keyword', 'method', 'module', 'group_name', 'status']}
@@ -111,7 +102,7 @@ export default function ApiResources() {
           valueType: 'option',
           fixed: 'right',
           render: (_, row) =>
-            can('system.policy.list') && (
+            can('system.policy.resource_roles') && (
               <Button
                 type="link"
                 size="small"

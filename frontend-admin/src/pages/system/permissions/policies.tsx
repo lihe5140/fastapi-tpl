@@ -25,6 +25,9 @@ export default function CasbinPolicies() {
   return (
     <AdminTable
       endpoint="/api/v1/admin/policies"
+      paginated
+      pageSizeOptions={[20, 50, 100]}
+      filters={['ptype']}
       headerTitle="Casbin 策略"
       columns={columns}
     />

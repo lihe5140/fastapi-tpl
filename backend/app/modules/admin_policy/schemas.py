@@ -64,6 +64,13 @@ class RoleResponse(RoleOption):
     permissions: list[MenuGrant] | None = Field(default=None, description="当前角色的菜单及操作")
 
 
+class PolicyPage[T](BaseModel):
+    items: list[T] = Field(description="当前页记录")
+    total: int = Field(description="符合筛选条件的记录总数")
+    page: int = Field(description="当前页码")
+    page_size: int = Field(description="每页记录数")
+
+
 class CasbinRuleResponse(BaseModel):
     id: int
     ptype: str
@@ -73,6 +80,7 @@ class CasbinRuleResponse(BaseModel):
 class PermissionResourceResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
+    id: int = Field(description="权限资源 ID")
     code: str = Field(description="稳定权限编码")
     module: str = Field(description="所属模块")
     group_name: str = Field(description="资源分组")

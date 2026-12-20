@@ -1,7 +1,7 @@
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request
-from sqlalchemy import delete, or_, select
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -11,11 +11,12 @@ from app.modules.admin_auth.service import revoke_admin_sessions
 from app.modules.admin_policy.changes import _bump_policy_revision, _notify_policy_change
 from app.modules.admin_policy.dependencies import require_admin_permission
 from app.modules.admin_policy.models import AdminApiResource, AdminRole, CasbinRule
-from app.modules.admin_policy.resources import sync_resources
+from app.modules.admin_policy.resources import keymatch_path, sync_resources
 from app.modules.admin_policy.schemas import (
     CasbinRuleResponse,
     PermissionNode,
     PermissionResourceResponse,
+    PolicyPage,
     RoleCreate,
     RoleOption,
     RoleResponse,
@@ -229,7 +230,6 @@ async def delete_role(
 
 @router.get(
     "/policies",
-    response_model=list[CasbinRuleResponse],
     summary="查询 Casbin 策略",
     description="读取数据库中保存的 Casbin 权限策略和角色继承关系。",
 )
@@ -238,11 +238,20 @@ async def list_policies(
     _admin: Annotated[
         AdminAccount, Depends(require_admin_permission("system.policy.list", "权限资源"))
     ],
-) -> list[CasbinRuleResponse]:
-    rows = (
-        await session.scalars(select(CasbinRule).order_by(CasbinRule.ptype, CasbinRule.id))
-    ).all()
-    return [
+    page: int = Query(1, ge=1, description="页码"),
+    page_size: int = Query(20, ge=1, le=100, description="每页记录数"),
+    ptype: Literal["p", "g"] | None = Query(None, description="策略类型"),
+) -> PolicyPage[CasbinRuleResponse]:
+    query = select(CasbinRule)
+    if ptype:
+        query = query.where(CasbinRule.ptype == ptype)
+    total = await session.scalar(select(func.count()).select_from(query.subquery()))
+    rows = await session.scalars(
+        query.order_by(CasbinRule.ptype, CasbinRule.id)
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    )
+    items = [
         CasbinRuleResponse(
             id=row.id,
             ptype=row.ptype,
@@ -250,11 +259,11 @@ async def list_policies(
         )
         for row in rows
     ]
+    return PolicyPage(items=items, total=total or 0, page=page, page_size=page_size)
 
 
 @router.get(
     "/policy-resources",
-    response_model=list[PermissionResourceResponse],
     summary="查询可授权 API 资源",
     description="查询数据库中的管理端 API 目录，默认仅返回有效资源。",
 )
@@ -268,9 +277,11 @@ async def list_policy_resources(
     method: str = "",
     status: Literal["active", "inactive", "all"] = "active",
     keyword: str = "",
-) -> list[PermissionResourceResponse]:
+    page: int = Query(1, ge=1, description="页码"),
+    page_size: int = Query(20, ge=1, le=100, description="每页记录数"),
+) -> PolicyPage[PermissionResourceResponse]:
     model = AdminApiResource
-    query = select(model).order_by(model.module, model.group_name, model.sort, model.id)
+    query = select(model)
     if status != "all":
         query = query.where(model.status == status)
     if module:
@@ -288,7 +299,47 @@ async def list_policy_resources(
                 )
             )
         )
-    return [PermissionResourceResponse.model_validate(row) for row in await session.scalars(query)]
+    total = await session.scalar(select(func.count()).select_from(query.subquery()))
+    rows = await session.scalars(
+        query.order_by(model.module, model.group_name, model.sort, model.id)
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    )
+    return PolicyPage(
+        items=[PermissionResourceResponse.model_validate(row) for row in rows],
+        total=total or 0,
+        page=page,
+        page_size=page_size,
+    )
+
+
+@router.get("/policy-resources/{resource_id}/roles", summary="查询 API 资源关联角色")
+async def list_resource_roles(
+    resource_id: int,
+    session: DBSession,
+    _admin: Annotated[
+        AdminAccount, Depends(require_admin_permission("system.policy.resource_roles", "权限资源"))
+    ],
+) -> list[str]:
+    resource = await session.get(AdminApiResource, resource_id)
+    if resource is None:
+        raise HTTPException(404, "权限资源不存在")
+    if resource.status != "active":
+        raise HTTPException(409, "权限资源已失效")
+    paths = [keymatch_path(resource.path)]
+    if resource.path.startswith("/api/v1/admin/"):
+        paths.append("/api/v1/admin/*")
+    query = (
+        select(CasbinRule.v0)
+        .where(
+            CasbinRule.ptype == "p",
+            CasbinRule.v1.in_(paths),
+            CasbinRule.v2.in_([resource.method, "*"]),
+        )
+        .distinct()
+        .order_by(CasbinRule.v0)
+    )
+    return list(await session.scalars(query))
 
 
 @router.post(

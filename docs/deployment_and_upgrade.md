@@ -123,3 +123,11 @@ WHERE version_num = '0005_accounts_assets';
 升级前停止服务和定时任务，备份数据库并确认原有时间按 UTC 存储。在 `backend/` 执行 `./run.sh upgrade` 后启动新版服务。迁移会将模板 13 张表的 DATETIME 值统一加 8 小时，包括登录锁定、令牌过期和日志时间。空值保持不变。自定义业务表不在转换范围内。若曾手动调整过数据或混用时区，请先核对并还原为 UTC，避免重复偏移。
 
 回退时停止写入，执行 `.venv/bin/alembic downgrade 0005_permission_menu` 将上述字段减 8 小时，再启动旧版服务。
+
+## 权限资源和策略列表分页
+
+本次接口调整无需数据库结构迁移。请同时更新前后端，在 `backend/` 执行 `./run.sh sync-resources` 后启动新版服务。
+
+- `GET /api/v1/admin/policy-resources` 与 `GET /api/v1/admin/policies` 接受 `page`（从 1 开始）和 `page_size`（默认 20，最大 100），返回值由数组改为含 `items`、`total`、`page`、`page_size` 的对象。自定义客户端需按页读取，导出全部数据时请遍历所有页。策略接口可按 `ptype=p` 或 `ptype=g` 筛选。
+- 资源列表新增 `id`。使用 `GET /api/v1/admin/policy-resources/{resource_id}/roles` 查询关联角色编码。普通角色需在“角色管理 → API 权限资源”下勾选“查看关联角色”（`system.policy.resource_roles`），原有的 Casbin 策略查看权限不会自动授予此操作。
+- 回退时一并切回旧版前后端并重新同步资源。同步将撤销新接口的普通角色授权，重新升级后需按需授权。

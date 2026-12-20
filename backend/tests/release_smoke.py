@@ -123,6 +123,8 @@ def check_delegation(root, roles, user, operator):
     policies = prefix + "/policies"
     call("GET", resources, token=token, status=403)
     call("GET", policies, token=token, status=403)
+    [lookup] = call("GET", resources + "?keyword=system.policy.resource_roles", token=root)["items"]
+    lookup_path = f"{resources}/{lookup['id']}/roles"
     for code, allowed, denied in [
         ("admin.api_resources", resources, policies),
         ("admin.policies", policies, resources),
@@ -135,10 +137,21 @@ def check_delegation(root, roles, user, operator):
         )
         call("GET", allowed, token=token)
         call("GET", denied, token=token, status=403)
+        call("GET", lookup_path, token=token, status=403)
         call("POST", resources + "/sync", token=token, status=403)
         [group] = call("GET", prefix + "/menus/current", token=token)
         assert group["name"] == "开发工具"
         assert [child["code"] for child in group["children"]] == [code]
+
+    call(
+        "PATCH",
+        role_path,
+        token=root,
+        data={"permissions": [{"menu_code": "admin.api_resources", "actions": ["roles"]}]},
+    )
+    assert call("GET", lookup_path, token=token) == ["limited_manager", "super_admin"]
+    call("GET", policies, token=token, status=403)
+    call("POST", resources + "/sync", token=token, status=403)
 
     menus = prefix + "/menus"
     catalog = {"name": "测试目录", "menu_type": "catalog", "code": "test_catalog"}
@@ -168,6 +181,24 @@ def check_delegation(root, roles, user, operator):
     call("DELETE", role_path, token=root, status=204)
 
 
+def check_pages(path, token):
+    first = call("GET", path, token=token)
+    assert first["page"] == 1 and first["page_size"] == 20
+    assert len(first["items"]) == min(first["total"], 20)
+    items = []
+    for page in range(1, (first["total"] + 6) // 7 + 1):
+        result = call("GET", f"{path}?page={page}&page_size=7", token=token)
+        assert (result["total"], result["page"], result["page_size"]) == (first["total"], page, 7)
+        items.extend(result["items"])
+    assert items[:20] == first["items"]
+    assert len({row["id"] for row in items}) == len(items) == first["total"]
+    empty = call("GET", f"{path}?page={first['total'] + 1}", token=token)
+    assert not empty["items"] and empty["total"] == first["total"]
+    for invalid in ["page=0", "page_size=101", "page_size=0"]:
+        call("GET", f"{path}?{invalid}", token=token, status=422)
+    return items
+
+
 def main():
     assert os.environ["DATABASE_NAME"].startswith("tpl_check_")
     assert origin.startswith("http://127.0.0.1:")
@@ -186,7 +217,15 @@ def main():
         "admin.logs.operation",
     ]
     catalog = prefix + "/policy-resources"
-    resources = call("GET", catalog, token=root)
+    resources = check_pages(catalog, root)
+    policies = prefix + "/policies"
+    rules = check_pages(policies, root)
+    for kind in ["p", "g"]:
+        subset = call("GET", policies + "?ptype=" + kind, token=root)
+        assert subset["total"] == sum(rule["ptype"] == kind for rule in rules)
+        assert all(rule["ptype"] == kind for rule in subset["items"])
+    call("GET", policies + "?ptype=invalid", token=root, status=422)
+    call("GET", catalog + "/99999999/roles", token=root, status=404)
     codes = {row["code"] for row in resources}
     assert len(codes) == len(resources)
     assert {"assets.create", "system.policy.sync", "system.auth.me"} <= codes
@@ -195,7 +234,8 @@ def main():
         for row in resources
     )
     filtered = call("GET", catalog + "?module=assets&method=GET&keyword=assets", token=root)
-    assert [row["code"] for row in filtered] == ["assets.list"]
+    assert filtered["total"] == 1
+    assert [row["code"] for row in filtered["items"]] == ["assets.list"]
     assert not any(call("POST", catalog + "/sync", token=root).values())
     roles = call("GET", prefix + "/roles", token=root)
     created = call(
@@ -289,6 +329,13 @@ def main():
         {"menu_code": "assets", "actions": ["view"]}
     ]
     assert [m["path"] for m in call("GET", prefix + "/menus/current", token=token)] == ["/assets"]
+    for resource in resources:
+        if resource["module"] == "assets":
+            associated = call("GET", f"{catalog}/{resource['id']}/roles", token=root)
+            expected = (
+                ["operator", "super_admin"] if resource["method"] == "GET" else ["super_admin"]
+            )
+            assert associated == expected
     row = call("POST", assets, token=root, data={"name": "测试资产"}, status=201)
     page = call("GET", assets + "?page_size=1", token=token)
     assert page["items"] == [row] and not page["can_create"]

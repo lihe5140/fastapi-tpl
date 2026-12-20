@@ -1,10 +1,10 @@
-import { type ProTableProps, ProTable } from '@ant-design/pro-components';
+import { ProTable, type ProTableProps } from '@ant-design/pro-components';
 import { message } from 'antd';
 import { useState, useSyncExternalStore } from 'react';
+import { backendError, getAdminModuleData } from '@/services/backend';
 import { getPageErrorStatus } from '@/utils/pageError';
 import AdminPageContainer from './AdminPageContainer';
 import ExceptionResult from './ExceptionResult';
-import { backendError, getAdminModuleData } from '@/services/backend';
 import './AdminTable.css';
 
 export type AdminRecord = {
@@ -27,6 +27,7 @@ type AdminTableProps = Omit<
 > & {
   endpoint: string;
   paginated?: boolean;
+  pageSizeOptions?: number[];
   filters?: string[];
   onRecordsLoaded?: (records: AdminRecord[]) => void;
   children?: React.ReactNode;
@@ -43,6 +44,7 @@ function subscribeToCompactSearch(onChange: () => void) {
 export default function AdminTable({
   endpoint,
   paginated,
+  pageSizeOptions,
   filters,
   onRecordsLoaded,
   children,
@@ -82,10 +84,21 @@ export default function AdminTable({
           filters?.length
             ? compactSearch
               ? { filterType: 'light' }
-              : { labelWidth: 88, defaultCollapsed: false }
+              : { labelWidth: 88, defaultCollapsed: true }
             : false
         }
-        pagination={paginated ? { defaultPageSize: 20 } : false}
+        pagination={
+          paginated
+            ? {
+                defaultPageSize: 20,
+                ...(pageSizeOptions && {
+                  pageSizeOptions,
+                  showSizeChanger: true,
+                  showTotal: (total: number) => `共 ${total} 条`,
+                }),
+              }
+            : false
+        }
         request={async (params) => {
           const query: Record<string, string | number> = {};
           if (paginated) {
