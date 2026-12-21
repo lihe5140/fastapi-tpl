@@ -21,6 +21,7 @@
     "DATABASE_NAME",
     "DATABASE_PASSWORD",
     "DATABASE_PORT",
+    "DATABASE_TABLE_PREFIX",
     "DATABASE_USER",
     "DB_MAX_OVERFLOW",
     "DB_POOL_SIZE",
@@ -53,6 +54,6 @@
     "resources": "cc706c910c52037e83754260dcdd4a4046c410ead2c2b6dfe9ac43aa796e8dfb",
     "routes": "b5f46010ffc706130983f40aef9b08f4f6e63faace70f4fc371f6670ca6717df"
   },
-  "head": "0003_user_labels",
+  "head": "0001_initial",
   "version": "0.2.1"
 }

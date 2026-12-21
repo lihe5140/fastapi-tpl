@@ -11,11 +11,11 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.time import china_now
-from app.database.base import Base
+from app.database.base import Base, table_name
 
 
 class CasbinRule(Base):
-    __tablename__ = "casbin_rule"
+    __tablename__ = table_name("casbin_rule")
     __table_args__ = (
         UniqueConstraint("ptype", "v0", "v1", "v2", "v3", "v4", "v5", name="uq_casbin_rule"),
         Index("ix_casbin_rule_ptype_v0", "ptype", "v0"),
@@ -69,7 +69,7 @@ class CasbinRule(Base):
 
 
 class PolicyRevision(Base):
-    __tablename__ = "policy_revision"
+    __tablename__ = table_name("policy_revision")
     __table_args__ = {"comment": "Casbin 权限策略版本"}
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, comment="版本记录主键 ID")
@@ -86,7 +86,7 @@ class PolicyRevision(Base):
 
 
 class AdminApiResource(Base):
-    __tablename__ = "admin_api_resources"
+    __tablename__ = table_name("admin_api_resources")
     __table_args__ = (
         UniqueConstraint("code", name="uq_api_resource_code"),
         UniqueConstraint("method", "path", name="uq_api_resource_route"),

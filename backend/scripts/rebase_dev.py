@@ -1,4 +1,4 @@
-"""核对未发布开发库的结构，仅将旧末版的 Alembic 记录切换到首版基线。"""
+"""核对未发布开发库的结构，将支持的旧开发链切换到首版基线。"""
 
 import argparse
 import asyncio
@@ -9,41 +9,84 @@ from sqlalchemy import Connection, MetaData, inspect, text
 
 from app.core.config import get_settings
 from app.database import models as _models  # noqa: F401
-from app.database.base import Base
+from app.database.base import Base, table_name
 from app.database.session import engine
 
-SOURCE = "0014_developer"
 TARGET = "0001_initial"
+SOURCES = {"0014_developer", "0002_user_management", "0003_user_labels", "0004_table_prefix"}
+PRE_MANAGEMENT = {"0014_developer", TARGET}
 
 
 def rebase(connection: Connection, apply: bool) -> None:
-    if not inspect(connection).has_table("alembic_version"):
+    inspector = inspect(connection)
+    if not inspector.has_table("alembic_version"):
         raise RuntimeError("未找到迁移记录。空库请使用 ./run.sh init。")
     context = MigrationContext.configure(connection, opts={"compare_server_default": True})
     heads = context.get_current_heads()
-    if heads not in ((SOURCE,), (TARGET,)):
-        raise RuntimeError(f"仅支持 {SOURCE} 单头开发库，当前为 {heads}。请先用旧代码升级。")
-    # 旧的首条迁移同样叫 0001_initial，不能只看版本号。
-    # 只比较 0001 对应的表。后续新表必须由 upgrade head 创建。
-    baseline = MetaData()
+    if len(heads) != 1 or heads[0] not in SOURCES | {TARGET}:
+        raise RuntimeError(f"不支持的开发库版本 {heads}，请先核对旧迁移链。")
+    source = heads[0]
+    management = Base.metadata.tables[table_name("user_management")]
+    missing = not inspector.has_table(management.name)
+    if missing and source not in PRE_MANAGEMENT:
+        raise RuntimeError("旧库缺少应有的用户管理表，拒绝切换。")
+
+    # 不能仅依赖修订号。同名 0001 在不同历史链上可能对应不同的表结构。
+    baseline = MetaData(naming_convention=Base.metadata.naming_convention)
     for table in Base.metadata.sorted_tables:
-        if table.name != "user_management":
-            table.to_metadata(baseline)
+        if missing and table is management:
+            continue
+        table.to_metadata(baseline)
+    old_comments = False
+    if source == "0002_user_management":
+        previous = baseline.tables[management.name]
+        if inspector.get_table_comment(management.name)["text"] == "客户端用户内部管理信息":
+            previous.comment = "客户端用户内部管理信息"
+            old_comments = True
+        for column in inspector.get_columns(management.name):
+            if column["name"] == "user_id" and column.get("comment") == "客户端用户 ID":
+                previous.c.user_id.comment = "客户端用户 ID"
+                old_comments = True
     changes = compare_metadata(context, baseline)
     if changes:
         raise RuntimeError(f"数据库结构与当前模型不一致，拒绝切换。差异数：{len(changes)}")
-    if heads == (TARGET,):
+    if source == TARGET and not missing:
         print(f"结构已核对，当前为 {TARGET}，无需切换。")
-    elif not apply:
-        print(f"结构已核对，预计切换 {SOURCE} → {TARGET}。未写入。")
-    else:
+        return
+    if missing:
+        print(f"需补建 {management.name}。")
+    if old_comments:
+        print("需更新用户管理表的旧注释。")
+    if not apply:
+        print(f"结构已核对，预计切换 {source} → {TARGET}。未写入。")
+        return
+
+    if missing:
+        management.create(connection)
+    if old_comments:
+        connection.exec_driver_sql(f"ALTER TABLE `{management.name}` COMMENT = '用户内部管理信息'")
+        connection.exec_driver_sql(
+            f"ALTER TABLE `{management.name}` MODIFY user_id BIGINT NOT NULL COMMENT '用户 ID'"
+        )
+    if missing or source == "0002_user_management":
+        menu = table_name("admin_menu")
+        connection.exec_driver_sql(f"""
+            UPDATE `{menu}` AS child JOIN `{menu}` AS parent ON parent.id = child.parent_id
+            SET child.name = '用户管理'
+            WHERE child.code = 'users.accounts' AND child.name = '客户端用户'
+              AND child.path = '/users/accounts' AND child.menu_type = 'menu'
+              AND parent.code = 'users'
+        """)
+    if compare_metadata(context, Base.metadata):
+        raise RuntimeError("复核失败，拒绝写入版本记录。")
+    if source != TARGET:
         result = connection.execute(
             text("UPDATE alembic_version SET version_num=:target WHERE version_num=:source"),
-            {"source": SOURCE, "target": TARGET},
+            {"source": source, "target": TARGET},
         )
         if result.rowcount != 1 or context.get_current_heads() != (TARGET,):
             raise RuntimeError("迁移记录已变化，取消切换。")
-        print(f"已核对并切换 {SOURCE} → {TARGET}。")
+    print(f"已核对并切换 {source} → {TARGET}。")
 
 
 async def main() -> None:

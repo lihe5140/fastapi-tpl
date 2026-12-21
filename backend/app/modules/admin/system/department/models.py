@@ -4,18 +4,18 @@ from sqlalchemy import BigInteger, Computed, DateTime, ForeignKey, String, Uniqu
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.time import china_now
-from app.database.base import Base
+from app.database.base import Base, table_name
 
 
 class Department(Base):
-    __tablename__ = "admin_department"
+    __tablename__ = table_name("admin_department")
     __table_args__ = (
         UniqueConstraint("parent_key", "name", name="uq_department_sibling_name"),
         {"comment": "管理员部门"},
     )
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, comment="部门 ID")
     parent_id: Mapped[int | None] = mapped_column(
-        ForeignKey("admin_department.id"), index=True, comment="上级部门 ID"
+        ForeignKey(table_name("admin_department") + ".id"), index=True, comment="上级部门 ID"
     )
     parent_key: Mapped[int] = mapped_column(
         BigInteger,
@@ -25,7 +25,7 @@ class Department(Base):
     name: Mapped[str] = mapped_column(String(64), comment="部门名称")
     code: Mapped[str] = mapped_column(String(64), unique=True, comment="全局唯一部门编码")
     leader_id: Mapped[int | None] = mapped_column(
-        ForeignKey("admin_account.id"), index=True, comment="负责人账号 ID"
+        ForeignKey(table_name("admin_account") + ".id"), index=True, comment="负责人账号 ID"
     )
     phone: Mapped[str | None] = mapped_column(String(32), comment="联系电话")
     email: Mapped[str | None] = mapped_column(String(128), comment="联系邮箱")

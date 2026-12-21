@@ -25,6 +25,9 @@ jobs:
       - run: pnpm run test
       - run: pnpm run build
   backend:
+    strategy:
+      matrix:
+        table_prefix: ["", "tpl_"]
     runs-on: ubuntu-latest
     services:
       mysql:
@@ -42,6 +45,7 @@ jobs:
       APP_ENV_FILE: ${{ github.workspace }}/backend/env/.env.dev.example
       DATABASE_PASSWORD: ci-disposable
       DATABASE_NAME: tpl_check_ci
+      DATABASE_TABLE_PREFIX: ${{ matrix.table_prefix }}
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6

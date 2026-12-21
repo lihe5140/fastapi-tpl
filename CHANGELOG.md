@@ -4,11 +4,15 @@
 
 ## 0.2.1（待发布）
 
+### 数据库表前缀
+
+- 初始迁移支持 `DATABASE_TABLE_PREFIX`，默认空值保留原表名。已有安装可以[预览和切换前缀](docs/deployment_and_upgrade.md#数据库表前缀)。迁移历史表名、权限码、API 及菜单路径保持不变。
+
 ### 部署与工作台
 
 - 增加[单机 Compose 部署](docs/compose.md)、备份、恢复、升级检查和[发布预检](scripts/prepare_release.sh)。[验收结果](docs/release_readiness.md)记录环境及未验证项。
 - 工作台按菜单和列表权限展示用户、管理员、角色、资产总数。默认构建不再注册分析和监控示例路由，相关旧书签将进入 404。
-- 迁移头更新至 `0003_user_labels`，对齐旧版内置用户菜单和管理表注释。旧用户权限资源的显示名称可能需要同步，接口路径和权限码未因改名变更。
+- 开发库切换时对齐旧版内置用户菜单和管理表注释。旧用户权限资源的显示名称可能需要同步，接口路径和权限码未因改名变更。
 
 ### 客户端用户管理调整
 
@@ -17,9 +21,9 @@
 
 ### 已有开发库切换
 
-- 将截至 `0014_developer` 的 14 条开发迁移合并为 [0001_initial](backend/migrations/versions/0001_initial.py)，覆盖 23 张业务表。新开发库通过 `./run.sh init` 建表并导入初始数据。
-- **旧链首条迁移与新基线同名，不能只凭版本号判断结构完整。** 已有库先备份并在副本演练，使用旧提交 `db3d034` 升级到 `0014_developer`，再按[开发库切换说明](docs/deployment_and_upgrade.md#已有开发库)操作。
-- 新增 [rebase_dev](backend/scripts/rebase_dev.py)。默认只检查，显式传入 `--apply` 后仅更新符合条件的开发库版本记录。切换不重放种子、时间转换或授权变更。回退需恢复备份和匹配的代码，执行 `downgrade base` 会删除业务表。
+- 将首版发布前的全部模板迁移合并为 [0001_initial](backend/migrations/versions/0001_initial.py)，覆盖 24 张业务表。新开发库通过 `./run.sh init` 建表并导入初始数据。
+- **旧链首条迁移与新基线同名，不能只凭版本号判断结构完整。** 已有库先备份并在副本演练，按[开发库切换说明](docs/deployment_and_upgrade.md#已有开发库)操作。
+- 新增 [rebase_dev](backend/scripts/rebase_dev.py)。默认只检查，显式传入 `--apply` 后按旧版本补齐缺少的用户管理表或更新旧注释和内置菜单名称，核对结构后切换版本记录。切换不重放种子、时间转换或授权变更。回退需恢复备份和匹配的代码，执行 `downgrade base` 会删除业务表。
 
 ### 管理端与业务模块
 

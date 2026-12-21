@@ -5,11 +5,11 @@ from sqlalchemy import JSON, BigInteger, DateTime, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.time import china_now
-from app.database.base import Base
+from app.database.base import Base, table_name
 
 
 class ConfigValue(Base):
-    __tablename__ = "sys_config"
+    __tablename__ = table_name("sys_config")
     __table_args__ = {"comment": "企业运行参数覆盖值"}
 
     config_key: Mapped[str] = mapped_column(String(128), primary_key=True, comment="分组.字段")
@@ -20,7 +20,7 @@ class ConfigValue(Base):
 
 
 class ConfigRevision(Base):
-    __tablename__ = "sys_config_revision"
+    __tablename__ = table_name("sys_config_revision")
     __table_args__ = {"comment": "配置组并发版本"}
 
     group_code: Mapped[str] = mapped_column(String(48), primary_key=True, comment="配置组编码")
@@ -28,7 +28,7 @@ class ConfigRevision(Base):
 
 
 class ConfigHistory(Base):
-    __tablename__ = "sys_config_history"
+    __tablename__ = table_name("sys_config_history")
     __table_args__ = (
         UniqueConstraint("group_code", "revision", name="uq_config_group_revision"),
         {"comment": "配置组变更历史"},

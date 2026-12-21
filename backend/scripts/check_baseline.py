@@ -2,17 +2,20 @@
 
 import argparse
 import json
+import os
 from pathlib import Path
 
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 
-from scripts.check_contract import code_contract, digest
-
 BASELINE = Path("tests/template_contract.json")
 
 
 def main() -> None:
+    # 公共契约只比较逻辑结构。物理表名由各部署的 alembic check 校验。
+    os.environ["DATABASE_TABLE_PREFIX"] = ""
+    from scripts.check_contract import code_contract, digest
+
     parser = argparse.ArgumentParser()
     parser.add_argument("--write", action="store_true")
     args = parser.parse_args()

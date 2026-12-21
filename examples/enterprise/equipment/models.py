@@ -1,11 +1,11 @@
 from sqlalchemy import BigInteger, String
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.database.base import Base
+from app.database.base import Base, table_name
 
 
 class Equipment(Base):
-    __tablename__ = "equipment"
+    __tablename__ = table_name("equipment")
     __table_args__ = {"comment": "企业设备台账"}
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, comment="设备 ID")

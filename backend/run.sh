@@ -173,6 +173,7 @@ FastAPI Backend 本地开发命令
   ./run.sh revision "说明"            生成 Alembic 迁移
   ./run.sh check-resources            只读检查权限资源及预计撤权
   ./run.sh sync-resources             按当前路由同步 API 权限资源
+  ./run.sh rename-tables --to tpl_ [--apply]  预览或执行表前缀切换
   ./run.sh upgrade                    应用 Alembic 迁移
   ./run.sh reset                      清空开发库表、重建 Schema 并重新导入初始数据
   ./run.sh admin-create --username admin
@@ -191,6 +192,7 @@ case "${1:-help}" in
   init) init ;;
   seed) seed "$@" ;;
   revision) revision "$@" ;;
+  rename-tables) shift; prepare_app; run_module scripts.rename_tables "$@" ;;
   upgrade) upgrade ;;
   check-resources) shift; ensure_python; run_module scripts.sync_resources --check-only "$@" ;;
   sync-resources) shift; ensure_python; run_module scripts.sync_resources "$@" ;;

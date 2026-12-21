@@ -43,6 +43,7 @@ services:
       DATABASE_HOST: db
       DATABASE_USER: tpl
       DATABASE_NAME: app_db
+      DATABASE_TABLE_PREFIX: "${DATABASE_TABLE_PREFIX:-}"
       DATABASE_PASSWORD: ${DATABASE_PASSWORD}
       REDIS_URL: redis://:${REDIS_PASSWORD}@cache:6379/0
       ADMIN_JWT_SECRET_KEY: ${ADMIN_JWT_SECRET_KEY:?missing admin key}

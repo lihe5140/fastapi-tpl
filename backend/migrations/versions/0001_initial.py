@@ -6,6 +6,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import mysql
 
+from app.database.base import table_name
+
 revision: str = "0001_initial"
 down_revision: str | None = None
 branch_labels: str | Sequence[str] | None = None
@@ -14,7 +16,7 @@ depends_on: str | Sequence[str] | None = None
 
 def upgrade() -> None:
     op.create_table(
-        "admin_account",
+        table_name("admin_account"),
         sa.Column(
             "id", sa.BigInteger(), autoincrement=True, nullable=False, comment="管理员主键 ID"
         ),
@@ -61,7 +63,7 @@ def upgrade() -> None:
         comment="后台管理员账号",
     )
     op.create_table(
-        "admin_api_resources",
+        table_name("admin_api_resources"),
         sa.Column("id", sa.BigInteger(), nullable=False, comment="资源主键 ID"),
         sa.Column("code", sa.String(length=128), nullable=False, comment="稳定权限编码"),
         sa.Column("module", sa.String(length=64), nullable=False, comment="所属业务模块"),
@@ -90,7 +92,7 @@ def upgrade() -> None:
         comment="管理端可授权 API 目录",
     )
     op.create_table(
-        "admin_menu",
+        table_name("admin_menu"),
         sa.Column("id", sa.BigInteger(), autoincrement=True, nullable=False, comment="菜单主键 ID"),
         sa.Column(
             "parent_id", sa.BigInteger(), nullable=True, comment="父级菜单 ID；为空表示顶级菜单"
@@ -163,7 +165,7 @@ def upgrade() -> None:
         sa.Column("updated_at", sa.DateTime(), nullable=False, comment="最后更新时间"),
         sa.ForeignKeyConstraint(
             ["parent_id"],
-            ["admin_menu.id"],
+            [table_name("admin_menu") + ".id"],
             name=op.f("fk_admin_menu_parent_id_admin_menu"),
             ondelete="SET NULL",
         ),
@@ -172,10 +174,13 @@ def upgrade() -> None:
         comment="后台菜单",
     )
     op.create_index(
-        "ix_admin_menu_parent_sort", "admin_menu", ["parent_id", "sort_order"], unique=False
+        "ix_admin_menu_parent_sort",
+        table_name("admin_menu"),
+        ["parent_id", "sort_order"],
+        unique=False,
     )
     op.create_table(
-        "admin_role",
+        table_name("admin_role"),
         sa.Column("id", sa.BigInteger(), autoincrement=True, nullable=False, comment="角色主键 ID"),
         sa.Column("remark", sa.String(length=500), nullable=True, comment="角色备注"),
         sa.Column("name", sa.String(length=64), nullable=False, comment="角色显示名称"),
@@ -193,14 +198,14 @@ def upgrade() -> None:
         comment="后台管理员角色",
     )
     op.create_table(
-        "asset",
+        table_name("asset"),
         sa.Column("id", sa.BigInteger(), nullable=False, comment="资产 ID"),
         sa.Column("name", sa.String(length=100), nullable=False, comment="资产名称"),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_asset")),
         comment="企业资产登记",
     )
     op.create_table(
-        "casbin_rule",
+        table_name("casbin_rule"),
         sa.Column(
             "id", sa.Integer(), autoincrement=True, nullable=False, comment="策略规则主键 ID"
         ),
@@ -250,9 +255,11 @@ def upgrade() -> None:
         sa.UniqueConstraint("ptype", "v0", "v1", "v2", "v3", "v4", "v5", name="uq_casbin_rule"),
         comment="Casbin 权限策略规则",
     )
-    op.create_index("ix_casbin_rule_ptype_v0", "casbin_rule", ["ptype", "v0"], unique=False)
+    op.create_index(
+        "ix_casbin_rule_ptype_v0", table_name("casbin_rule"), ["ptype", "v0"], unique=False
+    )
     op.create_table(
-        "policy_revision",
+        table_name("policy_revision"),
         sa.Column("id", sa.Integer(), nullable=False, comment="版本记录主键 ID"),
         sa.Column("version", sa.BigInteger(), nullable=False, comment="当前策略版本号"),
         sa.Column("updated_at", sa.DateTime(), nullable=False, comment="策略版本最后更新时间"),
@@ -260,7 +267,7 @@ def upgrade() -> None:
         comment="Casbin 权限策略版本",
     )
     op.create_table(
-        "sys_config",
+        table_name("sys_config"),
         sa.Column("config_key", sa.String(length=128), nullable=False, comment="分组.字段"),
         sa.Column("group_code", sa.String(length=48), nullable=False, comment="配置组编码"),
         sa.Column("config_value", sa.JSON(), nullable=False, comment="配置值"),
@@ -269,9 +276,11 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("config_key", name=op.f("pk_sys_config")),
         comment="企业运行参数覆盖值",
     )
-    op.create_index(op.f("ix_sys_config_group_code"), "sys_config", ["group_code"], unique=False)
+    op.create_index(
+        op.f("ix_sys_config_group_code"), table_name("sys_config"), ["group_code"], unique=False
+    )
     op.create_table(
-        "sys_config_history",
+        table_name("sys_config_history"),
         sa.Column("id", sa.BigInteger(), nullable=False, comment="变更记录 ID"),
         sa.Column("group_code", sa.String(length=48), nullable=False, comment="配置组编码"),
         sa.Column("revision", sa.BigInteger(), nullable=False, comment="变更后版本号"),
@@ -286,14 +295,14 @@ def upgrade() -> None:
         comment="配置组变更历史",
     )
     op.create_table(
-        "sys_config_revision",
+        table_name("sys_config_revision"),
         sa.Column("group_code", sa.String(length=48), nullable=False, comment="配置组编码"),
         sa.Column("version", sa.BigInteger(), nullable=False, comment="当前版本号"),
         sa.PrimaryKeyConstraint("group_code", name=op.f("pk_sys_config_revision")),
         comment="配置组并发版本",
     )
     op.create_table(
-        "sys_dict_type",
+        table_name("sys_dict_type"),
         sa.Column("name", sa.String(length=64), nullable=False, comment="字典名称"),
         sa.Column("code", sa.String(length=64), nullable=False, comment="字典编码"),
         sa.Column("value_type", sa.String(length=16), nullable=False, comment="值类型"),
@@ -309,7 +318,7 @@ def upgrade() -> None:
         comment="字典类型",
     )
     op.create_table(
-        "sys_file",
+        table_name("sys_file"),
         sa.Column("id", sa.BigInteger(), nullable=False, comment="文件 ID"),
         sa.Column("file_code", sa.String(length=64), nullable=False, comment="对外文件标识"),
         sa.Column("original_name", sa.String(length=255), nullable=False, comment="原始文件名"),
@@ -333,16 +342,20 @@ def upgrade() -> None:
         sa.UniqueConstraint("storage_name", "object_key", name=op.f("uq_sys_file_storage_name")),
         comment="私有文件元数据",
     )
-    op.create_index("ix_file_cleanup", "sys_file", ["status", "deleted_at"], unique=False)
+    op.create_index(
+        "ix_file_cleanup", table_name("sys_file"), ["status", "deleted_at"], unique=False
+    )
     op.create_index(
         "ix_file_owner",
-        "sys_file",
+        table_name("sys_file"),
         ["uploader_type", "uploader_id", "status", "created_at"],
         unique=False,
     )
-    op.create_index(op.f("ix_sys_file_category"), "sys_file", ["category"], unique=False)
+    op.create_index(
+        op.f("ix_sys_file_category"), table_name("sys_file"), ["category"], unique=False
+    )
     op.create_table(
-        "sys_login_log",
+        table_name("sys_login_log"),
         sa.Column(
             "id", sa.BigInteger(), autoincrement=True, nullable=False, comment="登录日志主键 ID"
         ),
@@ -368,13 +381,15 @@ def upgrade() -> None:
     )
     op.create_index(
         "ix_sys_login_account_created",
-        "sys_login_log",
+        table_name("sys_login_log"),
         ["account_type", "account_id", "created_at"],
         unique=False,
     )
-    op.create_index("ix_sys_login_created_at", "sys_login_log", ["created_at"], unique=False)
+    op.create_index(
+        "ix_sys_login_created_at", table_name("sys_login_log"), ["created_at"], unique=False
+    )
     op.create_table(
-        "sys_operation_log",
+        table_name("sys_operation_log"),
         sa.Column(
             "id", sa.BigInteger(), autoincrement=True, nullable=False, comment="操作日志主键 ID"
         ),
@@ -404,15 +419,15 @@ def upgrade() -> None:
     )
     op.create_index(
         "ix_sys_operation_account_created",
-        "sys_operation_log",
+        table_name("sys_operation_log"),
         ["account_type", "account_id", "created_at"],
         unique=False,
     )
     op.create_index(
-        "ix_sys_operation_created_at", "sys_operation_log", ["created_at"], unique=False
+        "ix_sys_operation_created_at", table_name("sys_operation_log"), ["created_at"], unique=False
     )
     op.create_table(
-        "user_account",
+        table_name("user_account"),
         sa.Column("id", sa.BigInteger(), autoincrement=True, nullable=False, comment="用户主键 ID"),
         sa.Column("mobile", sa.String(length=32), nullable=True, comment="用户手机号"),
         sa.Column("email", sa.String(length=128), nullable=True, comment="用户邮箱"),
@@ -451,7 +466,7 @@ def upgrade() -> None:
         comment="用户账号",
     )
     op.create_table(
-        "admin_department",
+        table_name("admin_department"),
         sa.Column("id", sa.BigInteger(), nullable=False, comment="部门 ID"),
         sa.Column("parent_id", sa.BigInteger(), nullable=True, comment="上级部门 ID"),
         sa.Column(
@@ -473,12 +488,12 @@ def upgrade() -> None:
         sa.Column("updated_at", sa.DateTime(), nullable=False, comment="更新时间"),
         sa.ForeignKeyConstraint(
             ["leader_id"],
-            ["admin_account.id"],
+            [table_name("admin_account") + ".id"],
             name=op.f("fk_admin_department_leader_id_admin_account"),
         ),
         sa.ForeignKeyConstraint(
             ["parent_id"],
-            ["admin_department.id"],
+            [table_name("admin_department") + ".id"],
             name=op.f("fk_admin_department_parent_id_admin_department"),
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_admin_department")),
@@ -487,13 +502,19 @@ def upgrade() -> None:
         comment="管理员部门",
     )
     op.create_index(
-        op.f("ix_admin_department_leader_id"), "admin_department", ["leader_id"], unique=False
+        op.f("ix_admin_department_leader_id"),
+        table_name("admin_department"),
+        ["leader_id"],
+        unique=False,
     )
     op.create_index(
-        op.f("ix_admin_department_parent_id"), "admin_department", ["parent_id"], unique=False
+        op.f("ix_admin_department_parent_id"),
+        table_name("admin_department"),
+        ["parent_id"],
+        unique=False,
     )
     op.create_table(
-        "admin_refresh_token",
+        table_name("admin_refresh_token"),
         sa.Column(
             "id", sa.BigInteger(), autoincrement=True, nullable=False, comment="令牌记录主键 ID"
         ),
@@ -515,13 +536,13 @@ def upgrade() -> None:
         ),
         sa.ForeignKeyConstraint(
             ["account_id"],
-            ["admin_account.id"],
+            [table_name("admin_account") + ".id"],
             name=op.f("fk_admin_refresh_token_account_id_admin_account"),
             ondelete="CASCADE",
         ),
         sa.ForeignKeyConstraint(
             ["replaced_by_id"],
-            ["admin_refresh_token.id"],
+            [table_name("admin_refresh_token") + ".id"],
             name=op.f("fk_admin_refresh_token_replaced_by_id_admin_refresh_token"),
             ondelete="SET NULL",
         ),
@@ -531,12 +552,12 @@ def upgrade() -> None:
     )
     op.create_index(
         "ix_admin_refresh_account_family",
-        "admin_refresh_token",
+        table_name("admin_refresh_token"),
         ["account_id", "token_family"],
         unique=False,
     )
     op.create_table(
-        "sys_dict_item",
+        table_name("sys_dict_item"),
         sa.Column("dict_type_id", sa.BigInteger(), nullable=False, comment="字典类型 ID"),
         sa.Column("label", sa.String(length=64), nullable=False, comment="显示名称"),
         sa.Column("value", sa.String(length=128), nullable=False, comment="实际值"),
@@ -552,7 +573,7 @@ def upgrade() -> None:
         sa.Column("updated_at", sa.DateTime(), nullable=False, comment="更新时间"),
         sa.ForeignKeyConstraint(
             ["dict_type_id"],
-            ["sys_dict_type.id"],
+            [table_name("sys_dict_type") + ".id"],
             name=op.f("fk_sys_dict_item_dict_type_id_sys_dict_type"),
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_sys_dict_item")),
@@ -560,7 +581,7 @@ def upgrade() -> None:
         comment="字典项",
     )
     op.create_table(
-        "sys_file_reference",
+        table_name("sys_file_reference"),
         sa.Column("id", sa.BigInteger(), nullable=False, comment="引用 ID"),
         sa.Column("file_id", sa.BigInteger(), nullable=False, comment="文件 ID"),
         sa.Column("business_type", sa.String(length=64), nullable=False, comment="业务类型"),
@@ -569,7 +590,9 @@ def upgrade() -> None:
         sa.Column("sort_order", sa.Integer(), nullable=False, comment="排序"),
         sa.Column("created_at", sa.DateTime(), nullable=False, comment="绑定时间"),
         sa.ForeignKeyConstraint(
-            ["file_id"], ["sys_file.id"], name=op.f("fk_sys_file_reference_file_id_sys_file")
+            ["file_id"],
+            [table_name("sys_file") + ".id"],
+            name=op.f("fk_sys_file_reference_file_id_sys_file"),
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_sys_file_reference")),
         sa.UniqueConstraint(
@@ -583,12 +606,12 @@ def upgrade() -> None:
     )
     op.create_index(
         "ix_file_business",
-        "sys_file_reference",
+        table_name("sys_file_reference"),
         ["business_type", "business_id", "field_name"],
         unique=False,
     )
     op.create_table(
-        "user_auth_identity",
+        table_name("user_auth_identity"),
         sa.Column(
             "id", sa.BigInteger(), autoincrement=True, nullable=False, comment="身份记录主键 ID"
         ),
@@ -608,7 +631,7 @@ def upgrade() -> None:
         sa.Column("updated_at", sa.DateTime(), nullable=False, comment="身份记录最后更新时间"),
         sa.ForeignKeyConstraint(
             ["user_id"],
-            ["user_account.id"],
+            [table_name("user_account") + ".id"],
             name=op.f("fk_user_auth_identity_user_id_user_account"),
             ondelete="CASCADE",
         ),
@@ -619,10 +642,10 @@ def upgrade() -> None:
         comment="用户登录身份凭据",
     )
     op.create_index(
-        "ix_user_auth_identity_user_id", "user_auth_identity", ["user_id"], unique=False
+        "ix_user_auth_identity_user_id", table_name("user_auth_identity"), ["user_id"], unique=False
     )
     op.create_table(
-        "user_profile",
+        table_name("user_profile"),
         sa.Column("id", sa.BigInteger(), autoincrement=True, nullable=False, comment="资料主键 ID"),
         sa.Column("user_id", sa.BigInteger(), nullable=False, comment="所属用户账号 ID"),
         sa.Column("nickname", sa.String(length=64), nullable=True, comment="用户昵称"),
@@ -634,7 +657,7 @@ def upgrade() -> None:
         sa.Column("updated_at", sa.DateTime(), nullable=False, comment="资料最后更新时间"),
         sa.ForeignKeyConstraint(
             ["user_id"],
-            ["user_account.id"],
+            [table_name("user_account") + ".id"],
             name=op.f("fk_user_profile_user_id_user_account"),
             ondelete="CASCADE",
         ),
@@ -643,7 +666,7 @@ def upgrade() -> None:
         comment="用户资料",
     )
     op.create_table(
-        "user_refresh_token",
+        table_name("user_refresh_token"),
         sa.Column(
             "id", sa.BigInteger(), autoincrement=True, nullable=False, comment="令牌记录主键 ID"
         ),
@@ -665,13 +688,13 @@ def upgrade() -> None:
         ),
         sa.ForeignKeyConstraint(
             ["account_id"],
-            ["user_account.id"],
+            [table_name("user_account") + ".id"],
             name=op.f("fk_user_refresh_token_account_id_user_account"),
             ondelete="CASCADE",
         ),
         sa.ForeignKeyConstraint(
             ["replaced_by_id"],
-            ["user_refresh_token.id"],
+            [table_name("user_refresh_token") + ".id"],
             name=op.f("fk_user_refresh_token_replaced_by_id_user_refresh_token"),
             ondelete="SET NULL",
         ),
@@ -681,12 +704,12 @@ def upgrade() -> None:
     )
     op.create_index(
         "ix_user_refresh_account_family",
-        "user_refresh_token",
+        table_name("user_refresh_token"),
         ["account_id", "token_family"],
         unique=False,
     )
     op.create_table(
-        "admin_profile",
+        table_name("admin_profile"),
         sa.Column("id", sa.BigInteger(), autoincrement=True, nullable=False, comment="资料主键 ID"),
         sa.Column("admin_id", sa.BigInteger(), nullable=False, comment="关联的管理员账号 ID"),
         sa.Column("real_name", sa.String(length=64), nullable=True, comment="管理员真实姓名"),
@@ -698,13 +721,13 @@ def upgrade() -> None:
         sa.Column("updated_at", sa.DateTime(), nullable=False, comment="资料最后更新时间"),
         sa.ForeignKeyConstraint(
             ["admin_id"],
-            ["admin_account.id"],
+            [table_name("admin_account") + ".id"],
             name=op.f("fk_admin_profile_admin_id_admin_account"),
             ondelete="CASCADE",
         ),
         sa.ForeignKeyConstraint(
             ["department_id"],
-            ["admin_department.id"],
+            [table_name("admin_department") + ".id"],
             name=op.f("fk_admin_profile_department_id_admin_department"),
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_admin_profile")),
@@ -712,32 +735,56 @@ def upgrade() -> None:
         comment="后台管理员资料",
     )
     op.create_index(
-        op.f("ix_admin_profile_department_id"), "admin_profile", ["department_id"], unique=False
+        op.f("ix_admin_profile_department_id"),
+        table_name("admin_profile"),
+        ["department_id"],
+        unique=False,
+    )
+
+    op.create_table(
+        table_name("user_management"),
+        sa.Column(
+            "user_id",
+            sa.BigInteger(),
+            sa.ForeignKey(table_name("user_account") + ".id", ondelete="CASCADE"),
+            primary_key=True,
+            autoincrement=False,
+            comment="用户 ID",
+        ),
+        sa.Column("remark", sa.String(500), comment="内部管理备注"),
+        sa.Column("disabled_reason", sa.String(255), comment="当前停用原因"),
+        sa.Column("disabled_at", sa.DateTime(), comment="当前停用时间"),
+        sa.Column("disabled_by", sa.BigInteger(), comment="停用管理员 ID"),
+        sa.Column("updated_by", sa.BigInteger(), nullable=False, comment="最后操作管理员 ID"),
+        sa.Column("created_at", sa.DateTime(), nullable=False, comment="创建时间"),
+        sa.Column("updated_at", sa.DateTime(), nullable=False, comment="更新时间"),
+        comment="用户内部管理信息",
     )
 
 
 def downgrade() -> None:
     # 按依赖逆序删除，外键所用索引随表一起删除。
-    op.drop_table("admin_profile")
-    op.drop_table("user_refresh_token")
-    op.drop_table("user_profile")
-    op.drop_table("user_auth_identity")
-    op.drop_table("sys_file_reference")
-    op.drop_table("sys_dict_item")
-    op.drop_table("admin_refresh_token")
-    op.drop_table("admin_department")
-    op.drop_table("user_account")
-    op.drop_table("sys_operation_log")
-    op.drop_table("sys_login_log")
-    op.drop_table("sys_file")
-    op.drop_table("sys_dict_type")
-    op.drop_table("sys_config_revision")
-    op.drop_table("sys_config_history")
-    op.drop_table("sys_config")
-    op.drop_table("policy_revision")
-    op.drop_table("casbin_rule")
-    op.drop_table("asset")
-    op.drop_table("admin_role")
-    op.drop_table("admin_menu")
-    op.drop_table("admin_api_resources")
-    op.drop_table("admin_account")
+    op.drop_table(table_name("user_management"))
+    op.drop_table(table_name("admin_profile"))
+    op.drop_table(table_name("user_refresh_token"))
+    op.drop_table(table_name("user_profile"))
+    op.drop_table(table_name("user_auth_identity"))
+    op.drop_table(table_name("sys_file_reference"))
+    op.drop_table(table_name("sys_dict_item"))
+    op.drop_table(table_name("admin_refresh_token"))
+    op.drop_table(table_name("admin_department"))
+    op.drop_table(table_name("user_account"))
+    op.drop_table(table_name("sys_operation_log"))
+    op.drop_table(table_name("sys_login_log"))
+    op.drop_table(table_name("sys_file"))
+    op.drop_table(table_name("sys_dict_type"))
+    op.drop_table(table_name("sys_config_revision"))
+    op.drop_table(table_name("sys_config_history"))
+    op.drop_table(table_name("sys_config"))
+    op.drop_table(table_name("policy_revision"))
+    op.drop_table(table_name("casbin_rule"))
+    op.drop_table(table_name("asset"))
+    op.drop_table(table_name("admin_role"))
+    op.drop_table(table_name("admin_menu"))
+    op.drop_table(table_name("admin_api_resources"))
+    op.drop_table(table_name("admin_account"))

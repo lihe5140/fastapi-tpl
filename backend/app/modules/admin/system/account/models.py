@@ -12,11 +12,11 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.time import china_now
-from app.database.base import Base
+from app.database.base import Base, table_name
 
 
 class AdminAccount(Base):
-    __tablename__ = "admin_account"
+    __tablename__ = table_name("admin_account")
     __table_args__ = (
         UniqueConstraint("username", name="uq_admin_account_username"),
         {"comment": "后台管理员账号"},
@@ -68,7 +68,7 @@ class AdminAccount(Base):
 
 
 class AdminProfile(Base):
-    __tablename__ = "admin_profile"
+    __tablename__ = table_name("admin_profile")
     __table_args__ = (
         UniqueConstraint("admin_id", name="uq_admin_profile_admin_id"),
         {"comment": "后台管理员资料"},
@@ -79,14 +79,14 @@ class AdminProfile(Base):
     )
     admin_id: Mapped[int] = mapped_column(
         BigInteger,
-        ForeignKey("admin_account.id", ondelete="CASCADE"),
+        ForeignKey(table_name("admin_account") + ".id", ondelete="CASCADE"),
         nullable=False,
         comment="关联的管理员账号 ID",
     )
     real_name: Mapped[str | None] = mapped_column(String(64), comment="管理员真实姓名")
     department_id: Mapped[int | None] = mapped_column(
         BigInteger,
-        ForeignKey("admin_department.id"),
+        ForeignKey(table_name("admin_department") + ".id"),
         index=True,
         nullable=True,
         comment="所属部门 ID",

@@ -14,11 +14,11 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.time import china_now
-from app.database.base import Base
+from app.database.base import Base, table_name
 
 
 class AdminMenu(Base):
-    __tablename__ = "admin_menu"
+    __tablename__ = table_name("admin_menu")
     __table_args__ = (
         UniqueConstraint("code", name="uq_admin_menu_code"),
         Index("ix_admin_menu_parent_sort", "parent_id", "sort_order"),
@@ -30,7 +30,7 @@ class AdminMenu(Base):
     )
     parent_id: Mapped[int | None] = mapped_column(
         BigInteger,
-        ForeignKey("admin_menu.id", ondelete="SET NULL"),
+        ForeignKey(table_name("admin_menu") + ".id", ondelete="SET NULL"),
         comment="父级菜单 ID；为空表示顶级菜单",
     )
     code: Mapped[str] = mapped_column(

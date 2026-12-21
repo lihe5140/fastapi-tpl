@@ -4,7 +4,7 @@ from sqlalchemy import BigInteger, DateTime, ForeignKey, String, UniqueConstrain
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.time import china_now
-from app.database.base import Base
+from app.database.base import Base, table_name
 
 
 class DictionaryBase(Base):
@@ -21,7 +21,7 @@ class DictionaryBase(Base):
 
 
 class DictType(DictionaryBase):
-    __tablename__ = "sys_dict_type"
+    __tablename__ = table_name("sys_dict_type")
     __table_args__ = {"comment": "字典类型"}
     name: Mapped[str] = mapped_column(String(64), comment="字典名称")
     code: Mapped[str] = mapped_column(String(64), unique=True, comment="字典编码")
@@ -29,9 +29,11 @@ class DictType(DictionaryBase):
 
 
 class DictItem(DictionaryBase):
-    __tablename__ = "sys_dict_item"
+    __tablename__ = table_name("sys_dict_item")
     __table_args__ = (UniqueConstraint("dict_type_id", "value"), {"comment": "字典项"})
-    dict_type_id: Mapped[int] = mapped_column(ForeignKey("sys_dict_type.id"), comment="字典类型 ID")
+    dict_type_id: Mapped[int] = mapped_column(
+        ForeignKey(table_name("sys_dict_type") + ".id"), comment="字典类型 ID"
+    )
     label: Mapped[str] = mapped_column(String(64), comment="显示名称")
     value: Mapped[str] = mapped_column(String(128), comment="实际值")
     color: Mapped[str] = mapped_column(String(16), comment="标签颜色")

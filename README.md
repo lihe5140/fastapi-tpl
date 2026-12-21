@@ -97,7 +97,7 @@ pnpm dev
 
 ## 数据库与版本维护
 
-- [0001_initial](backend/migrations/versions/0001_initial.py) 创建基础表，[0002_user_management](backend/migrations/versions/0002_user_management.py) 新增内部管理表，[0003_user_labels](backend/migrations/versions/0003_user_labels.py) 对齐内置用户菜单名称与表注释。已有基线库按[升级说明](docs/deployment_and_upgrade.md#客户端用户管理升级)处理。初始化流程另行写入角色、菜单和权限资源。
+- [0001_initial](backend/migrations/versions/0001_initial.py) 是当前唯一模板迁移，按 [DATABASE_TABLE_PREFIX](docs/deployment_and_upgrade.md#数据库表前缀) 直接创建全部 24 张业务表。已有开发库请先[核对并切换基线](docs/deployment_and_upgrade.md#已有开发库)，即使旧修订也叫 `0001_initial`。初始化流程另行写入角色、菜单和权限资源。
 - **旧开发库请勿直接执行初始化、重置或强制标记版本。** 旧链也包含同名的 `0001_initial`。请按[切换流程](docs/deployment_and_upgrade.md#已有开发库)备份、核对旧链末版及实际表结构。
 - 生产环境按[首次生产部署](docs/deployment_and_upgrade.md#首次生产部署)配置密钥、持久化目录和首个管理员。默认上传目录 `backend/static/upload` 存放私有文件，禁止直接公开整个 `static/` 目录。
 - 模板版本由 [VERSION](VERSION)、后端和前端包版本共同维护。发布前按[分阶段验收说明](docs/stage_checks.md)验证全新安装、企业升级和备份恢复。

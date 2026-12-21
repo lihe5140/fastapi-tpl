@@ -13,12 +13,12 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.time import china_now
-from app.database.base import Base
+from app.database.base import Base, table_name
 from app.modules.shared.session.models import RefreshRecord
 
 
 class UserAccount(Base):
-    __tablename__ = "user_account"
+    __tablename__ = table_name("user_account")
     __table_args__ = (
         UniqueConstraint("mobile", name="uq_user_account_mobile"),
         UniqueConstraint("email", name="uq_user_account_email"),
@@ -66,7 +66,7 @@ class UserAccount(Base):
 
 
 class UserAuthIdentity(Base):
-    __tablename__ = "user_auth_identity"
+    __tablename__ = table_name("user_auth_identity")
     __table_args__ = (
         UniqueConstraint(
             "identity_type", "identifier", name="uq_user_auth_identity_type_identifier"
@@ -80,7 +80,7 @@ class UserAuthIdentity(Base):
     )
     user_id: Mapped[int] = mapped_column(
         BigInteger,
-        ForeignKey("user_account.id", ondelete="CASCADE"),
+        ForeignKey(table_name("user_account") + ".id", ondelete="CASCADE"),
         nullable=False,
         comment="所属用户账号 ID",
     )
@@ -103,7 +103,7 @@ class UserAuthIdentity(Base):
 
 
 class UserProfile(Base):
-    __tablename__ = "user_profile"
+    __tablename__ = table_name("user_profile")
     __table_args__ = (
         UniqueConstraint("user_id", name="uq_user_profile_user_id"),
         {"comment": "用户资料"},
@@ -114,7 +114,7 @@ class UserProfile(Base):
     )
     user_id: Mapped[int] = mapped_column(
         BigInteger,
-        ForeignKey("user_account.id", ondelete="CASCADE"),
+        ForeignKey(table_name("user_account") + ".id", ondelete="CASCADE"),
         nullable=False,
         comment="所属用户账号 ID",
     )
@@ -136,7 +136,7 @@ class UserProfile(Base):
 
 
 class UserRefreshToken(RefreshRecord):
-    __tablename__ = "user_refresh_token"
+    __tablename__ = table_name("user_refresh_token")
     __table_args__ = (
         UniqueConstraint("token_hash", name="uq_user_refresh_token_hash"),
         Index("ix_user_refresh_account_family", "account_id", "token_family"),
@@ -145,14 +145,14 @@ class UserRefreshToken(RefreshRecord):
 
     account_id: Mapped[int] = mapped_column(
         BigInteger,
-        ForeignKey("user_account.id", ondelete="CASCADE"),
+        ForeignKey(table_name("user_account") + ".id", ondelete="CASCADE"),
         sort_order=-1,
         nullable=False,
         comment="所属用户账号 ID",
     )
     replaced_by_id: Mapped[int | None] = mapped_column(
         BigInteger,
-        ForeignKey("user_refresh_token.id", ondelete="SET NULL"),
+        ForeignKey(table_name("user_refresh_token") + ".id", ondelete="SET NULL"),
         sort_order=1,
         comment="轮换后新令牌记录 ID",
     )

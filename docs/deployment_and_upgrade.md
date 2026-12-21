@@ -2,9 +2,38 @@
 
 单机部署可以使用 [Docker Compose](compose.md)。下文保留手动部署和历史开发库升级流程。
 
-首版以 `0001_initial` 建立 23 张业务表，`0002_user_management` 再增加一张内部管理表。当前头为 `0003_user_labels`。迁移冻结表结构，初始菜单、角色及授权由初始化流程写入。开发空库在 `backend/` 执行 `./run.sh init`。已有数据请先阅读[已有开发库](#已有开发库)。
+当前唯一模板迁移 `0001_initial` 直接建立 24 张业务表。迁移冻结表结构，初始菜单、角色及授权由初始化流程写入。开发空库在 `backend/` 执行 `./run.sh init`。已有数据请先阅读[已有开发库](#已有开发库)。
 
 部署前核对[系统配置](system_config.md)、[字典](data_dictionary.md)、[邮件密钥](mail.md#部署)、[文件存储](file_management.md)、[部门归属](department_management.md)和[客户端会话](client_users.md)。自定义脚本的导入路径见[模块映射与检查命令](backend_module_refactor.md#44-后续调整的实际命令)。
+
+## 数据库表前缀
+
+`DATABASE_TABLE_PREFIX` 是进程启动配置。在开发环境设置于 `backend/env/.env.dev`，单机 Compose 设置于 `deploy/.env`。默认空字符串。非空时限 24 个字符，以小写字母开头、下划线结尾，中间只允许小写字母、数字和下划线。所有进程须使用相同配置并重启，后台系统参数不提供在线修改。
+
+| 配置 | 管理员表 | 授权表 | 配置表 |
+| --- | --- | --- | --- |
+| 空 | admin_account | casbin_rule | sys_config |
+| `tpl_` | tpl_admin_account | tpl_casbin_rule | tpl_sys_config |
+
+前缀覆盖全部 24 张模板业务表。索引和约束保持原逻辑名称，`alembic_version` 保持独立。每个应用仍应使用独立 MySQL 数据库，不能依靠此配置实现同库多套部署或多租户隔离。表级授权、视图、触发器、存储过程、外部报表及自定义原生 SQL 须另行检查。
+
+**新装**　初始化前确定前缀。初始迁移直接使用目标表名、外键与索引，不经过中间改名步骤。已有开发库须先按下文使用原前缀完成基线切换。
+
+**已使用新基线的数据库**　修改配置文件本身不会迁移数据。先在当前配置下备份并验证可恢复性，暂停 API、定时任务和其他写入者。在 `backend/` 中执行以下命令，生产环境须指定正确的 `APP_ENV_FILE` 和数据库连接。
+
+```bash
+./run.sh check-resources
+./run.sh rename-tables --to tpl_
+# 核对目标数据库、全部表名和备份后执行
+./run.sh rename-tables --to tpl_ --apply
+# 现在把所有部署配置改为 DATABASE_TABLE_PREFIX=tpl_，同步更新 shell 中的覆盖值
+uv run --no-sync alembic check
+./run.sh check-resources
+```
+
+确认检查通过后重启，验证登录、菜单和主要数据。命令只接受当前代码对应的单头数据库，遇到源表缺失、目标已存在或模型差异会停止。若执行中断，先核查实际表名和修订号。MySQL DDL 可能已经提交，不要重复初始化或手动 stamp。预览可重复运行，无需同步授权。
+
+**回退**　保持当前前缀配置，用 `./run.sh rename-tables --to ''` 预览，确认后追加 `--apply` 去掉前缀，再清空配置并检查。恢复备份时使用制作备份当时的前缀和版本。切勿通过降级到 base 去除前缀。
 
 ## 首次生产部署
 
@@ -61,36 +90,35 @@
 
 仅适用于首版发布前从旧迁移链切换的标准开发库。停止写入，备份数据库、配置和上传目录，在恢复出的副本上先演练。确认 `APP_ENV_FILE` 与实际连接目标，以下命令均在 `backend/` 执行。
 
-1. 使用旧提交 `db3d034` 运行 `uv run --no-sync alembic current`。若早于 `0014_developer`，按该提交的升级说明执行 `./run.sh upgrade`，核对菜单、会话和授权，确认唯一版本为 `0014_developer`。旧链也有名为 `0001_initial` 的修订，直接切换新代码执行 `upgrade head` 会漏建后续表。
-2. 在旧代码运行 `uv run --no-sync alembic check` 和 `./run.sh check-resources`，保存结果。切换新代码后先预检，确认通过后再执行写入。
+先用原代码确认旧修订、数据库和前缀。旧链从未发布，只有开发环境可使用以下切换脚本。即使旧记录已经是 `0001_initial`，也要根据实际表结构判断。不要在旧库上直接执行 init、reset 或 stamp。
 
-```bash
-uv run --no-sync python -m scripts.rebase_dev
-uv run --no-sync python -m scripts.rebase_dev --apply
-uv run --no-sync alembic current
-```
+| 旧单头 | 操作 |
+| --- | --- |
+| 原始 14 条链 | 若早于 `0014_developer`，先在旧提交 `db3d034` 升级至该末版，再切换新代码 |
+| `0014_developer` 或上一轮 23 表的 `0001_initial` | 校验原有结构后补建空的 `user_management` 表，保留业务数据 |
+| `0002_user_management` | 核对并更新旧版表注释和字段注释 |
+| `0003_user_labels`、`0004_table_prefix` | 原样保留表名和数据，结构一致时仅更新迁移记录 |
+| 当前 24 表的 `0001_initial` | 复核结构，重复执行无写入 |
 
-脚本仅在 dev 环境运行，核对 0001 的表结构。只有旧单头 `0014_developer` 可更新版本记录，已匹配新基线时重复执行无变化。检查失败时先核对实际结构和旧迁移历史。企业自有表或分支需要单独评审。禁止强制 stamp、重新初始化或重放历史时间转换及种子数据。
-
-确认版本为 `0001_initial`，业务行、菜单和权限与备份一致，再继续下一节。如需撤回，停止服务，保留新增数据，恢复切换前备份及匹配的旧代码。`downgrade base` 会删除全部业务表。
-
-## 客户端用户管理升级
-
-已使用合并后 `0001_initial` 的库直接从这里开始。停止旧实例写入和自动同步，备份数据库、配置和上传目录。先在副本演练。确认目标配置，在 `backend/` 执行以下命令。
+对需要补表或从 0002 切换的库，仅更新原父目录、路径、类型和名称均匹配的“客户端用户”内置菜单。企业自有迁移、未知修订和多头数据库需单独评审。
 
 ```bash
 export PERMISSION_RESOURCE_SYNC_MODE=check
+uv run --no-sync python -m scripts.rebase_dev
+# 核对预览和备份后执行
+uv run --no-sync python -m scripts.rebase_dev --apply
 uv run --no-sync alembic current
-./run.sh upgrade
 uv run --no-sync alembic check
 ./run.sh check-resources
 ```
 
-从 0002 升级到 0003 时，先备份并确认 `user_management.user_id` 仍为模板的 BIGINT 非空列。0003 重新声明该列和表注释。企业若自定义过该列或注释，请先审查 DDL。只有原父目录编码 users 下的内置 users.accounts 菜单仍为原路径、类型和“客户端用户”名称时才更新为“用户管理”。检查权限资源中 user.account 组的名称差异，按需同步。单独从 0003 回退到 0002 保留显示名称和注释，以免覆盖管理员定制。完整恢复使用升级前备份。
+预期唯一版本为 `0001_initial`。结构不符时先排查实际差异。MySQL DDL 可能已提交，回退应恢复匹配的备份、配置及旧代码。`alembic downgrade base` 会删除全部业务表，仅可在一次性测试库使用。
 
-从 0001 迁移至 `0002_user_management` 只创建 `user_management` 表，无需回填。第一次检查发现差异会返回非零。预期退役 `user.account.update`、`user.account.delete`，新增 `user.account.management`、`user.account.remark`，逐条核对预计撤销的普通角色授权。确认后执行 `./run.sh sync-resources` 和 `./run.sh check-resources`，检查无差异再启动配套前后端。已有新增权限保留，后台新增开关默认关闭。重新审核管理信息和备注权限，测试[注册和状态管理](client_users.md)。
+## 客户端用户管理升级
 
-回退前停写并导出内部管理记录、系统设置和角色授权。仅在标准模板 0002 或 0003 单头上可用当前迁移文件执行 `uv run --no-sync alembic downgrade 0001_initial`，会删除管理表及全部备注、停用信息，账号状态不变。旧版不受后台新增开关约束，切回前需限制后台访问。恢复匹配的旧代码并按旧版本检查、同步权限，已撤销的授权不会自动恢复。需要完整恢复时使用升级前备份并核对新增业务数据。
+已有库先完成上述基线检查。核对菜单、用户备注、账号状态和权限。对早于用户管理调整的库，第一次检查发现差异会返回非零。预期退役 `user.account.update`、`user.account.delete`，新增 `user.account.management`、`user.account.remark`，逐条核对预计撤销的普通角色授权。确认后执行 `./run.sh sync-resources` 和 `./run.sh check-resources`，检查无差异再启动配套前后端。已有新增权限保留，后台新增开关默认关闭。重新审核管理信息和备注权限，测试[注册和状态管理](client_users.md)。
+
+旧版本不受后台新增开关约束。回退前应限制后台访问、停写并导出新增记录，恢复匹配的备份和旧代码。已撤销的授权不会通过资源同步自动恢复。
 
 ## 模板发布后的升级约定
 

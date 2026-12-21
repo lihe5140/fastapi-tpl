@@ -5,11 +5,11 @@ from sqlalchemy.dialects.mysql import JSON
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.time import china_now
-from app.database.base import Base
+from app.database.base import Base, table_name
 
 
 class LoginLog(Base):
-    __tablename__ = "sys_login_log"
+    __tablename__ = table_name("sys_login_log")
     __table_args__ = (
         Index("ix_sys_login_account_created", "account_type", "account_id", "created_at"),
         Index("ix_sys_login_created_at", "created_at"),
@@ -38,7 +38,7 @@ class LoginLog(Base):
 
 
 class OperationLog(Base):
-    __tablename__ = "sys_operation_log"
+    __tablename__ = table_name("sys_operation_log")
     __table_args__ = (
         Index("ix_sys_operation_account_created", "account_type", "account_id", "created_at"),
         Index("ix_sys_operation_created_at", "created_at"),

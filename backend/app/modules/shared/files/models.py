@@ -4,11 +4,11 @@ from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, String, UniqueCo
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.time import china_now
-from app.database.base import Base
+from app.database.base import Base, table_name
 
 
 class StoredFile(Base):
-    __tablename__ = "sys_file"
+    __tablename__ = table_name("sys_file")
     __table_args__ = (
         UniqueConstraint("storage_name", "object_key"),
         Index("ix_file_owner", "uploader_type", "uploader_id", "status", "created_at"),
@@ -38,14 +38,16 @@ class StoredFile(Base):
 
 
 class FileReference(Base):
-    __tablename__ = "sys_file_reference"
+    __tablename__ = table_name("sys_file_reference")
     __table_args__ = (
         UniqueConstraint("file_id", "business_type", "business_id", "field_name"),
         Index("ix_file_business", "business_type", "business_id", "field_name"),
         {"comment": "文件业务引用"},
     )
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, comment="引用 ID")
-    file_id: Mapped[int] = mapped_column(ForeignKey("sys_file.id"), comment="文件 ID")
+    file_id: Mapped[int] = mapped_column(
+        ForeignKey(table_name("sys_file") + ".id"), comment="文件 ID"
+    )
     business_type: Mapped[str] = mapped_column(String(64), comment="业务类型")
     business_id: Mapped[int] = mapped_column(BigInteger, comment="业务记录 ID")
     field_name: Mapped[str] = mapped_column(String(64), comment="引用字段")

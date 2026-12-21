@@ -275,11 +275,85 @@ def check_menu_upgrade(db, template):
     assert grants(db) == before
 
 
+def check_prefix(db):
+    """在独立库验证单一基线、旧库切换、冲突保护、往返改名和降级。"""
+    backend_dir = ROOT / "backend"
+
+    def command(prefix, module, *args, fails=""):
+        result = subprocess.run(
+            [sys.executable, "-m", module, *args],
+            cwd=backend_dir,
+            env={**os.environ, "DATABASE_TABLE_PREFIX": prefix},
+            capture_output=True,
+            text=True,
+        )
+        if fails:
+            assert result.returncode != 0 and fails in result.stderr, result.stderr
+        elif result.returncode:
+            raise RuntimeError(result.stderr)
+
+    command("", "alembic", "upgrade", "head")
+    command("", "scripts.seed_data", "--fresh-install")
+    original = {k: v[1] for k, v in snapshot(db).items() if k != "alembic_version"}
+    assert len(original) == 24 and original["casbin_rule"]
+
+    def verify(prefix):
+        current = snapshot(db)
+        assert set(current) == {"alembic_version", *(prefix + k for k in original)}
+        for name, data in original.items():
+            assert current[prefix + name][1] == data, name
+        command(prefix, "alembic", "check")
+
+    # 在隔离测试库模拟上一轮同名的 23 表基线和后续开发修订。
+    db.execute("DROP TABLE user_management")
+    command("", "alembic", "upgrade", "head", fails="scripts.rebase_dev")
+    command("", "scripts.rebase_dev")
+    assert not rows(db, "SHOW TABLES LIKE 'user_management'")
+    command("", "scripts.rebase_dev", "--apply")
+    verify("")
+    db.execute("ALTER TABLE user_management COMMENT = '客户端用户内部管理信息'")
+    db.execute("ALTER TABLE user_management MODIFY user_id BIGINT NOT NULL COMMENT '客户端用户 ID'")
+    for revision in ("0002_user_management", "0003_user_labels"):
+        db.execute("UPDATE alembic_version SET version_num=%s", (revision,))
+        command("", "scripts.rebase_dev", "--apply")
+        verify("")
+    command("", "scripts.rename_tables", "--to", "tpl_", "--apply")
+    db.execute("UPDATE alembic_version SET version_num='0004_table_prefix'")
+    command("tpl_", "scripts.rebase_dev")
+    assert rows(db, "SELECT version_num FROM alembic_version") == (("0004_table_prefix",),)
+    command("tpl_", "scripts.rebase_dev", "--apply")
+    command("tpl_", "scripts.rebase_dev", "--apply")
+    verify("tpl_")
+    command("", "alembic", "upgrade", "head", fails="DATABASE_TABLE_PREFIX")
+    command("tpl_", "scripts.rename_tables", "--to", "shop_")
+    verify("tpl_")
+    db.execute("CREATE TABLE shop_admin_account (id INT PRIMARY KEY)")
+    command("tpl_", "scripts.rename_tables", "--to", "shop_", "--apply", fails="目标已存在")
+    db.execute("DROP TABLE shop_admin_account")
+    verify("tpl_")
+    for old, new in [("tpl_", "shop_"), ("shop_", ""), ("", "user_")]:
+        command(old, "scripts.rename_tables", "--to", new, "--apply")
+        verify(new)
+    command("user_", "alembic", "downgrade", "base")
+    assert rows(db, "SHOW TABLES") == (("alembic_version",),)
+    print("Prefix migration, conflict protection and rollback passed.")
+
+
 def drill(tmp):
     old, new = tmp / "old", tmp / "new"
     bridge = legacy_checkout(tmp / "bridge")
     backend(old, legacy=bridge)
     backend(new)
+    # 验证企业扩展在带前缀的新基线上可以直接安装。
+    with database() as db:
+        for args in [("upgrade", "head"), ("check",)]:
+            subprocess.run(
+                [sys.executable, "-m", "alembic", *args],
+                cwd=new,
+                env={**os.environ, "DATABASE_TABLE_PREFIX": "tpl_"},
+                check=True,
+            )
+        assert rows(db, "SHOW TABLES LIKE 'tpl_equipment'") == (("tpl_equipment",),)
     files = tmp / "private"
     os.environ.update(
         STORAGE_LOCAL_ROOT=str(files),
@@ -430,6 +504,10 @@ if __name__ == "__main__":
         with database():
             subprocess.run(["bash", ROOT / "scripts/check_install.sh"], check=True)
         sys.exit(0)
+    # 旧版夹具的原生 SQL 固定使用无前缀表名。
+    os.environ["DATABASE_TABLE_PREFIX"] = ""
+    with database() as prefix_db:
+        check_prefix(prefix_db)
     with TemporaryDirectory() as folder:
         tmp = Path(folder)
         if os.environ.get("CHECK_UI") == "1":

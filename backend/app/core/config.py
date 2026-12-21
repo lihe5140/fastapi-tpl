@@ -1,13 +1,15 @@
 import os
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
+
+TablePrefix = Annotated[str, Field(max_length=24, pattern=r"^(?:[a-z][a-z0-9_]*_)?$")]
 
 
 class Settings(BaseSettings):
@@ -50,6 +52,9 @@ class Settings(BaseSettings):
     database_user: str = "root"
     database_password: SecretStr
     database_name: str = "app_db"
+    database_table_prefix: TablePrefix = Field(
+        "", description="业务表物理前缀，非空时以小写字母开头、下划线结尾"
+    )
     db_pool_size: int = 10
     db_max_overflow: int = 10
 

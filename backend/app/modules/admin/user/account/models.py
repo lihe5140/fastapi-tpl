@@ -4,16 +4,16 @@ from sqlalchemy import BigInteger, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.time import china_now
-from app.database.base import Base
+from app.database.base import Base, table_name
 
 
 class UserManagement(Base):
-    __tablename__ = "user_management"
+    __tablename__ = table_name("user_management")
     __table_args__ = {"comment": "用户内部管理信息"}
 
     user_id: Mapped[int] = mapped_column(
         BigInteger,
-        ForeignKey("user_account.id", ondelete="CASCADE"),
+        ForeignKey(table_name("user_account") + ".id", ondelete="CASCADE"),
         primary_key=True,
         autoincrement=False,
         comment="用户 ID",

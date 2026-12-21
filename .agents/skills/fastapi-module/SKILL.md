@@ -57,6 +57,10 @@ async def list_orders(
 5. Write the administrator operation audit record in the same transaction as the mutation. Permission or role changes must bump policy revision, reload Casbin, and publish the Redis invalidation notification using the existing helper pattern.
 6. Preserve password hashing, refresh-token revocation, soft-delete, and last-super-admin safeguards for account operations.
 
+## Database table names
+
+Use `table_name("order_item")` from `app.database.base` for physical tables, including Alembic operations and foreign key targets such as `table_name("order") + ".id"`. Keep permission codes independent of the prefix. Autogenerate against an unprefixed development database, wrap the generated table references and test both prefix modes. See [deployment](../../../docs/deployment_and_upgrade.md#数据库表前缀).
+
 ## Verification
 
 - Use the [backend checks](../verify-change/SKILL.md#backend-checks) for Python changes. For dependency-only refactors, compare OpenAPI and discovered permissions before and after the change.

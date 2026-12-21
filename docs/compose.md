@@ -24,6 +24,19 @@
 
 默认入口为 http://127.0.0.1:8080，仅 Web 绑定宿主机回环地址。Nginx 只代理 /api/，覆盖传入的 X-Forwarded-For，阻止通过静态路径获取上传文件和接口文档。API 信任容器网内转发头，不要映射 API 端口或接入不可信容器。对外开放前需配置 HTTPS，按实际可信上游还原客户端 IP 并复核限流与审计，否则多名用户可能共用代理 IP。请限制 Docker 管理权限，避免输出带有密钥的 Compose 配置。
 
+## 表前缀
+
+新装可在 `deploy/.env` 设 `DATABASE_TABLE_PREFIX=tpl_`。已有安装请按[切换说明](deployment_and_upgrade.md#数据库表前缀)先升级到最新版本并备份。以下示例使用默认配置路径，在仓库根目录执行。
+
+```bash
+docker compose --env-file deploy/.env stop web api
+docker compose --env-file deploy/.env run --rm --no-deps api python -m scripts.rename_tables --to tpl_
+# 核对预览后执行，仍使用当前前缀
+docker compose --env-file deploy/.env run --rm --no-deps api python -m scripts.rename_tables --to tpl_ --apply
+# 将 deploy/.env 中 DATABASE_TABLE_PREFIX 改为 tpl_，再检查和重建服务
+./deploy/manage.sh up
+```
+
 ## 备份与升级
 
 ```bash

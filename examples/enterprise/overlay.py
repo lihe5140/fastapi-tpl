@@ -71,14 +71,22 @@ def backend(target: Path, legacy: Path | None = None) -> None:
     shutil.copytree(
         HERE / "equipment", modules / "equipment", ignore=shutil.ignore_patterns("__pycache__")
     )
+    if legacy:
+        model = modules / "equipment/models.py"
+        replace(model, "import Base, table_name", "import Base")
+        replace(model, 'table_name("equipment")', '"equipment"')
     extension = legacy.parent / "examples/enterprise" if legacy else HERE
     shutil.copy(extension / "enterprise_01.py", target / "migrations/versions")
     if not legacy:
-        shutil.copy(HERE / "enterprise_merge_03.py", target / "migrations/versions")
-        shutil.copy(HERE / "enterprise_merge_04.py", target / "migrations/versions")
-        # Only this fixture has a verified old enterprise merge head.
+        # 仅企业演练副本允许切换历史设备分支。
         rebase = target / "scripts/rebase_dev.py"
-        replace(rebase, 'SOURCE = "0014_developer"', 'SOURCE = "enterprise_merge_02"')
+        replace(
+            rebase,
+            'PRE_MANAGEMENT = {"0014_developer", TARGET}',
+            'SOURCES = {"enterprise_merge_02", "enterprise_merge_03", '
+            '"enterprise_merge_04", "enterprise_merge_05"}\n'
+            'PRE_MANAGEMENT = {"enterprise_merge_02", TARGET}',
+        )
         replace(rebase, 'TARGET = "0001_initial"', 'TARGET = "enterprise_01"')
     menus = target / "scripts/data/menus.json"
     menus.write_text(

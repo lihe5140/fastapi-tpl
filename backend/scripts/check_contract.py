@@ -13,7 +13,7 @@ from sqlalchemy.dialects.mysql import dialect
 from sqlalchemy.schema import CreateIndex, CreateTable
 
 from app.database import models as _models  # noqa: F401
-from app.database.base import Base
+from app.database.base import Base, table_name
 from app.database.session import engine
 from app.main import app
 from app.modules.admin.permissions import ACTIONS, BASE_APIS, PROTECTED_CATALOGS
@@ -76,7 +76,8 @@ async def database_contract() -> dict[str, str]:
     async with engine.connect() as connection:
         hashes = {}
         for table in TABLES:
-            result = await connection.execute(text(f"SELECT * FROM {table}"))
+            physical = table if table == "alembic_version" else table_name(table)
+            result = await connection.execute(text(f"SELECT * FROM `{physical}`"))
             hashes[table] = digest(sorted(digest(dict(row)) for row in result.mappings()))
         return hashes
 
