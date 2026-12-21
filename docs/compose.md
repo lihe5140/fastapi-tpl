@@ -2,6 +2,8 @@
 
 适用于单企业、单主机、内置 MySQL 8.4、Redis 7.4、API 和 Nginx 的安装。已有外部数据库、旧版开发库或自定义存储的项目，先看[手动部署与迁移](deployment_and_upgrade.md)。本脚本不负责跨版本升级 MySQL、Redis 或迁移外部对象存储。
 
+查看[生产配置约束](api_and_business.md#生产启动检查)。Compose 的 API 只在隔离网络接受代理流量，配置了显式代理信任。不要把 API 端口直接发布到宿主机。对外服务需配置 HTTPS。可在 deploy/.env 设置 ASSETS_ENABLED 和 ASSET_DATA_SCOPE。升级会补建缺失的资产分类，权限变更仍需审核。
+
 ## 新装
 
 需要 Linux、Bash、Python 3、GNU coreutils、Docker BuildKit 及支持 `up --wait` 和 `start --wait` 的 Compose 插件。仓库根目录执行以下命令。

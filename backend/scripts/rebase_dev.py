@@ -5,7 +5,7 @@ import asyncio
 
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
-from sqlalchemy import Connection, MetaData, inspect, text
+from sqlalchemy import BigInteger, Column, Connection, MetaData, String, Table, inspect, text
 
 from app.core.config import get_settings
 from app.database import models as _models  # noqa: F401
@@ -36,7 +36,17 @@ def rebase(connection: Connection, apply: bool) -> None:
     for table in Base.metadata.sorted_tables:
         if missing and table is management:
             continue
-        table.to_metadata(baseline)
+        if table.name == table_name("asset"):
+            # 旧链只对齐到 0001。新增的资产字段由 0002 负责。
+            Table(
+                table.name,
+                baseline,
+                Column("id", BigInteger, primary_key=True, comment="资产 ID"),
+                Column("name", String(100), nullable=False, comment="资产名称"),
+                comment="企业资产登记",
+            )
+        else:
+            table.to_metadata(baseline)
     old_comments = False
     if source == "0002_user_management":
         previous = baseline.tables[management.name]
@@ -77,7 +87,12 @@ def rebase(connection: Connection, apply: bool) -> None:
               AND child.path = '/users/accounts' AND child.menu_type = 'menu'
               AND parent.code = 'users'
         """)
-    if compare_metadata(context, Base.metadata):
+    if missing:
+        management.to_metadata(baseline)
+    if old_comments:
+        previous.comment = management.comment
+        previous.c.user_id.comment = management.c.user_id.comment
+    if compare_metadata(context, baseline):
         raise RuntimeError("复核失败，拒绝写入版本记录。")
     if source != TARGET:
         result = connection.execute(

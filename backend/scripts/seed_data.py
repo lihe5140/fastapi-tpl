@@ -25,6 +25,7 @@ async def seed_data(*, fresh_install: bool = False) -> None:
     from app.modules.admin.system.menu.models import AdminMenu
     from app.modules.admin.system.policy.models import CasbinRule, PolicyRevision
     from app.modules.admin.system.role.models import AdminRole
+    from scripts.seed_asset_categories import seed_asset_categories
 
     roles_data = load_data("roles.json")
     menus_data = load_data("menus.json")
@@ -45,6 +46,7 @@ async def seed_data(*, fresh_install: bool = False) -> None:
                         raise SystemExit(
                             "首次安装要求空的账号、角色、菜单和策略表；升级请执行 Alembic 迁移"
                         )
+            await seed_asset_categories(session)
             roles = {role.code: role for role in (await session.scalars(select(AdminRole))).all()}
             for row in roles_data:
                 code = row["code"]

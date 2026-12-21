@@ -70,3 +70,7 @@ Use `table_name("order_item")` from `app.database.base` for physical tables, inc
 ## Package ownership
 
 Use the permission prefix under `app/modules/admin/`, e.g. `system.account.list` belongs to `system/account/` and `user.account.list` to `user/account/`. Update the reviewed prefixes in `tests/test_architecture.py` for new domains. Client HTTP handlers belong in `modules/app/`. Put reusable logic in `modules/shared/`; never import either client from shared or cross-import clients. Keep anonymous settings in `api/v1/public.py` backed by the shared public projection. Use `admin/system/log/service.py` for audited administrator operations.
+
+## Standard business modules
+
+Use [the API and business guide](../../../docs/api_and_business.md) and the assets service for new modules. Reuse PageQuery, PageResult, BusinessError and the optional audit and soft-delete mixins. Apply the same visibility predicate to counts, reads and locked mutations. Check related field permissions, validate attachment ownership and commit audit records with the mutation. Verify disabled modules retain registered permission codes.

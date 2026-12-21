@@ -292,7 +292,7 @@ def check_prefix(db):
         elif result.returncode:
             raise RuntimeError(result.stderr)
 
-    command("", "alembic", "upgrade", "head")
+    command("", "alembic", "upgrade", "0001_initial")
     command("", "scripts.seed_data", "--fresh-install")
     original = {k: v[1] for k, v in snapshot(db).items() if k != "alembic_version"}
     assert len(original) == 24 and original["casbin_rule"]
@@ -302,7 +302,8 @@ def check_prefix(db):
         assert set(current) == {"alembic_version", *(prefix + k for k in original)}
         for name, data in original.items():
             assert current[prefix + name][1] == data, name
-        command(prefix, "alembic", "check")
+        if current["alembic_version"][1] == [("0002_asset_example",)]:
+            command(prefix, "alembic", "check")
 
     # 在隔离测试库模拟上一轮同名的 23 表基线和后续开发修订。
     db.execute("DROP TABLE user_management")
@@ -317,12 +318,15 @@ def check_prefix(db):
         db.execute("UPDATE alembic_version SET version_num=%s", (revision,))
         command("", "scripts.rebase_dev", "--apply")
         verify("")
+    command("", "alembic", "upgrade", "head")
     command("", "scripts.rename_tables", "--to", "tpl_", "--apply")
+    command("tpl_", "alembic", "downgrade", "0001_initial")
     db.execute("UPDATE alembic_version SET version_num='0004_table_prefix'")
     command("tpl_", "scripts.rebase_dev")
     assert rows(db, "SELECT version_num FROM alembic_version") == (("0004_table_prefix",),)
     command("tpl_", "scripts.rebase_dev", "--apply")
     command("tpl_", "scripts.rebase_dev", "--apply")
+    command("tpl_", "alembic", "upgrade", "head")
     verify("tpl_")
     command("", "alembic", "upgrade", "head", fails="DATABASE_TABLE_PREFIX")
     command("tpl_", "scripts.rename_tables", "--to", "shop_")
@@ -454,7 +458,14 @@ def drill(tmp):
             assert after[key] == before[key]
         old_api = {r["code"]: r for r in before["admin_api_resources"]}
         new_api = {r["code"]: r for r in after["admin_api_resources"]}
-        assert new_api.keys() - old_api.keys() == {"user.account.management", "user.account.remark"}
+        assert new_api.keys() - old_api.keys() == {
+            "user.account.management",
+            "user.account.remark",
+            "assets.status",
+            "assets.detail",
+            "assets.update",
+            "assets.delete",
+        }
         for code, resource in old_api.items():
             if code in {"user.account.update", "user.account.delete"}:
                 assert new_api[code]["status"] == "inactive"
@@ -471,6 +482,35 @@ def drill(tmp):
             assert grants(db) == after
         run(new, "-m", "alembic", "check")
         run(new, "-m", "unittest", "tests.test_architecture")
+        for _ in range(2):
+            run(new, "-m", "scripts.seed_asset_categories")
+        db.execute("INSERT INTO asset (name) VALUES ('historical')")
+        historical = db.lastrowid
+        from unittest.mock import patch
+
+        with patch.dict(os.environ, ASSETS_ENABLED="false"), serve(new) as api:
+            root = api.login("smoke_owner", "Owner-test-only")["access_token"]
+            assert (
+                api.call("GET", API + "/assets", token=root, status=404)["code"]
+                == "ASSETS_DISABLED"
+            )
+            assert all(
+                m["path"] != "/assets" for m in api.call("GET", API + "/menus/current", token=root)
+            )
+        with patch.dict(os.environ, ASSET_DATA_SCOPE="self"), serve(new) as api:
+            root = api.login("smoke_owner", "Owner-test-only")["access_token"]
+            path = API + "/assets"
+            assert api.call("GET", path, token=root)["total"] == 0
+            api.call("GET", f"{path}/{historical}", token=root, status=404)
+            own = api.call("POST", path, token=root, data={"name": "owned"}, status=201)
+            api.call(
+                "POST",
+                path + "/batch-status",
+                token=root,
+                data={"ids": [historical, own["id"]], "status": "disabled"},
+                status=404,
+            )
+            assert api.call("GET", path, token=root)["items"][0]["status"] == "active"
         with serve(new) as api:
             verify(api, *sample)
             if os.environ.get("CHECK_UI") == "1":

@@ -2,6 +2,8 @@
 
 面向中小企业的单企业管理后台模板，采用 FastAPI、SQLAlchemy 2、MySQL、Redis 和 Ant Design Pro。项目提供独立的管理员与客户端用户认证、角色授权和常用管理模块，可从「资产登记」示例开始扩展业务。
 
+参阅[API 规范、生产检查与标准业务示例](docs/api_and_business.md)和[下一版本计划](docs/next_version_plan.md)。
+
 **当前开发版本为 `0.2.1`，尚未发布首个正式版本。** 已使用旧版开发库的项目，请先阅读[开发库切换说明](docs/deployment_and_upgrade.md#已有开发库)。
 
 [变更记录](CHANGELOG.md) · [开发规范](docs/development_standards.md) · [部署、升级与恢复](docs/deployment_and_upgrade.md)
@@ -28,7 +30,7 @@
 | [系统配置](docs/system_config.md) | 分组参数、配置历史、部署锁定、[数据字典](docs/data_dictionary.md)、[SMTP 配置与测试](docs/mail.md) |
 | [文件管理](docs/file_management.md) | 私有文件上传、预览、业务引用和回收站，支持多个本地存储实例，云存储驱动待接入 |
 | [客户端用户管理](docs/client_users.md) | 自主注册、受控代建、内部备注、停用与强制退出，客户端与管理端使用独立 JWT 密钥 |
-| 资产登记 | 演示分页、筛选、登记表单，以及菜单可见性与接口读写权限的配合 |
+| 资产登记 | 分页筛选排序、详情、增改、软删除、批量启停、部门与分类、私有附件及操作审计 |
 
 部门用于组织人员，角色决定访问权限。变更管理员所属部门不会自动改变其授权。
 
@@ -97,7 +99,7 @@ pnpm dev
 
 ## 数据库与版本维护
 
-- [0001_initial](backend/migrations/versions/0001_initial.py) 是当前唯一模板迁移，按 [DATABASE_TABLE_PREFIX](docs/deployment_and_upgrade.md#数据库表前缀) 直接创建全部 24 张业务表。已有开发库请先[核对并切换基线](docs/deployment_and_upgrade.md#已有开发库)，即使旧修订也叫 `0001_initial`。初始化流程另行写入角色、菜单和权限资源。
+- [0001_initial](backend/migrations/versions/0001_initial.py) 是初始基线，后续 [0002_asset_example](backend/migrations/versions/0002_asset_example.py) 增加资产字段。基线按 [DATABASE_TABLE_PREFIX](docs/deployment_and_upgrade.md#数据库表前缀) 直接创建全部 24 张业务表。已有开发库请先[核对并切换基线](docs/deployment_and_upgrade.md#已有开发库)，即使旧修订也叫 `0001_initial`。初始化流程另行写入角色、菜单和权限资源。
 - **旧开发库请勿直接执行初始化、重置或强制标记版本。** 旧链也包含同名的 `0001_initial`。请按[切换流程](docs/deployment_and_upgrade.md#已有开发库)备份、核对旧链末版及实际表结构。
 - 生产环境按[首次生产部署](docs/deployment_and_upgrade.md#首次生产部署)配置密钥、持久化目录和首个管理员。默认上传目录 `backend/static/upload` 存放私有文件，禁止直接公开整个 `static/` 目录。
 - 模板版本由 [VERSION](VERSION)、后端和前端包版本共同维护。发布前按[分阶段验收说明](docs/stage_checks.md)验证全新安装、企业升级和备份恢复。

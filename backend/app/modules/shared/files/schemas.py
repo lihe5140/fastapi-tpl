@@ -2,6 +2,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.core.pagination import PageResult
+
 
 class FileInfo(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -23,9 +25,7 @@ class Detail(FileInfo):
     sha256: str = Field(description="文件摘要")
 
 
-class Page(BaseModel):
-    items: list[FileInfo] = Field(description="文件列表")
-    total: int = Field(description="符合条件的文件数")
+class Page(PageResult[FileInfo]):
     retention_days: int = Field(description="回收站保留天数")
     uploader: str = Field(description="本人账号")
 

@@ -2,16 +2,20 @@
 
 配套[后端模块架构调整方案](backend_module_refactor.md)。基线为 Git `6739f76`。从 FastAPI 注册结果、OpenAPI、权限目录和角色动作映射提取，未启动服务或读取现网授权。目标目录已实施，原始模块名保留用于对照。
 
-## 有权限编码的 89 个操作
+## 有权限编码的 93 个操作
 
 现有模块相对 `backend/app/modules/`。目标目录相对 `backend/app/modules/admin/`。最后一列列出直接引用该权限的菜单编码和动作键，未展开隐含的查看权限、角色继承或实际授权。授权时仍按原规则补齐依赖。
 
-### `assets/`（2）
+### `assets/`（6）
 
 | 权限编码 | 方法及完整路径 | 现有模块 | 菜单 / 动作或基础集合 |
 | --- | --- | --- | --- |
 | `assets.create` | `POST /api/v1/admin/assets` | `asset` | `assets / create` |
 | `assets.list` | `GET /api/v1/admin/assets` | `asset` | `assets / view` |
+| `assets.detail` | `GET /api/v1/admin/assets/{asset_id}` | `assets` | `assets / detail, edit` |
+| `assets.update` | `PUT /api/v1/admin/assets/{asset_id}` | `assets` | `assets / edit` |
+| `assets.delete` | `DELETE /api/v1/admin/assets/{asset_id}` | `assets` | `assets / delete` |
+| `assets.status` | `POST /api/v1/admin/assets/batch-status` | `assets` | `assets / status` |
 
 ### `dict/`（10）
 
@@ -92,7 +96,7 @@
 
 | 权限编码 | 方法及完整路径 | 现有模块 | 菜单 / 动作或基础集合 |
 | --- | --- | --- | --- |
-| `system.department.assign` | `GET /api/v1/admin/department-options` | `admin_department` | `admin.accounts / department` |
+| `system.department.assign` | `GET /api/v1/admin/department-options` | `admin_department` | `admin.accounts / department`、`assets / department` |
 | `system.department.create` | `POST /api/v1/admin/departments` | `admin_department` | `admin.departments / create` |
 | `system.department.delete` | `DELETE /api/v1/admin/departments/{department_id}` | `admin_department` | `admin.departments / delete` |
 | `system.department.detail` | `GET /api/v1/admin/departments/{department_id}` | `admin_department` | `admin.departments / view` |

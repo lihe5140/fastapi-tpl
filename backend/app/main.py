@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import re
 import time
 import tomllib
 from contextlib import asynccontextmanager
@@ -9,13 +10,14 @@ from uuid import uuid4
 import redis.asyncio as redis
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 from app.api.docs import register_docs
 from app.api.openapi import TemplateAPI
 from app.api.v1.router import router as api_router
 from app.core.config import get_settings
+from app.core.errors import error_response, register_errors
+from app.core.production import check_directories
 from app.database.models import (  # noqa: F401
     AdminAccount,
     AdminMenu,
@@ -34,7 +36,9 @@ from app.database.models import (  # noqa: F401
 from app.database.session import SessionFactory, engine
 from app.modules.admin.system.policy.manager import PolicyManager
 from app.modules.admin.system.policy.resources import discover_resources, initialize_resources
+from app.modules.shared.config.models import ConfigValue
 from app.modules.shared.config.registry import validate_groups
+from app.modules.shared.mail.config import SECRET, decrypt
 
 logger = logging.getLogger("fastapi_template")
 
@@ -49,11 +53,17 @@ def create_app() -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        check_directories(settings)
         redis_client = redis.from_url(settings.redis_url, decode_responses=True)
         try:
             await redis_client.ping()
             async with engine.connect() as connection:
                 await connection.execute(text("SELECT 1"))
+            if settings.production:
+                async with SessionFactory() as session:
+                    credential = await session.get(ConfigValue, f"mail.{SECRET}")
+                    if credential:
+                        decrypt(settings, credential.config_value)
             await initialize_resources(
                 app, redis_client, check_only=settings.check_resources_on_startup
             )
@@ -94,6 +104,7 @@ def create_app() -> FastAPI:
 
     application = TemplateAPI(
         title=settings.app_name,
+        openapi_url="/openapi.json" if settings.serve_docs else None,
         docs_url=None,
         redoc_url=None,
         description="单企业 API 文档；接口说明和分组标签均为中文。",
@@ -135,22 +146,29 @@ def create_app() -> FastAPI:
             },
         ],
     )
-    register_docs(application)
-    application.add_middleware(
-        CORSMiddleware,
-        allow_origins=settings.cors_origins,
-        allow_credentials=True,
-        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
-    )
+    register_errors(application)
+    if settings.serve_docs:
+        register_docs(application)
 
     @application.middleware("http")
     async def request_context(request: Request, call_next):
-        request_id = request.headers.get("X-Request-ID") or str(uuid4())
+        request_id = request.headers.get("X-Request-ID", "")
+        if not re.fullmatch(r"[a-zA-Z0-9_.:-]{1,64}", request_id):
+            request_id = str(uuid4())
         request.state.request_id = request_id
         started = time.perf_counter()
         request.state.started_at = started
-        response = await call_next(request)
+        try:
+            response = await call_next(request)
+        except Exception as exc:
+            # 在发送响应头之前处理异常，使跨域客户端也能读取错误和请求编号。
+            logger.error(
+                "Unhandled request error type=%s id=%s",
+                type(exc).__name__,
+                request_id,
+                exc_info=not settings.production,
+            )
+            response = error_response(request, 500, "Internal server error")
         response.headers["X-Request-ID"] = request_id
         logger.info(
             "request completed id=%r method=%s path=%s status=%s",
@@ -168,19 +186,14 @@ def create_app() -> FastAPI:
         )
         return response
 
-    @application.exception_handler(Exception)
-    async def unexpected_error(request: Request, exc: Exception) -> JSONResponse:
-        logger.exception(
-            "Unhandled request error",
-            extra={"request_id": getattr(request.state, "request_id", None)},
-        )
-        return JSONResponse(
-            status_code=500,
-            content={
-                "detail": "Internal server error",
-                "request_id": getattr(request.state, "request_id", None),
-            },
-        )
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_credentials=True,
+        expose_headers=["X-Request-ID"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+    )
 
     application.include_router(api_router)
     application.state.permission_resources = discover_resources(application)

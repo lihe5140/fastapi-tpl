@@ -41,4 +41,28 @@ class TemplateAPI(FastAPI):
                 models[original] = models.pop(current)
                 aliases[f"#/components/schemas/{current}"] = f"#/components/schemas/{original}"
         _references(schema, aliases)
+        models["ApiError"] = {
+            "type": "object",
+            "required": ["code", "message", "request_id", "detail"],
+            "properties": {
+                "code": {"type": "string", "description": "稳定错误码"},
+                "message": {"type": "string", "description": "错误提示"},
+                "request_id": {"type": "string", "description": "请求追踪 ID"},
+                "detail": {"description": "兼容旧客户端的错误详情或校验错误列表"},
+            },
+        }
+        error = {
+            "description": "请求失败",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ApiError"}}},
+        }
+        for path, methods in schema["paths"].items():
+            if not path.startswith("/api/v1/"):
+                continue
+            for operation in methods.values():
+                if not isinstance(operation, dict) or "responses" not in operation:
+                    continue
+                responses = operation["responses"]
+                responses.setdefault("default", error)
+                if responses.get("422", {}).get("description") == "Validation Error":
+                    responses["422"] = error
         return schema

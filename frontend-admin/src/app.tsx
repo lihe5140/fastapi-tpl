@@ -228,13 +228,6 @@ export const layout: RunTimeLayoutConfig = ({
       history.replace(getLoginRedirect());
     }
   },
-  links: isDev
-    ? [
-        <Link key="openapi" to="/umi/plugin/openapi" target="_blank">
-          <span>OpenAPI 文档</span>
-        </Link>,
-      ]
-    : [],
   ErrorBoundary,
   unAccessible: <ExceptionResult status="403" />,
   menuHeaderRender: undefined,

@@ -17,6 +17,7 @@ class Settings(BaseSettings):
         env_file=BACKEND_ROOT / "env" / ".env.dev",
         env_file_encoding="utf-8",
         case_sensitive=False,
+        hide_input_in_errors=True,
         extra="ignore",
     )
 
@@ -38,6 +39,22 @@ class Settings(BaseSettings):
     file_recycle_retention_days: int = 30
     app_name: str = "FastAPI Template"
     environment: str = "dev"
+    assets_enabled: bool = Field(True, description="启用资产管理业务示例")
+    asset_data_scope: Literal["all", "self"] = Field(
+        "all", description="资产示例可见范围：全公司或本人创建"
+    )
+    api_docs_enabled: bool | None = Field(None, description="是否公开 API 文档，生产环境默认关闭")
+    forwarded_allow_ips: str = Field("127.0.0.1", description="可信反向代理地址")
+    trust_isolated_proxy_network: bool = Field(False, description="仅允许隔离网络中信任全部代理")
+
+    @property
+    def production(self) -> bool:
+        return self.environment.strip().lower() not in ("dev", "test", "development", "testing")
+
+    @property
+    def serve_docs(self) -> bool:
+        return not self.production if self.api_docs_enabled is None else self.api_docs_enabled
+
     permission_resource_sync_mode: Literal["auto", "check"] = Field(
         "auto", description="开发环境启动时自动同步或只读检查权限资源"
     )
@@ -117,4 +134,8 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     env_file = Path(os.getenv("APP_ENV_FILE", BACKEND_ROOT / "env" / ".env.dev"))
-    return Settings(_env_file=env_file, _env_file_encoding="utf-8")
+    from app.core.production import check_production
+
+    settings = Settings(_env_file=env_file, _env_file_encoding="utf-8")
+    check_production(settings)
+    return settings

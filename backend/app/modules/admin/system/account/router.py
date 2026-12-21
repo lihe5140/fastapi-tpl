@@ -5,6 +5,7 @@ from sqlalchemy import ColumnElement, delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.errors import BusinessError
 from app.core.security import hash_password
 from app.core.time import china_now
 from app.database.dependencies import DBSession
@@ -162,7 +163,7 @@ async def save_account(
         try:
             await session.flush()
         except IntegrityError as exc:
-            raise HTTPException(409, "管理员账号已存在") from exc
+            raise BusinessError(409, "ACCOUNT_USERNAME_EXISTS", "管理员账号已存在") from exc
     else:
         scope.require(request, "system.account.status" if status_only else "system.account.update")
         if account_id is None:

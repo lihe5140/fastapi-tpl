@@ -1,16 +1,29 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
-from sqlalchemy import func, select
 
+from app.core.errors import BusinessError
+from app.core.time import china_now
 from app.database.dependencies import DBSession
-from app.modules.admin.assets.models import Asset
-from app.modules.admin.assets.schemas import AssetCreate, AssetPage, AssetResponse
+from app.modules.admin.assets import service
+from app.modules.admin.assets.schemas import (
+    AssetCreate,
+    AssetDetail,
+    AssetPage,
+    AssetQuery,
+    AssetResponse,
+    AssetStatusChange,
+)
 from app.modules.admin.system.account.models import AdminAccount
-from app.modules.admin.system.log.service import add_operation_log
 from app.modules.admin.system.policy.dependencies import require_admin_permission
 
-router = APIRouter(prefix="/assets", tags=["资产登记"])
+
+async def enabled(request: Request) -> None:
+    if not request.app.state.settings.assets_enabled:
+        raise BusinessError(404, "ASSETS_DISABLED", "资产示例未启用")
+
+
+router = APIRouter(prefix="/assets", tags=["资产登记"], dependencies=[Depends(enabled)])
 
 
 @router.get("", summary="分页查询资产")
@@ -18,22 +31,14 @@ async def list_assets(
     request: Request,
     admin: Annotated[AdminAccount, Depends(require_admin_permission("assets.list", "资产登记"))],
     session: DBSession,
-    page: int = Query(1, ge=1, description="页码"),
-    page_size: int = Query(20, ge=1, le=100, description="每页记录数"),
-    name: str = Query("", max_length=100, description="资产名称关键字"),
+    query: Annotated[AssetQuery, Query()],
 ) -> AssetPage:
-    filters = [Asset.name.contains(name, autoescape=True)] if name else []
-    total = await session.scalar(select(func.count()).select_from(Asset).where(*filters))
-    rows = await session.scalars(
-        select(Asset)
-        .where(*filters)
-        .order_by(Asset.id.desc())
-        .offset((page - 1) * page_size)
-        .limit(page_size)
-    )
+    rows, total = await service.listing(request, session, admin, query)
     return AssetPage(
         items=[AssetResponse.model_validate(row) for row in rows],
-        total=total or 0,
+        total=total,
+        page=query.page,
+        page_size=query.page_size,
         can_create=request.app.state.policy_manager.enforce(
             str(admin.id), request.url.path, "POST"
         ),
@@ -47,18 +52,58 @@ async def create_asset(
     admin: Annotated[AdminAccount, Depends(require_admin_permission("assets.create", "资产登记"))],
     session: DBSession,
 ) -> AssetResponse:
-    asset = Asset(name=body.name)
-    session.add(asset)
-    await session.flush()
-    add_operation_log(
-        session,
-        request,
-        admin,
-        module="asset",
-        operation="create",
-        description="登记资产",
-        params={"id": asset.id},
-        response_status=201,
-    )
+    return AssetResponse.model_validate(await service.save(request, session, admin, body))
+
+
+@router.post("/batch-status", status_code=204, summary="批量启停资产")
+async def change_status(
+    body: AssetStatusChange,
+    request: Request,
+    session: DBSession,
+    admin: Annotated[AdminAccount, Depends(require_admin_permission("assets.status", "资产登记"))],
+) -> None:
+    rows = await service.records(request, session, admin, body.ids)
+    for row in rows:
+        row.status = body.status
+        row.updated_by = admin.id
+        row.updated_at = china_now()
+    service.audit(session, request, admin, "status", [row.id for row in rows], body.status)
     await session.commit()
-    return AssetResponse.model_validate(asset)
+
+
+@router.get("/{asset_id}", summary="查看资产详情")
+async def get_asset(
+    asset_id: int,
+    request: Request,
+    session: DBSession,
+    admin: Annotated[AdminAccount, Depends(require_admin_permission("assets.detail", "资产登记"))],
+) -> AssetDetail:
+    (row,) = await service.records(request, session, admin, [asset_id], lock=False)
+    return await service.detail(session, row, admin)
+
+
+@router.put("/{asset_id}", summary="编辑资产")
+async def edit_asset(
+    asset_id: int,
+    body: AssetCreate,
+    request: Request,
+    session: DBSession,
+    admin: Annotated[AdminAccount, Depends(require_admin_permission("assets.update", "资产登记"))],
+) -> AssetResponse:
+    (row,) = await service.records(request, session, admin, [asset_id])
+    return AssetResponse.model_validate(await service.save(request, session, admin, body, row))
+
+
+@router.delete("/{asset_id}", status_code=204, summary="删除资产")
+async def delete_asset(
+    asset_id: int,
+    request: Request,
+    session: DBSession,
+    admin: Annotated[AdminAccount, Depends(require_admin_permission("assets.delete", "资产登记"))],
+) -> None:
+    (row,) = await service.records(request, session, admin, [asset_id])
+    row.deleted_at = china_now()
+    row.updated_by = admin.id
+    await service.bind(session, row, admin, None)
+    service.audit(session, request, admin, "delete", [asset_id])
+    await session.commit()

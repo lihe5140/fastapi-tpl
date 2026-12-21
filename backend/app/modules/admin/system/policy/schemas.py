@@ -1,5 +1,7 @@
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.core.pagination import PageResult
+
 
 class MenuGrant(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -22,11 +24,8 @@ class PermissionNode(BaseModel):
     children: list["PermissionNode"] = Field(description="下级菜单")
 
 
-class PolicyPage[T](BaseModel):
-    items: list[T] = Field(description="当前页记录")
-    total: int = Field(description="符合筛选条件的记录总数")
-    page: int = Field(description="当前页码")
-    page_size: int = Field(description="每页记录数")
+class PolicyPage[T](PageResult[T]):
+    pass
 
 
 class CasbinRuleResponse(BaseModel):

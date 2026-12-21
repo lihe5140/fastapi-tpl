@@ -4,6 +4,12 @@
 
 ## 0.2.1（待发布）
 
+### API、生产环境与业务开发
+
+- 增加[统一错误响应、请求编号和分页约定](docs/api_and_business.md)，保留 HTTP 状态和旧版 detail。生产启动校验凭据、代理、跨域、登录参数及文件目录，生产文档默认关闭。
+- 资产示例支持详情、编辑、软删除、批量启停、筛选排序、部门、分类、附件、操作审计及本人范围。追加 0002_asset_example 和四条权限，见[升级流程](docs/deployment_and_upgrade.md#资产示例升级)。
+- [后续开发计划](docs/next_version_plan.md)列出角色范围、运维、外部服务及发布验收。
+
 ### 数据库表前缀
 
 - 初始迁移支持 `DATABASE_TABLE_PREFIX`，默认空值保留原表名。已有安装可以[预览和切换前缀](docs/deployment_and_upgrade.md#数据库表前缀)。迁移历史表名、权限码、API 及菜单路径保持不变。

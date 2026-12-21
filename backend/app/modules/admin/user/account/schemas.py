@@ -3,6 +3,7 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.core.pagination import PageResult
 from app.modules.shared.user.account.schemas import UserRegisterRequest
 
 
@@ -86,11 +87,8 @@ class Login(BaseModel):
     created_at: datetime = Field(description="事件时间")
 
 
-class Page[T](BaseModel):
-    items: list[T] = Field(description="本页数据")
-    total: int = Field(description="总记录数")
-    page: int = Field(description="当前页")
-    page_size: int = Field(description="每页记录数")
+class Page[T](PageResult[T]):
+    pass
 
 
 class UserPage(Page[ListItem]):

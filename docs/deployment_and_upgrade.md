@@ -2,7 +2,7 @@
 
 单机部署可以使用 [Docker Compose](compose.md)。下文保留手动部署和历史开发库升级流程。
 
-当前唯一模板迁移 `0001_initial` 直接建立 24 张业务表。迁移冻结表结构，初始菜单、角色及授权由初始化流程写入。开发空库在 `backend/` 执行 `./run.sh init`。已有数据请先阅读[已有开发库](#已有开发库)。
+初始迁移 `0001_initial` 直接建立 24 张业务表。当前模板头为 `0002_asset_example`，已在初始基线的库可直接执行[资产示例升级](#资产示例升级)。迁移冻结表结构，初始菜单、角色及授权由初始化流程写入。开发空库在 `backend/` 执行 `./run.sh init`。已有数据请先阅读[已有开发库](#已有开发库)。
 
 部署前核对[系统配置](system_config.md)、[字典](data_dictionary.md)、[邮件密钥](mail.md#部署)、[文件存储](file_management.md)、[部门归属](department_management.md)和[客户端会话](client_users.md)。自定义脚本的导入路径见[模块映射与检查命令](backend_module_refactor.md#44-后续调整的实际命令)。
 
@@ -39,7 +39,7 @@ uv run --no-sync alembic check
 
 以下示例使用 Linux、Nginx、systemd、MySQL 8 和 Redis。假设发布目录为 `/srv/admin/current`，服务账号为 `adminapp`。给该账号读取代码和配置的权限，在 MySQL 中预建专用数据库。配置文件放在发布目录之外，例如 `/etc/admin/app.env`，以数据库迁移账号执行一次迁移，服务运行时使用业务账号。
 
-1. 以 `backend/env/.env.dev.example` 为字段清单创建生产配置，设 `ENVIRONMENT=prod`、`DEBUG=false`、`USER_REGISTRATION_ENABLED=false`、`CORS_ORIGINS=["https://admin.example.com"]`，填写数据库与 Redis 的地址及凭据。分别运行两次 `openssl rand -hex 32` 生成独立的管理员和用户签名密钥。将文件权限设为仅服务账号可读写。
+1. 按[生产启动检查](api_and_business.md#生产启动检查)配置独立可写目录、可信代理及认证。以 `backend/env/.env.dev.example` 为字段清单创建生产配置，设 `ENVIRONMENT=prod`、`DEBUG=false`、`USER_REGISTRATION_ENABLED=false`、`CORS_ORIGINS=["https://admin.example.com"]`，填写数据库与 Redis 的地址及凭据。分别运行两次 `openssl rand -hex 32` 生成独立的管理员和用户签名密钥。将文件权限设为仅服务账号可读写。
 2. 以下命令在发布目录的 `backend/` 执行。新装用专用空库，已有安装走下节的增量升级。
 
    ```bash
@@ -107,12 +107,34 @@ export PERMISSION_RESOURCE_SYNC_MODE=check
 uv run --no-sync python -m scripts.rebase_dev
 # 核对预览和备份后执行
 uv run --no-sync python -m scripts.rebase_dev --apply
+# 基线对齐后，继续以下增量升级
+./run.sh upgrade
+uv run --no-sync python -m scripts.seed_asset_categories
 uv run --no-sync alembic current
 uv run --no-sync alembic check
 ./run.sh check-resources
 ```
 
-预期唯一版本为 `0001_initial`。结构不符时先排查实际差异。MySQL DDL 可能已提交，回退应恢复匹配的备份、配置及旧代码。`alembic downgrade base` 会删除全部业务表，仅可在一次性测试库使用。
+预期唯一版本为 `0002_asset_example`。核对下节列出的新增权限。结构不符时先排查实际差异。MySQL DDL 可能已提交，回退应恢复匹配的备份、配置及旧代码。`alembic downgrade base` 会删除全部业务表，仅可在一次性测试库使用。
+
+## 资产示例升级
+
+已确认使用 24 表初始基线的库先停止写入并备份数据库、文件、配置，在 backend 下执行以下操作。已按上一节完成增量升级的库只需复核。
+
+```bash
+export PERMISSION_RESOURCE_SYNC_MODE=check
+./run.sh upgrade
+uv run --no-sync alembic check
+uv run --no-sync python -m scripts.seed_asset_categories
+./run.sh check-resources
+# 确认差异后执行
+./run.sh sync-resources
+./run.sh check-resources
+```
+
+从原 89 项资源升级只应新增 assets.detail、assets.update、assets.delete 和 assets.status，旧授权无退役、无撤销。首次只读检查有差异时会返回非零。普通角色按需补授权。新增分类仅在启用且字典不存在时写入。历史资产保留主键和名称，状态为 active，未知归属、时间和创建人留空。切换 self 前先处理历史归属。
+
+回退将丢失新增字段。检测到软删除或附件引用时在线 downgrade 会停止。优先恢复配套数据库、文件和旧程序备份，避免直接降级或离线执行破坏性 SQL。
 
 ## 客户端用户管理升级
 

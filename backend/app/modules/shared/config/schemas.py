@@ -3,6 +3,8 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.core.pagination import PageResult
+
 
 class Revision(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
@@ -36,8 +38,5 @@ class HistoryItem(BaseModel):
     created_at: datetime = Field(description="变更时间")
 
 
-class HistoryPage(BaseModel):
-    items: list[HistoryItem] = Field(description="变更记录")
-    total: int = Field(description="记录总数")
-    page: int = Field(description="页码")
-    page_size: int = Field(description="每页记录数")
+class HistoryPage(PageResult[HistoryItem]):
+    pass

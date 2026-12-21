@@ -3,6 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.core.pagination import PageResult
 from app.modules.admin.system.department.schemas import DepartmentOption
 
 
@@ -43,9 +44,5 @@ class AdminAccountResponse(BaseModel):
     created_at: datetime
 
 
-class AdminAccountPage(BaseModel):
+class AdminAccountPage(PageResult[AdminAccountResponse]):
     department_options: list[DepartmentOption] = Field(description="用于成员筛选的部门树")
-    items: list[AdminAccountResponse]
-    total: int
-    page: int
-    page_size: int

@@ -1,8 +1,8 @@
 {
   "counts": {
     "models": 24,
-    "resources": 89,
-    "routes": 112
+    "resources": 93,
+    "routes": 116
   },
   "env_keys": [
     "ADMIN_ACCESS_TOKEN_MINUTES",
@@ -14,6 +14,8 @@
     "ADMIN_LOGIN_MAX_FAILURES",
     "ADMIN_REFRESH_TOKEN_DAYS",
     "APP_NAME",
+    "ASSETS_ENABLED",
+    "ASSET_DATA_SCOPE",
     "AUDIT_RETENTION_DAYS",
     "AVATAR_MAX_SIZE_MB",
     "CORS_ORIGINS",
@@ -46,14 +48,14 @@
     "USER_REGISTRATION_ENABLED"
   ],
   "fingerprints": {
-    "actions": "af263270c5f65aa2e419d000495786d7c14981df386feb8dde051777730a4123",
+    "actions": "c4c30b79c30bb2a3899d0bb095abef47b77b410a567ef996351bdb5ad45081a2",
     "base": "8f6b5a27204f47ea5e92b5cd2e652ea857cffb471d4d36de487dd1703f13ea29",
     "catalogs": "be4507c8b9fc60ff060a96f2404ecff31ff9dc2a634da53f620e335384ffaea9",
-    "models": "73d5798a3f7369fb8ed413689ce57bf2258b10b879421cd4248e75d86a99ea77",
-    "openapi": "40335b8da3cb0ac42e803851cb7474ae86459ad00b45bc9aea1b834ce6e9fab7",
-    "resources": "cc706c910c52037e83754260dcdd4a4046c410ead2c2b6dfe9ac43aa796e8dfb",
-    "routes": "b5f46010ffc706130983f40aef9b08f4f6e63faace70f4fc371f6670ca6717df"
+    "models": "739e39b632184eb4b706e9f182b522dfc7bedc5f129c2a664b2fcbf5267e2360",
+    "openapi": "58967c75df94965dfa6817773f06abdf1983ddcd5987389a44e0eb5013314353",
+    "resources": "efabdd035b08b74f6e03854e3e773ba12fabed6e4e59ceda121ce72dc2373b1d",
+    "routes": "037d6831722deca263631cc4c7df13b8fbc430643bbf39059d877ab78938a49f"
   },
-  "head": "0001_initial",
+  "head": "0002_asset_example",
   "version": "0.2.1"
 }

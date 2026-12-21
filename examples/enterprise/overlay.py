@@ -78,6 +78,7 @@ def backend(target: Path, legacy: Path | None = None) -> None:
     extension = legacy.parent / "examples/enterprise" if legacy else HERE
     shutil.copy(extension / "enterprise_01.py", target / "migrations/versions")
     if not legacy:
+        shutil.copy(HERE / "enterprise_merge_assets.py", target / "migrations/versions")
         # 仅企业演练副本允许切换历史设备分支。
         rebase = target / "scripts/rebase_dev.py"
         replace(
@@ -137,5 +138,5 @@ def backend(target: Path, legacy: Path | None = None) -> None:
         replace(perms, "    ASSETS,", "    ASSETS,\n    EQUIPMENT,")
         tests = target / "tests/test_architecture.py"
         replace(tests, '    "assets",', '    "assets",\n    "equipment",')
-        for count, added in [(86, 1), (112, 2), (89, 2)]:
+        for count, added in [(88, 1), (116, 2), (93, 2)]:
             replace(tests, f", {count})", f", {count + added})")

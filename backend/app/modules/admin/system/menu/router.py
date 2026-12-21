@@ -6,6 +6,7 @@ from sqlalchemy import CursorResult, delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.database.dependencies import DBSession
 from app.modules.admin.permissions import ACTIONS, PROTECTED_CATALOGS
 from app.modules.admin.system.account.models import AdminAccount
@@ -161,6 +162,8 @@ def _filter_runtime_menu(
     subject: str,
     policy_manager,
 ) -> ProMenuItem | None:
+    if (menu.code == "assets" or menu.path == "/assets") and not get_settings().assets_enabled:
+        return None
     if menu.status != "active" or not menu.is_visible:
         return None
 

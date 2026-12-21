@@ -14,7 +14,7 @@
 
 ## 1. 首版边界
 
-路由调整前的提交为 `47242c4`，模板版本 `0.2.1` 待发布，当前 Alembic 头为 `0001_initial`。当前没有正式发布标签。已有代码、历史规划中的目标版本和实际发布记录分开管理。以下 P0 是首版必须通过的验收范围，已有实现仍需回归。
+路由调整前的提交为 `47242c4`，模板版本 `0.2.1` 待发布，当前 Alembic 头为 `0002_asset_example`。当前没有正式发布标签。已有代码、历史规划中的目标版本和实际发布记录分开管理。以下 P0 是首版必须通过的验收范围，已有实现仍需回归。
 
 | 优先级 | 范围 | 当前起点 | 完成标准 |
 | --- | --- | --- | --- |
@@ -77,7 +77,7 @@ P1、P2 每次只引入一个可独立验收的能力。立项时写明调用方
 
 ## 3. 纵向开发流程
 
-以企业新增“设备台账”为例，[独立示例](../examples/enterprise/)在临时副本中运行。模板的默认参考实现见[资产登记接口](../backend/app/modules/admin/assets/router.py)和[资产页面](../frontend-admin/src/pages/assets/index.tsx)。
+以企业新增“设备台账”为例，[独立示例](../examples/enterprise/)在临时副本中运行。[接口约定、生产检查及复用步骤](api_and_business.md)适用于新增业务。模板的默认参考实现见[资产登记接口](../backend/app/modules/admin/assets/router.py)和[资产页面](../frontend-admin/src/pages/assets/index.tsx)。
 
 | 步骤 | 产物与检查点 |
 | --- | --- |
@@ -160,7 +160,7 @@ uv run --no-sync python -m scripts.check_contract --compare "$baseline_dir/basel
 - 路径资源名用小写，多个单词用短横线，字段和查询参数用 snake_case。GET 读取，POST 创建或触发动作，PATCH 部分修改，PUT 替换指定资源，DELETE 删除或撤销。PATCH 明确区分省略、空值和清空。重要写操作说明重试和幂等策略。
 - 新分页接口默认 `page=1`、`page_size=20`，每页 1–100 条。先过滤再计数，排序以唯一键兜底，空页返回空数组和真实总数。新接口返回 `items`、`total`、`page`、`page_size`。保留资产列表的附加能力字段和角色接口省略两个分页参数时的数组响应。
 - Pydantic 输入与输出分离，明确可写字段、长度、枚举、时区、空值和默认值。避免原样输出 ORM。新增接口提供中文 summary、字段描述、成功结构和错误条件。保留 OpenAPI 的 operationId、引用名称和已有响应体结构。
-- 读取或更新成功通常返回 200，创建返回 201，无响应体返回 204。未认证 401，权限不足 403，资源不存在 404，状态或唯一性冲突 409，超限 413，字段校验失败 422，限流 429。错误沿用 FastAPI `detail`，校验失败允许结构化明细。使用 `X-Request-ID` 排障，500 响应不得透出栈或敏感内容。
+- 读取或更新成功通常返回 200，创建返回 201，无响应体返回 204。未认证 401，权限不足 403，资源不存在 404，状态或唯一性冲突 409，超限 413，字段校验失败 422，限流 429。错误返回 `code`、`message`、`request_id` 并保留 FastAPI `detail`，校验失败允许结构化明细。使用 `X-Request-ID` 排障，500 响应不得透出栈或敏感内容。
 
 ### 管理端约定
 
@@ -283,7 +283,7 @@ bash scripts/check_install.sh
 
 [GitHub Actions](../.github/workflows/template.yml) 配置了 frontend、backend、static、upgrade 四项检查。Gitee 或本机可运行 [S0–S3 统一入口](stage_checks.md)。远端流水线和分支保护需在实际托管平台验证，仓库中的工作流文件不能单独保证阻止合并。
 
-[架构测试](../backend/tests/test_architecture.py) 检查导入方向、权限归属、入口例外、菜单动作与公开字段。当前基线为 84 个路径、112 个操作、89 条权限资源。新增功能时先提交逐项差异说明，再同步前缀集合、必要例外、数量断言和[迁移对照表](backend_route_inventory.md)。数量相同仍需检查具体路径、方法、权限和依赖。
+[架构测试](../backend/tests/test_architecture.py) 检查导入方向、权限归属、入口例外、菜单动作与公开字段。当前基线为 88 个路径、116 个操作、93 条权限资源。新增功能时先提交逐项差异说明，再同步前缀集合、必要例外、数量断言和[迁移对照表](backend_route_inventory.md)。数量相同仍需检查具体路径、方法、权限和依赖。
 
 ## 9. 版本与升级
 

@@ -39,6 +39,9 @@ services:
       ENVIRONMENT: prod
       DEBUG: "false"
       FORWARDED_ALLOW_IPS: "*"
+      TRUST_ISOLATED_PROXY_NETWORK: "true"
+      ASSETS_ENABLED: "${ASSETS_ENABLED:-true}"
+      ASSET_DATA_SCOPE: "${ASSET_DATA_SCOPE:-all}"
       PERMISSION_RESOURCE_SYNC_MODE: check
       DATABASE_HOST: db
       DATABASE_USER: tpl

@@ -45,6 +45,8 @@ async def page(
     return Page(
         items=[FileInfo.model_validate(r) for r in rows],
         total=total or 0,
+        page=q.page,
+        page_size=q.page_size,
         uploader=admin.username,
         retention_days=(await service.limits(request, session)).file_recycle_retention_days,
     )

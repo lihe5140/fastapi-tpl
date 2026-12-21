@@ -30,6 +30,7 @@ type AdminTableProps = Omit<
   paginated?: boolean;
   pageSizeOptions?: number[];
   filters?: string[];
+  sortFields?: string[];
   onRecordsLoaded?: (records: AdminRecord[], page?: AdminPageData) => void;
   sidebar?: React.ReactNode;
   children?: React.ReactNode;
@@ -48,6 +49,7 @@ export default function AdminTable({
   paginated,
   pageSizeOptions,
   filters,
+  sortFields,
   onRecordsLoaded,
   sidebar,
   children,
@@ -117,8 +119,13 @@ export default function AdminTable({
             }
           : false
       }
-      request={async (params) => {
+      request={async (params, sort) => {
         const query: Record<string, string | number> = {};
+        const order = sortFields?.find((field) => sort?.[field]);
+        if (order) {
+          query.sort_by = order;
+          query.sort_order = sort[order] === 'ascend' ? 'asc' : 'desc';
+        }
         if (paginated) {
           query.page = Number(params.current ?? 1);
           query.page_size = Number(params.pageSize ?? 20);

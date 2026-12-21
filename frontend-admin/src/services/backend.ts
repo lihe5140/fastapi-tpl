@@ -111,7 +111,8 @@ async function requestBackend<T>(
       skipErrorHandler: true,
     });
   } catch (error) {
-    const status = (error as { response?: { status?: number } }).response?.status;
+    const status = (error as { response?: { status?: number } }).response
+      ?.status;
     const isAuthenticationEndpoint =
       url.endsWith('/auth/login') ||
       url.endsWith('/auth/refresh') ||
@@ -201,7 +202,23 @@ export async function adminRequest<T>(
 }
 
 export function backendError(error: unknown): string {
-  const detail = (error as { response?: { data?: { detail?: unknown } } })
-    .response?.data?.detail;
+  const data = (
+    error as {
+      response?: {
+        data?: {
+          detail?: unknown;
+          message?: unknown;
+          request_id?: string;
+          code?: string;
+        };
+      };
+    }
+  ).response?.data;
+  if (data?.code === 'INTERNAL_ERROR')
+    return data.request_id
+      ? `服务器异常，请提供请求编号 ${data.request_id}`
+      : '服务器异常，请稍后重试';
+  if (typeof data?.message === 'string' && data.message) return data.message;
+  const detail = data?.detail;
   return typeof detail === 'string' ? detail : '操作失败，请稍后重试。';
 }

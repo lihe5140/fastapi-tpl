@@ -41,3 +41,7 @@ Apply this skill when working on active pages, navigation, forms, tables, or fro
 ## Verification
 
 Run `pnpm run tsc`, `pnpm run biome:lint`, `pnpm run test`, and `pnpm run build` for relevant frontend changes. If a command cannot run because dependencies or local services are unavailable, report that directly.
+
+## Standard business pages
+
+See [the business example](../../../docs/api_and_business.md) and src/pages/assets. Map server sorting with AdminTable sortFields, use the shared drawer and selectors, submit only changed optional fields and handle backendError. Verify read-only, missing field permissions, batch failures and a successful round trip in the browser.

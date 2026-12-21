@@ -2,6 +2,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict
 
+from app.core.pagination import PageResult
+
 
 class LoginLogResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -41,15 +43,9 @@ class OperationLogResponse(BaseModel):
     created_at: datetime
 
 
-class LoginLogPage(BaseModel):
-    items: list[LoginLogResponse]
-    total: int
-    page: int
-    page_size: int
+class LoginLogPage(PageResult[LoginLogResponse]):
+    pass
 
 
-class OperationLogPage(BaseModel):
-    items: list[OperationLogResponse]
-    total: int
-    page: int
-    page_size: int
+class OperationLogPage(PageResult[OperationLogResponse]):
+    pass

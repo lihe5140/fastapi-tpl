@@ -77,6 +77,7 @@ case "${1:-}" in
         else
             dc build
             api alembic upgrade head
+            api python -m scripts.seed_asset_categories
             check
             start
         fi ;;

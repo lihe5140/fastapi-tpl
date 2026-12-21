@@ -38,7 +38,11 @@ def call(method, path, *, data=None, token=None, status=200):
         assert response.status == status, (method, path, response.status, status)
         if response.headers.get_content_type() in ("image/webp", "application/octet-stream"):
             return body
-        return json.loads(body) if body else None
+        result = json.loads(body) if body else None
+        if status >= 400 and __name__ == "__main__":
+            assert result["request_id"] == response.headers["X-Request-ID"]
+            assert result["message"] and result["code"] and "detail" in result
+        return result
 
 
 def login(username, password):
@@ -921,8 +925,8 @@ def main():
         for row in resources
     )
     filtered = call("GET", catalog + "?module=assets&method=GET&keyword=assets", token=root)
-    assert filtered["total"] == 1
-    assert [row["code"] for row in filtered["items"]] == ["assets.list"]
+    assert filtered["total"] == 2
+    assert {row["code"] for row in filtered["items"]} == {"assets.list", "assets.detail"}
     assert not any(call("POST", catalog + "/sync", token=root).values())
     roles = call("GET", prefix + "/roles", token=root)
     assert check_pages(prefix + "/roles", root) == roles
@@ -1043,7 +1047,9 @@ def main():
         if resource["module"] == "assets":
             associated = call("GET", f"{catalog}/{resource['id']}/roles", token=root)
             expected = (
-                ["operator", "super_admin"] if resource["method"] == "GET" else ["super_admin"]
+                ["operator", "super_admin"]
+                if resource["code"] == "assets.list"
+                else ["super_admin"]
             )
             assert associated == expected
     row = call("POST", assets, token=root, data={"name": "测试资产"}, status=201)
@@ -1053,7 +1059,48 @@ def main():
         "items": [],
         "total": 0,
         "can_create": True,
+        "page": 1,
+        "page_size": 20,
     }
+    path = f"{assets}/{row['id']}"
+    call("GET", path, token=token, status=403)
+    call("DELETE", path, token=token, status=403)
+    call("PUT", path, token=token, data={"name": "越权"}, status=403)
+    invalid = call(
+        "POST", assets, token=root, data={"name": "X", "password": "do-not-echo"}, status=422
+    )
+    assert invalid["code"] == "VALIDATION_ERROR" and "do-not-echo" not in str(invalid)
+    call("GET", assets + "?sort_by=other", token=root, status=422)
+    call("GET", assets + "?created_from=2025-03-02&created_to=2025-03-01", token=root, status=422)
+    call("PUT", path, token=root, data={"name": "修改", "category": "missing"}, status=422)
+    body = (
+        b'--test-profile\r\nContent-Disposition: form-data; name="file"; filename="asset.txt"'
+        b"\r\nContent-Type: application/octet-stream\r\n\r\nasset\r\n--test-profile--\r\n"
+    )
+    file_code = call("POST", prefix + "/files/upload", token=root, data=body, status=201)[
+        "file_code"
+    ]
+    attachment = prefix + "/files/" + file_code
+    edited = call(
+        "PUT", path, token=root, data={"name": "修改", "category": "office", "file_code": file_code}
+    )
+    assert edited["category"] == "office" and edited["created_at"].endswith("+08:00")
+    assert call("GET", path, token=root)["file_code"] == file_code
+    call("DELETE", attachment, token=root, status=409)
+    batch = assets + "/batch-status"
+    data = {"status": "disabled", "ids": [row["id"]]}
+    call("POST", batch, token=token, data=data, status=403)
+    call("POST", batch, token=root, data={**data, "ids": [row["id"], 99999999]}, status=404)
+    assert call("GET", path, token=root)["status"] == "active"
+    call("POST", batch, token=root, data=data, status=204)
+    assert (
+        call("GET", assets + "?status=disabled&sort_by=name&sort_order=asc", token=root)["total"]
+        == 1
+    )
+    call("DELETE", path, token=root, status=204)
+    assert call("GET", path, token=root, status=404)["code"] == "ASSET_NOT_FOUND"
+    assert call("GET", assets, token=root)["total"] == 0
+    call("DELETE", attachment, token=root, status=204)
     call("POST", assets, token=token, data={"name": "测试"}, status=403)
     account = prefix + "/accounts/" + str(user["id"])
     call("DELETE", account + "/sessions", token=root, status=204)

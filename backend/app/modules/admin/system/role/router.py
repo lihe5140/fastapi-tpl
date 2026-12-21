@@ -5,6 +5,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.errors import BusinessError
 from app.database.dependencies import DBSession
 from app.modules.admin.system.account.models import AdminAccount
 from app.modules.admin.system.auth.service import revoke_admin_sessions
@@ -127,7 +128,7 @@ async def save_role(
     creating = isinstance(body, RoleCreate)
     if isinstance(body, RoleCreate):
         if body.code in scope.roles or body.code == "super_admin":
-            raise HTTPException(409, "角色编码已存在")
+            raise BusinessError(409, "ROLE_CODE_EXISTS", "角色编码已存在")
         role = AdminRole(
             name=body.name, code=body.code, status=body.status, remark=body.remark or None
         )
@@ -184,7 +185,7 @@ async def save_role(
         await _bump_policy_revision(session)
         await session.commit()
     except IntegrityError as exc:
-        raise HTTPException(409, "角色编码冲突") from exc
+        raise BusinessError(409, "ROLE_CODE_EXISTS", "角色编码冲突") from exc
     await _notify_policy_change(request)
     return role_response(role, scope)
 
