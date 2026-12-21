@@ -3,8 +3,11 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.modules.admin_department.schemas import DepartmentOption
+
 
 class AdminUpdate(BaseModel):
+    department_id: int | None = Field(None, gt=0, description="所属部门，省略保留原值，传空移出")
     model_config = ConfigDict(extra="forbid")
     email: str | None = Field(default=None, max_length=128, description="邮箱")
     mobile: str | None = Field(default=None, max_length=32, description="手机号")
@@ -33,12 +36,15 @@ class AdminAccountResponse(BaseModel):
     status: str
     role_id: int | None = Field(default=None, description="所属角色 ID")
     role_name: str | None = Field(default=None, description="所属角色名称")
+    department_id: int | None = Field(None, description="所属部门 ID")
+    department_path: str | None = Field(None, description="完整部门路径")
     manageable: bool = Field(default=False, description="当前管理员能否管理该账号")
     last_login_at: datetime | None
     created_at: datetime
 
 
 class AdminAccountPage(BaseModel):
+    department_options: list[DepartmentOption] = Field(description="用于成员筛选的部门树")
     items: list[AdminAccountResponse]
     total: int
     page: int

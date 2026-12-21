@@ -1,4 +1,5 @@
 from app.modules.admin_account.permissions import ACTIONS as ACCOUNTS
+from app.modules.admin_department.permissions import ACTIONS as DEPARTMENTS
 from app.modules.admin_menu.permissions import ACTIONS as MENUS
 from app.modules.asset.permissions import ACTIONS as ASSETS
 from app.modules.files.permissions import ACTIONS as FILES
@@ -10,6 +11,7 @@ BASE_APIS = {"system.auth.me", "system.auth.logout"}
 PROTECTED_CATALOGS = {"admin.permissions", "settings", "files"}
 ACTIONS: dict[str, dict[str, tuple[str, ...]]] = {
     **ACCOUNTS,
+    **DEPARTMENTS,
     **CONFIG,
     **DICTIONARIES,
     **MENUS,

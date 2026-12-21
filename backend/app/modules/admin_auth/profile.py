@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.admin_auth.models import AdminAccount, AdminProfile
 from app.modules.admin_auth.schemas import ProfileResponse
+from app.modules.admin_department import service as departments
 from app.modules.admin_policy.models import AdminRole, CasbinRule
 
 AVATAR_PREFIX = "/api/v1/admin/auth/avatar/"
@@ -37,6 +38,11 @@ async def profile_response(
         .where(CasbinRule.ptype == "g", CasbinRule.v0 == str(admin.id))
     )
     return ProfileResponse(
+        department_path=departments.label(
+            await departments.departments(session), profile.department_id
+        )
+        if profile and profile.department_id
+        else None,
         username=admin.username,
         role_name=role or "",
         email=admin.email,

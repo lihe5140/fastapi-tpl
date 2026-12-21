@@ -40,6 +40,10 @@ export default [
         component: './system/accounts',
       },
       {
+        path: '/admin/departments',
+        component: './system/departments',
+      },
+      {
         path: '/admin/permissions',
         redirect: '/admin/roles',
       },

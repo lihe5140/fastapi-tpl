@@ -15,9 +15,11 @@ from app.modules.admin_account.schemas import (
     AdminStatusUpdate,
     AdminUpdate,
 )
-from app.modules.admin_auth.models import AdminAccount
+from app.modules.admin_auth.models import AdminAccount, AdminProfile
 from app.modules.admin_auth.schemas import NewPassword
 from app.modules.admin_auth.service import revoke_admin_sessions
+from app.modules.admin_department import service as departments
+from app.modules.admin_department.models import Department
 from app.modules.admin_policy.changes import _bump_policy_revision, _notify_policy_change
 from app.modules.admin_policy.dependencies import require_admin_permission
 from app.modules.admin_policy.models import AdminRole, CasbinRule
@@ -74,10 +76,23 @@ async def list_accounts(
     page_size: int = Query(20, ge=1, le=100, description="每页记录数"),
     keyword: str = Query("", description="账号、邮箱或手机号关键词"),
     role_name: str = Query("", description="所属角色名称关键词"),
+    department_id: int | None = Query(None, ge=0, description="部门 ID，零表示未分配"),
+    include_children: bool = Query(False, description="是否包含下级部门"),
     status: Literal["active", "disabled"] | None = Query(None, description="账号状态"),
 ) -> AdminAccountPage:
     scope = await load_scope(session, admin.id)
     filters: list[ColumnElement[bool]] = [AdminAccount.deleted_at.is_(None)]
+    tree = await departments.departments(session)
+    if department_id == 0:
+        filters.append(AdminProfile.department_id.is_(None))
+    elif department_id:
+        ids = [
+            i
+            for i in tree
+            if i == department_id
+            or (include_children and department_id in departments.path(tree, i))
+        ]
+        filters.append(AdminProfile.department_id.in_(ids))
     if keyword := keyword.strip():
         filters.append(
             or_(
@@ -96,16 +111,24 @@ async def list_accounts(
             for member_id in scope.members[role.code]
         }
         filters.append(AdminAccount.id.in_(member_ids))
-    total = await session.scalar(select(func.count()).select_from(AdminAccount).where(*filters))
-    rows = await session.scalars(
-        select(AdminAccount)
+    query = (
+        select(AdminAccount, AdminProfile.department_id)
+        .outerjoin(AdminProfile, AdminProfile.admin_id == AdminAccount.id)
         .where(*filters)
-        .order_by(AdminAccount.id.desc())
-        .offset((page - 1) * page_size)
-        .limit(page_size)
     )
+    total = await session.scalar(select(func.count()).select_from(query.subquery()))
+    rows = await session.execute(
+        query.order_by(AdminAccount.id.desc()).offset((page - 1) * page_size).limit(page_size)
+    )
+    items = []
+    for account, key in rows:
+        result = account_response(account, scope)
+        result.department_id = key
+        result.department_path = departments.label(tree, key)
+        items.append(result)
     return AdminAccountPage(
-        items=[account_response(a, scope) for a in rows],
+        department_options=departments.options(tree),
+        items=items,
         total=total or 0,
         page=page,
         page_size=page_size,
@@ -149,6 +172,21 @@ async def save_account(
     if "mobile" in body.model_fields_set:
         account.mobile = body.mobile.strip() if body.mobile else None
 
+    profile = await session.scalar(
+        select(AdminProfile).where(AdminProfile.admin_id == account.id).with_for_update()
+    )
+    old_department = profile.department_id if profile else None
+    if "department_id" in body.model_fields_set:
+        scope.require(request, "system.department.assign")
+        if body.department_id != old_department:
+            if body.department_id is not None:
+                department = await session.get(Department, body.department_id, with_for_update=True)
+                if department is None or department.status != "active":
+                    raise HTTPException(422, "请选择启用中的部门")
+            if profile is None:
+                profile = AdminProfile(admin_id=account.id)
+                session.add(profile)
+            profile.department_id = body.department_id
     previous = account_roles(scope, account.id)
     changed = False
     if "role_id" in body.model_fields_set:
@@ -173,6 +211,8 @@ async def save_account(
         scope.require(request, "system.account.status")
         if actor.id == account.id:
             raise HTTPException(409, "不能停用自己的账号")
+        if body.status == "disabled":
+            await departments.protect_leader(session, account.id)
         account.status = body.status
         changed = True
     if not creating and changed:
@@ -193,6 +233,8 @@ async def save_account(
         params={
             "account_id": account.id,
             "status": account.status,
+            "previous_department_id": old_department,
+            "department_id": profile.department_id if profile else None,
             "previous_roles": previous,
             "roles": account_roles(scope, account.id),
         },
@@ -203,7 +245,13 @@ async def save_account(
     await session.commit()
     if changed:
         await _notify_policy_change(request)
-    return account_response(account, scope)
+    result = account_response(account, scope)
+    if profile and profile.department_id:
+        result.department_id = profile.department_id
+        result.department_path = departments.label(
+            await departments.departments(session), profile.department_id
+        )
+    return result
 
 
 @router.post("", status_code=201, summary="创建管理员并分配角色")
@@ -265,6 +313,13 @@ async def delete_account(
     account = await target(session, scope, account_id)
     if actor.id == account.id:
         raise HTTPException(409, "不能删除自己的账号")
+    await departments.protect_leader(session, account.id)
+    profile = await session.scalar(
+        select(AdminProfile).where(AdminProfile.admin_id == account.id).with_for_update()
+    )
+    previous_department = profile.department_id if profile else None
+    if profile:
+        profile.department_id = None
     account.deleted_at = china_now()
     account.status = "disabled"
     await revoke_admin_sessions(session, account)
@@ -278,7 +333,7 @@ async def delete_account(
         actor,
         operation="delete_admin_account",
         description=f"删除管理员 {account.username}",
-        params={"account_id": account.id},
+        params={"account_id": account.id, "previous_department_id": previous_department},
         response_status=204,
     )
     await session.commit()

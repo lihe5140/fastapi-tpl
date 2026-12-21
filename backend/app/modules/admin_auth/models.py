@@ -92,7 +92,11 @@ class AdminProfile(Base):
     )
     real_name: Mapped[str | None] = mapped_column(String(64), comment="管理员真实姓名")
     department_id: Mapped[int | None] = mapped_column(
-        BigInteger, nullable=True, comment="部门 ID，预留字段"
+        BigInteger,
+        ForeignKey("admin_department.id"),
+        index=True,
+        nullable=True,
+        comment="所属部门 ID",
     )
     bio: Mapped[str | None] = mapped_column(String(500), comment="个人简介")
     position: Mapped[str | None] = mapped_column(String(64), comment="管理员岗位")

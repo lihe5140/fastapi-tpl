@@ -17,6 +17,10 @@ import {
 import { useRef, useState } from 'react';
 import AdminEditorDrawer from '@/components/AdminEditorDrawer';
 import AdminTable, { type AdminRecord } from '@/components/AdminTable';
+import DepartmentTreeSelect, {
+  type DepartmentOption,
+  departmentNodes,
+} from '@/components/DepartmentTreeSelect';
 import {
   adminRequest,
   backendError,
@@ -71,16 +75,59 @@ export default function AdminAccounts() {
   const [editor, setEditor] = useState<{
     record?: AdminRecord;
     options: Option[];
+    departments: DepartmentOption[];
   }>();
   const record = editor?.record;
   const self = record?.id === accountId;
   const assign = can('system.role.options');
+  const assignDepartment = can('system.department.assign');
+  const [departments, setDepartments] = useState<DepartmentOption[]>([]);
+  const departmentColumns: ProColumns<AdminRecord>[] = [
+    {
+      title: '所属部门',
+      dataIndex: 'department_id',
+      hideInTable: true,
+      valueType: 'treeSelect',
+      fieldProps: {
+        treeData: [
+          { value: 0, title: '未分配' },
+          ...departmentNodes(departments, true),
+        ],
+        treeDefaultExpandAll: true,
+        showSearch: { treeNodeFilterProp: 'title' },
+        allowClear: true,
+      },
+    },
+    {
+      title: '查询范围',
+      dataIndex: 'include_children',
+      hideInTable: true,
+      valueType: 'select',
+      valueEnum: { false: '仅当前部门', true: '包含下级' },
+      fieldProps: { placeholder: '仅当前部门' },
+    },
+    {
+      title: '所属部门',
+      dataIndex: 'department_path',
+      search: false,
+      ellipsis: true,
+      width: 210,
+      renderText: (value) => value || '未分配',
+    },
+  ];
   const openEditor = async (record?: AdminRecord) => {
     try {
-      const options = assign
-        ? await getAdminModuleData<Option[]>('/api/v1/admin/role-options')
-        : [];
-      setEditor({ record, options });
+      const [options, choices] = await Promise.all([
+        assign
+          ? getAdminModuleData<Option[]>('/api/v1/admin/role-options')
+          : [],
+        assignDepartment
+          ? getAdminModuleData<DepartmentOption[]>(
+              '/api/v1/admin/department-options',
+            )
+          : [],
+      ]);
+      setEditor({ record, options, departments: choices });
     } catch (error) {
       message.error(backendError(error));
     }
@@ -94,6 +141,10 @@ export default function AdminAccounts() {
           username: values.username,
           password: values.password,
         }),
+        ...(assignDepartment &&
+        (values.department_id ?? null) !== (record?.department_id ?? null)
+          ? { department_id: values.department_id ?? null }
+          : {}),
         email: values.email || null,
         mobile: values.mobile || null,
         ...(!record || values.role_id !== record.role_id
@@ -244,10 +295,28 @@ export default function AdminAccounts() {
     <AdminTable
       endpoint={endpoint}
       headerTitle="管理员账号"
+      form={{ name: 'accountSearch' }}
       actionRef={actionRef}
-      columns={[...columns, actionColumn]}
+      columns={[
+        ...columns.slice(0, 3),
+        ...departmentColumns,
+        ...columns.slice(3),
+        actionColumn,
+      ]}
+      onRecordsLoaded={(_, page) =>
+        setDepartments(
+          (page as { department_options?: DepartmentOption[] })
+            ?.department_options ?? [],
+        )
+      }
       paginated
-      filters={['keyword', 'role_name', 'status']}
+      filters={[
+        'keyword',
+        'role_name',
+        'department_id',
+        'include_children',
+        'status',
+      ]}
       toolBarRender={() => [
         can('system.account.create') && assign && (
           <Button key="create" type="primary" onClick={() => void openEditor()}>
@@ -310,6 +379,23 @@ export default function AdminAccounts() {
             ]}
           />
         </Form.Item>
+        {assignDepartment ? (
+          <Form.Item label="所属部门" name="department_id">
+            <DepartmentTreeSelect
+              rows={editor?.departments ?? []}
+              placeholder="未分配"
+            />
+          </Form.Item>
+        ) : (
+          record && (
+            <Form.Item label="所属部门">
+              <Input
+                readOnly
+                value={String(record.department_path || '未分配')}
+              />
+            </Form.Item>
+          )
+        )}
         <Form.Item label="邮箱" name="email" rules={[{ type: 'email' }]}>
           <Input />
         </Form.Item>

@@ -3,6 +3,7 @@ from fastapi import APIRouter
 from app.api.v1.health import router as health_router
 from app.modules.admin_account.router import router as admin_account_router
 from app.modules.admin_auth.router import router as admin_auth_router
+from app.modules.admin_department.router import router as department_router
 from app.modules.admin_menu.router import router as admin_menu_router
 from app.modules.admin_policy.router import router as admin_policy_router
 from app.modules.asset.router import router as asset_router
@@ -22,6 +23,7 @@ router.include_router(asset_router, prefix="/api/v1")
 router.include_router(files_router, prefix="/api/v1")
 router.include_router(mail_router, prefix="/api/v1")
 router.include_router(admin_auth_router, prefix="/api/v1")
+router.include_router(department_router, prefix="/api/v1")
 router.include_router(admin_account_router, prefix="/api/v1")
 router.include_router(admin_menu_router, prefix="/api/v1")
 router.include_router(admin_policy_router, prefix="/api/v1")

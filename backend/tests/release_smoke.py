@@ -265,6 +265,84 @@ def check_mail(root, token, role_path):
     send(4, 429)
 
 
+def check_departments(root, token, role_path, account_id):
+    path = prefix + "/departments"
+    accounts = prefix + "/accounts"
+    account = f"{accounts}/{account_id}"
+    options = prefix + "/department-options"
+    call("GET", path, status=401)
+    call("GET", path, token=token, status=403)
+
+    def grant(actions):
+        call(
+            "PATCH",
+            role_path,
+            token=root,
+            data={
+                "permissions": [
+                    {"menu_code": "admin.accounts", "actions": actions},
+                    {"menu_code": "admin.departments", "actions": ["view"]},
+                ]
+            },
+        )
+
+    grant(["edit"])
+    call("GET", options, token=token, status=403)
+    call("GET", prefix + "/department-leaders", token=token, status=403)
+    call("POST", path, token=token, data={"name": "未授权"}, status=403)
+    assert all(
+        set(x) == {"id", "username"}
+        for x in call("GET", prefix + "/department-leaders", token=root)
+    )
+    parent = call("POST", path, token=root, data={"name": "技术部"}, status=201)
+    pid = parent["id"]
+    parent_url = f"{path}/{pid}"
+    call("POST", path, token=root, data={"name": "技术部"}, status=409)
+    child_data = {"name": "研发组", "parent_id": pid, "leader_id": account_id}
+    child = call("POST", path, token=root, data=child_data, status=201)
+    key = child["id"]
+    url = f"{path}/{key}"
+    call("POST", path, token=root, data=child_data, status=409)
+    call("PATCH", parent_url, token=root, data={"parent_id": key}, status=409)
+    call("PATCH", url, token=root, data={"parent_id": key}, status=409)
+    call("DELETE", parent_url, token=root, status=409)
+    call("PATCH", parent_url, token=root, data={"status": "disabled"}, status=409)
+    call("PATCH", account + "/status", token=root, data={"status": "disabled"}, status=409)
+    call("DELETE", account, token=root, status=409)
+    call("PATCH", account, token=token, data={"department_id": key}, status=403)
+    grant(["edit", "department"])
+    assert call("GET", options, token=token)[0]["children"][0]["id"] == key
+    assert call("PATCH", account, token=token, data={"department_id": key})["department_id"] == key
+    assert (
+        call("GET", prefix + "/auth/profile", token=token)["department_path"] == "技术部 / 研发组"
+    )
+    assert call("GET", accounts + f"?department_id={pid}", token=token)["total"] == 0
+    assert (
+        call("GET", accounts + f"?department_id={pid}&include_children=true", token=token)["total"]
+        == 1
+    )
+    [match] = call("GET", path + "?" + urlencode({"name": "研发"}), token=token)
+    assert match["id"] == pid and match["children"][0]["member_count"] == 1
+    call("DELETE", url, token=root, status=409)
+    call("PATCH", url, token=root, data={"leader_id": None, "status": "disabled"})
+    assert call("PATCH", account, token=token, data={})["department_id"] == key
+    call("PATCH", parent_url, token=root, data={"status": "disabled"})
+    call("POST", path, token=root, data=child_data, status=409)
+    assert (
+        call("PATCH", account, token=token, data={"department_id": None})["department_id"] is None
+    )
+    assert account_id in {
+        a["id"] for a in call("GET", accounts + "?department_id=0", token=token)["items"]
+    }
+    call("PATCH", account, token=token, data={"department_id": key}, status=422)
+    call("PATCH", url, token=root, data={"status": "active"}, status=409)
+    call("PATCH", url, token=root, data={"parent_id": None, "status": "active"})
+    call("PATCH", account, token=token, data={"department_id": key})
+    call("PATCH", account, token=token, data={"department_id": None})
+    call("DELETE", url, token=root, status=204)
+    call("DELETE", parent_url, token=root, status=204)
+
+
 def check_settings(root, token, role_path):
     base = prefix + "/settings/groups"
     history = prefix + "/settings/history?group="
@@ -468,6 +546,7 @@ def check_delegation(root, roles, user, operator):
     call("GET", policies, token=token, status=403)
     call("POST", resources + "/sync", token=token, status=403)
 
+    check_departments(root, token, role_path, user["id"])
     check_settings(root, token, role_path)
     check_mail(root, token, role_path)
     check_dictionaries(root, token, role_path)

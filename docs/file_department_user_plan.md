@@ -163,6 +163,8 @@ FILE_RECYCLE_RETENTION_DAYS=30
 
 ## 3. v0.4.0 部门管理
 
+> 部门管理已在迁移 0011_department 中接入。实际操作与升级说明见[部门管理与管理员归属](department_management.md)。
+
 ### 3.1 组织结构与数据模型
 
 本阶段启用[原架构设计](fastapi_template_architecture.md)中预留的部门归属。单个管理员仍分配一个角色，允许归属一个部门或暂未分配。部门描述组织关系，角色控制可执行操作。**本期按部门筛选不提供数据隔离。**

@@ -17,6 +17,15 @@
     "sort_order": 10
   },
   {
+    "code": "admin.departments",
+    "parent_code": "admin",
+    "name": "部门管理",
+    "path": "/admin/departments",
+    "icon": "apartment",
+    "menu_type": "menu",
+    "sort_order": 15
+  },
+  {
     "code": "admin.permissions",
     "name": "开发工具",
     "path": "/admin/permissions",

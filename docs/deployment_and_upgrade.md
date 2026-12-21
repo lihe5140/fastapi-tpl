@@ -1,5 +1,7 @@
 # 部署、升级与恢复
 
+升级到 0011_department 前，请先检查[预留字段、部门映射与回退影响](department_management.md#升级与回退)。
+
 部署邮件服务前请核对[独立密钥、允许列表及资源同步步骤](mail.md#部署)。
 
 升级到 0010_files 前，请核对[持久化目录、头像迁移和回退步骤](file_management.md)。

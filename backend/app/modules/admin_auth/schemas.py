@@ -57,6 +57,7 @@ class ProfileUpdate(BaseModel):
 
 
 class ProfileResponse(BaseModel):
+    department_path: str | None = Field(description="所属部门完整路径")
     username: str = Field(description="登录账号")
     role_name: str = Field(description="当前角色")
     real_name: str | None = Field(description="姓名")

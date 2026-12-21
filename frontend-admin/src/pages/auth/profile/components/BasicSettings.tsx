@@ -12,6 +12,7 @@ type Editable = {
 export type Profile = Editable & {
   username: string;
   role_name: string;
+  department_path: string | null;
   avatar: string | null;
 };
 
@@ -70,6 +71,9 @@ export default function BasicSettings({
       </Form.Item>
       <Form.Item label="角色">
         <Tag>{profile.role_name}</Tag>
+      </Form.Item>
+      <Form.Item label="所属部门">
+        <Input readOnly value={profile.department_path || '未分配'} />
       </Form.Item>
       <Form.Item
         label="邮箱"

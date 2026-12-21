@@ -1,6 +1,7 @@
 """Import all mapped models for Alembic metadata discovery."""
 
 from app.modules.admin_auth.models import AdminAccount, AdminProfile, AdminRefreshToken
+from app.modules.admin_department.models import Department
 from app.modules.admin_policy.models import (
     AdminApiResource,
     AdminMenu,
@@ -21,6 +22,7 @@ from app.modules.user_auth.models import (
 )
 
 __all__ = [
+    "Department",
     "FileReference",
     "StoredFile",
     "DictItem",
