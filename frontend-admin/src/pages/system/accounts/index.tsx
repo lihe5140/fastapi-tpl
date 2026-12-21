@@ -19,15 +19,14 @@ import AdminEditorDrawer from '@/components/AdminEditorDrawer';
 import AdminTable, { type AdminRecord } from '@/components/AdminTable';
 import DepartmentTreeSelect, {
   type DepartmentOption,
-  departmentNodes,
 } from '@/components/DepartmentTreeSelect';
 import {
   adminRequest,
   backendError,
   getAdminModuleData,
 } from '@/services/backend';
-
 import { usePermissions } from '../usePermissions';
+import DepartmentFilter from './DepartmentFilter';
 
 type Option = { id: number; name: string };
 const endpoint = '/api/v1/admin/accounts';
@@ -82,22 +81,8 @@ export default function AdminAccounts() {
   const assign = can('system.role.options');
   const assignDepartment = can('system.department.assign');
   const [departments, setDepartments] = useState<DepartmentOption[]>([]);
+  const [departmentId, setDepartmentId] = useState<number>();
   const departmentColumns: ProColumns<AdminRecord>[] = [
-    {
-      title: '所属部门',
-      dataIndex: 'department_id',
-      hideInTable: true,
-      valueType: 'treeSelect',
-      fieldProps: {
-        treeData: [
-          { value: 0, title: '未分配' },
-          ...departmentNodes(departments, true),
-        ],
-        treeDefaultExpandAll: true,
-        showSearch: { treeNodeFilterProp: 'title' },
-        allowClear: true,
-      },
-    },
     {
       title: '查询范围',
       dataIndex: 'include_children',
@@ -295,6 +280,16 @@ export default function AdminAccounts() {
     <AdminTable
       endpoint={endpoint}
       headerTitle="管理员账号"
+      sidebar={
+        <DepartmentFilter
+          rows={departments}
+          value={departmentId}
+          onChange={setDepartmentId}
+        />
+      }
+      params={{ department_id: departmentId }}
+      onReset={() => setDepartmentId(undefined)}
+      pageSizeOptions={[10, 20, 50, 100]}
       form={{ name: 'accountSearch' }}
       actionRef={actionRef}
       columns={[

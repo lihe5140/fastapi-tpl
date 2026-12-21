@@ -63,7 +63,11 @@ async def permission_tree(
     return (await GrantCatalog.load(session, request)).tree(scope)
 
 
-@router.get("/roles", summary="查询管理员角色")
+@router.get(
+    "/roles",
+    summary="查询管理员角色",
+    description="传入 page 或 page_size 时返回分页结果，均不传时兼容原有列表格式。",
+)
 async def list_roles(
     session: DBSession,
     admin: Annotated[
@@ -71,7 +75,9 @@ async def list_roles(
     ],
     keyword: str = Query("", description="角色名称、编码或备注关键词"),
     status: Literal["active", "disabled"] | None = Query(None, description="角色状态"),
-) -> list[RoleResponse]:
+    page: int | None = Query(None, ge=1, description="页码，默认第 1 页"),
+    page_size: int | None = Query(None, ge=1, le=100, description="每页条数，默认 20 条"),
+) -> PolicyPage[RoleResponse] | list[RoleResponse]:
     scope = await load_scope(session, admin.id)
     keyword = keyword.strip().casefold()
     result = []
@@ -82,8 +88,18 @@ async def list_roles(
             keyword in value.casefold() for value in (role.name, role.code, role.remark or "")
         ):
             continue
-        result.append(role_response(role, scope))
-    return result
+        result.append(role)
+    if page is None and page_size is None:
+        return [role_response(role, scope) for role in result]
+    page = page or 1
+    page_size = page_size or 20
+    start = (page - 1) * page_size
+    return PolicyPage(
+        items=[role_response(role, scope) for role in result[start : start + page_size]],
+        total=len(result),
+        page=page,
+        page_size=page_size,
+    )
 
 
 @router.get("/roles/{role_id}", summary="查询管理员角色详情")

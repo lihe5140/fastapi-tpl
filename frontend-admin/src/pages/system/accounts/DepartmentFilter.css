@@ -1,0 +1,46 @@
+.account-departments {
+  flex: 0 0 clamp(200px, 16vw, 260px);
+  min-height: 0;
+}
+
+.account-departments-card,
+.account-departments-card > .ant-card-body {
+  height: 100%;
+}
+
+.account-departments-card > .ant-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.account-departments-tree {
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.account-departments-tree .ant-tree-title {
+  overflow-wrap: anywhere;
+}
+
+.account-departments-empty {
+  text-align: center;
+  opacity: 0.65;
+}
+
+.account-departments .account-departments-select {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .account-departments {
+    flex: none;
+  }
+  .account-departments-card {
+    display: none;
+  }
+  .account-departments .account-departments-select {
+    display: flex;
+    width: 100%;
+  }
+}

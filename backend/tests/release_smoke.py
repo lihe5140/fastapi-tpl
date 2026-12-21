@@ -718,7 +718,7 @@ def check_delegation(root, roles, user, operator):
 
 
 def check_pages(path, token):
-    first = call("GET", path, token=token)
+    first = call("GET", path + "?page=1", token=token)
     assert first["page"] == 1 and first["page_size"] == 20
     assert len(first["items"]) == min(first["total"], 20)
     items = []
@@ -823,6 +823,9 @@ def main():
     assert [row["code"] for row in filtered["items"]] == ["assets.list"]
     assert not any(call("POST", catalog + "/sync", token=root).values())
     roles = call("GET", prefix + "/roles", token=root)
+    assert check_pages(prefix + "/roles", root) == roles
+    second = call("GET", prefix + "/roles?page=2&page_size=1", token=root)
+    assert second["items"] == roles[1:2] and second["total"] == len(roles)
     created = call(
         "POST",
         prefix + "/roles",
@@ -834,6 +837,8 @@ def main():
         query = urlencode({"keyword": term, "status": "disabled"})
         [match] = call("GET", prefix + "/roles?" + query, token=root)
         assert match["id"] == created["id"]
+        filtered_roles = call("GET", prefix + "/roles?page_size=1&" + query, token=root)
+        assert filtered_roles["items"] == [match] and filtered_roles["total"] == 1
     assert not call("GET", prefix + "/roles?status=active&keyword=" + created["code"], token=root)
     call("GET", prefix + "/roles?status=unknown", token=root, status=422)
     auto_path = prefix + "/roles/" + str(created["id"])

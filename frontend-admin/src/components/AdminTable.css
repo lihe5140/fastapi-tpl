@@ -36,12 +36,15 @@
   flex: none;
 }
 
-.admin-table-page.ant-pro-page-container .ant-pro-page-container-warp-page-header {
+.admin-table-page.ant-pro-page-container
+  .ant-pro-page-container-warp-page-header {
   padding-block: 12px;
   padding-inline: var(--admin-page-inline-padding);
 }
 
-.admin-table-page .ant-pro-page-container-warp-page-header .ant-page-header-breadcrumb {
+.admin-table-page
+  .ant-pro-page-container-warp-page-header
+  .ant-page-header-breadcrumb {
   padding-block-start: 0;
 }
 
@@ -63,4 +66,39 @@
   overscroll-behavior-y: contain;
   scrollbar-gutter: stable;
   scrollbar-width: thin;
+}
+
+.admin-table-split {
+  display: flex;
+  gap: 16px;
+  min-height: 0;
+  flex: 1;
+}
+
+.admin-table-split > .admin-table {
+  flex: 1;
+  min-width: 0;
+}
+
+.admin-table-page:has(.admin-table-split)
+  :is(
+    .ant-pro-grid-content,
+    .ant-pro-grid-content-children,
+    .ant-pro-page-container-children-container,
+    .admin-table-card,
+    .admin-table-card > .ant-pro-card-body,
+    .admin-table-data,
+    .admin-table-data > .ant-spin,
+    .admin-table-data .ant-spin-container,
+    .admin-table-data .ant-table,
+    .admin-table-data .ant-table-container
+  ) {
+  flex-grow: 1;
+}
+
+@media (max-width: 900px) {
+  .admin-table-split {
+    flex-direction: column;
+    gap: 8px;
+  }
 }

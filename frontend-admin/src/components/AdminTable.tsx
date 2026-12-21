@@ -30,6 +30,7 @@ type AdminTableProps = Omit<
   pageSizeOptions?: number[];
   filters?: string[];
   onRecordsLoaded?: (records: AdminRecord[], page?: AdminPageData) => void;
+  sidebar?: React.ReactNode;
   children?: React.ReactNode;
 };
 
@@ -47,6 +48,7 @@ export default function AdminTable({
   pageSizeOptions,
   filters,
   onRecordsLoaded,
+  sidebar,
   children,
   ...tableProps
 }: AdminTableProps) {
@@ -71,74 +73,84 @@ export default function AdminTable({
     );
   }
 
+  const table = (
+    <ProTable<AdminRecord, Record<string, unknown>>
+      className="admin-table"
+      cardProps={{ className: 'admin-table-card' }}
+      tableClassName="admin-table-data"
+      rowKey={(record) =>
+        String(record.id ?? record.code ?? record.path ?? record.username)
+      }
+      search={
+        filters?.length
+          ? compactSearch
+            ? { filterType: 'light' }
+            : { labelWidth: 88, defaultCollapsed: true }
+          : false
+      }
+      pagination={
+        paginated
+          ? {
+              defaultPageSize: 20,
+              ...(pageSizeOptions && {
+                pageSizeOptions,
+                showSizeChanger: true,
+                showTotal: (total: number) => `共 ${total} 条`,
+              }),
+            }
+          : false
+      }
+      request={async (params) => {
+        const query: Record<string, string | number> = {};
+        if (paginated) {
+          query.page = Number(params.current ?? 1);
+          query.page_size = Number(params.pageSize ?? 20);
+        }
+        for (const field of filters ?? []) {
+          const value = params[field];
+          if (typeof value === 'string' || typeof value === 'number') {
+            query[field] = value;
+          }
+        }
+
+        try {
+          const result = await getAdminModuleData<
+            AdminRecord[] | AdminPageData
+          >(endpoint, query);
+          const records = Array.isArray(result) ? result : result.items;
+          onRecordsLoaded?.(
+            records,
+            Array.isArray(result) ? undefined : result,
+          );
+          return {
+            data: records,
+            success: true,
+            total: Array.isArray(result) ? result.length : result.total,
+          };
+        } catch (error) {
+          const status = getPageErrorStatus(error);
+          if (status) setPageError(status);
+          else message.error(backendError(error));
+          return { data: [], success: false, total: 0 };
+        }
+      }}
+      options={{ density: true, setting: true }}
+      cardBordered
+      bordered={false}
+      scroll={{ x: 'max-content', y: '100%' }}
+      {...tableProps}
+    />
+  );
   return (
     <AdminPageContainer className="admin-table-page" title={false}>
-      <ProTable<AdminRecord, Record<string, unknown>>
-        className="admin-table"
-        cardProps={{ className: 'admin-table-card' }}
-        tableClassName="admin-table-data"
-        rowKey={(record) =>
-          String(record.id ?? record.code ?? record.path ?? record.username)
-        }
-        search={
-          filters?.length
-            ? compactSearch
-              ? { filterType: 'light' }
-              : { labelWidth: 88, defaultCollapsed: true }
-            : false
-        }
-        pagination={
-          paginated
-            ? {
-                defaultPageSize: 20,
-                ...(pageSizeOptions && {
-                  pageSizeOptions,
-                  showSizeChanger: true,
-                  showTotal: (total: number) => `共 ${total} 条`,
-                }),
-              }
-            : false
-        }
-        request={async (params) => {
-          const query: Record<string, string | number> = {};
-          if (paginated) {
-            query.page = Number(params.current ?? 1);
-            query.page_size = Number(params.pageSize ?? 20);
-          }
-          for (const field of filters ?? []) {
-            const value = params[field];
-            if (typeof value === 'string' || typeof value === 'number') {
-              query[field] = value;
-            }
-          }
-
-          try {
-            const result = await getAdminModuleData<
-              AdminRecord[] | AdminPageData
-            >(endpoint, query);
-            const records = Array.isArray(result) ? result : result.items;
-            onRecordsLoaded?.(
-              records,
-              Array.isArray(result) ? undefined : result,
-            );
-            return {
-              data: records,
-              success: true,
-              total: Array.isArray(result) ? result.length : result.total,
-            };
-          } catch (error) {
-            const status = getPageErrorStatus(error);
-            if (status) setPageError(status);
-            else message.error(backendError(error));
-            return { data: [], success: false, total: 0 };
-          }
-        }}
-        options={{ density: true, setting: true }}
-        cardBordered
-        bordered={false}
-        scroll={{ x: 'max-content', y: '100%' }}
-        {...tableProps}
-      />
+      {sidebar ? (
+        <div className="admin-table-split">
+          {sidebar}
+          {table}
+        </div>
+      ) : (
+        table
+      )}
       {children}
     </AdminPageContainer>
   );

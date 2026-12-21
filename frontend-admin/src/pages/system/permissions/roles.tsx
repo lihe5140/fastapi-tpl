@@ -152,6 +152,8 @@ export default function AdminRoles() {
     <AdminTable
       endpoint={endpoint}
       headerTitle="角色管理"
+      paginated
+      pageSizeOptions={[10, 20, 50, 100]}
       filters={['keyword', 'status']}
       actionRef={actionRef}
       columns={[...columns, actionColumn]}
