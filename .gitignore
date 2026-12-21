@@ -13,3 +13,7 @@ pages-templete
 backend/var/avatars/
 backend/var/uploads/
 backend/static/upload/
+
+/deploy/.env
+/deploy/backups/
+/release/

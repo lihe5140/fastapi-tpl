@@ -1,6 +1,8 @@
 # 部署、升级与恢复
 
-首版以 `0001_initial` 建立 23 张业务表，`0002_user_management` 再增加一张内部管理表。迁移冻结表结构，初始菜单、角色及授权由初始化流程写入。开发空库在 `backend/` 执行 `./run.sh init`。已有数据请先阅读[已有开发库](#已有开发库)。
+单机部署可以使用 [Docker Compose](compose.md)。下文保留手动部署和历史开发库升级流程。
+
+首版以 `0001_initial` 建立 23 张业务表，`0002_user_management` 再增加一张内部管理表。当前头为 `0003_user_labels`。迁移冻结表结构，初始菜单、角色及授权由初始化流程写入。开发空库在 `backend/` 执行 `./run.sh init`。已有数据请先阅读[已有开发库](#已有开发库)。
 
 部署前核对[系统配置](system_config.md)、[字典](data_dictionary.md)、[邮件密钥](mail.md#部署)、[文件存储](file_management.md)、[部门归属](department_management.md)和[客户端会话](client_users.md)。自定义脚本的导入路径见[模块映射与检查命令](backend_module_refactor.md#44-后续调整的实际命令)。
 
@@ -84,9 +86,11 @@ uv run --no-sync alembic check
 ./run.sh check-resources
 ```
 
-迁移至 `0002_user_management` 只创建 `user_management` 表，无需回填。第一次检查发现差异会返回非零。预期退役 `user.account.update`、`user.account.delete`，新增 `user.account.management`、`user.account.remark`，逐条核对预计撤销的普通角色授权。确认后执行 `./run.sh sync-resources` 和 `./run.sh check-resources`，检查无差异再启动配套前后端。已有新增权限保留，后台新增开关默认关闭。重新审核管理信息和备注权限，测试[注册和状态管理](client_users.md)。
+从 0002 升级到 0003 时，先备份并确认 `user_management.user_id` 仍为模板的 BIGINT 非空列。0003 重新声明该列和表注释。企业若自定义过该列或注释，请先审查 DDL。只有原父目录编码 users 下的内置 users.accounts 菜单仍为原路径、类型和“客户端用户”名称时才更新为“用户管理”。检查权限资源中 user.account 组的名称差异，按需同步。单独从 0003 回退到 0002 保留显示名称和注释，以免覆盖管理员定制。完整恢复使用升级前备份。
 
-回退前停写并导出内部管理记录、系统设置和角色授权。仅在标准模板单头 `0002_user_management` 上可用当前迁移文件执行 `uv run --no-sync alembic downgrade 0001_initial`，会删除管理表及全部备注、停用信息，账号状态不变。旧版不受后台新增开关约束，切回前需限制后台访问。恢复匹配的旧代码并按旧版本检查、同步权限，已撤销的授权不会自动恢复。需要完整恢复时使用升级前备份并核对新增业务数据。
+从 0001 迁移至 `0002_user_management` 只创建 `user_management` 表，无需回填。第一次检查发现差异会返回非零。预期退役 `user.account.update`、`user.account.delete`，新增 `user.account.management`、`user.account.remark`，逐条核对预计撤销的普通角色授权。确认后执行 `./run.sh sync-resources` 和 `./run.sh check-resources`，检查无差异再启动配套前后端。已有新增权限保留，后台新增开关默认关闭。重新审核管理信息和备注权限，测试[注册和状态管理](client_users.md)。
+
+回退前停写并导出内部管理记录、系统设置和角色授权。仅在标准模板 0002 或 0003 单头上可用当前迁移文件执行 `uv run --no-sync alembic downgrade 0001_initial`，会删除管理表及全部备注、停用信息，账号状态不变。旧版不受后台新增开关约束，切回前需限制后台访问。恢复匹配的旧代码并按旧版本检查、同步权限，已撤销的授权不会自动恢复。需要完整恢复时使用升级前备份并核对新增业务数据。
 
 ## 模板发布后的升级约定
 

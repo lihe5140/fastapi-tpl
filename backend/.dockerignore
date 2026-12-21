@@ -1,0 +1,11 @@
+*
+!requirements.txt
+!pyproject.toml
+!alembic.ini
+!app/
+!migrations/
+!scripts/
+!static/swagger/
+**/__pycache__
+**/*.pyc
+!wheels/

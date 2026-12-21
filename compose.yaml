@@ -1,0 +1,79 @@
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: app_db
+      MYSQL_USER: tpl
+      MYSQL_PASSWORD: ${DATABASE_PASSWORD:?run deploy/manage.sh configure}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?missing root password}
+    volumes: [mysql:/var/lib/mysql]
+    networks: [private]
+    healthcheck:
+      test: ["CMD-SHELL", 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql -h127.0.0.1 -u"$$MYSQL_USER" "$$MYSQL_DATABASE" -e "SELECT 1"']
+      interval: 4s
+      timeout: 5s
+      retries: 40
+  cache:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    networks: [private]
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?missing redis password}
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}", "--appendonly", "yes"]
+    volumes: [redis:/data]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 5s
+      retries: 15
+  api:
+    build: ./backend
+    restart: unless-stopped
+    networks: [private, gateway]
+    depends_on:
+      db: {condition: service_healthy}
+      cache: {condition: service_healthy}
+    volumes: [files:/data]
+    environment:
+      APP_ENV_FILE: /dev/null
+      ENVIRONMENT: prod
+      DEBUG: "false"
+      FORWARDED_ALLOW_IPS: "*"
+      PERMISSION_RESOURCE_SYNC_MODE: check
+      DATABASE_HOST: db
+      DATABASE_USER: tpl
+      DATABASE_NAME: app_db
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD}
+      REDIS_URL: redis://:${REDIS_PASSWORD}@cache:6379/0
+      ADMIN_JWT_SECRET_KEY: ${ADMIN_JWT_SECRET_KEY:?missing admin key}
+      ADMIN_JWT_ISSUER: fastapi-template-admin
+      ADMIN_JWT_AUDIENCE: fastapi-template-admin-api
+      USER_JWT_SECRET_KEY: ${USER_JWT_SECRET_KEY:?missing user key}
+      USER_JWT_ISSUER: fastapi-template-user
+      USER_JWT_AUDIENCE: fastapi-template-user-api
+      USER_REGISTRATION_ENABLED: "false"
+      MAIL_ENCRYPTION_KEY: ${MAIL_ENCRYPTION_KEY:?missing mail key}
+      STORAGE_LOCAL_ROOT: /data/uploads
+      AVATAR_DIR: /data/avatars
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health/ready',timeout=4)"]
+      interval: 5s
+      retries: 15
+  web:
+    build: ./frontend-admin
+    restart: unless-stopped
+    networks: [gateway]
+    depends_on:
+      api: {condition: service_healthy}
+    ports: ["127.0.0.1:${HTTP_PORT:-8080}:80"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1/api/v1/public/settings"]
+      interval: 5s
+      retries: 12
+networks:
+  private: {internal: true}
+  gateway:
+volumes:
+  mysql:
+  redis:
+  files:

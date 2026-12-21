@@ -75,6 +75,7 @@ def backend(target: Path, legacy: Path | None = None) -> None:
     shutil.copy(extension / "enterprise_01.py", target / "migrations/versions")
     if not legacy:
         shutil.copy(HERE / "enterprise_merge_03.py", target / "migrations/versions")
+        shutil.copy(HERE / "enterprise_merge_04.py", target / "migrations/versions")
         # Only this fixture has a verified old enterprise merge head.
         rebase = target / "scripts/rebase_dev.py"
         replace(rebase, 'SOURCE = "0014_developer"', 'SOURCE = "enterprise_merge_02"')

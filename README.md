@@ -6,11 +6,23 @@
 
 [变更记录](CHANGELOG.md) · [开发规范](docs/development_standards.md) · [部署、升级与恢复](docs/deployment_and_upgrade.md)
 
+## Docker Compose 快速部署
+
+在具备 Docker Compose v2、Bash、Python 3.12 和 GNU 工具的 Linux 主机上，从仓库根目录执行以下命令。首次安装需要空的专用数据卷，并会交互式设置管理员密码。
+
+```bash
+./deploy/manage.sh configure
+./deploy/manage.sh install admin
+./deploy/manage.sh status
+```
+
+默认访问 `http://127.0.0.1:8080`。安装前请单独保管 `deploy/.env`。已有数据请使用[升级和恢复流程](docs/compose.md)，不要重复初始化。详见[本轮验收报告](docs/release_readiness.md)。
+
 ## 功能概览
 
 | 模块 | 已实现的能力 |
 | --- | --- |
-| 工作台与个人中心 | 默认进入工作台，支持查看和修改个人资料、更换头像、修改密码 |
+| 工作台与个人中心 | 默认进入工作台，按菜单和接口权限显示业务总数，支持查看和修改个人资料、更换头像、修改密码 |
 | [系统管理](docs/admin_operations.md) | 管理员筛选、[部门树与成员归属](docs/department_management.md)、单角色分配、菜单与 API 授权、密码重置、会话撤销 |
 | 开发工具与审计日志 | 查看 API 权限资源、关联角色和 Casbin 策略，查询登录日志和操作日志 |
 | [系统配置](docs/system_config.md) | 分组参数、配置历史、部署锁定、[数据字典](docs/data_dictionary.md)、[SMTP 配置与测试](docs/mail.md) |
@@ -85,7 +97,7 @@ pnpm dev
 
 ## 数据库与版本维护
 
-- [0001_initial](backend/migrations/versions/0001_initial.py) 创建基础表，[0002_user_management](backend/migrations/versions/0002_user_management.py) 新增内部管理表。已有基线库按[升级说明](docs/deployment_and_upgrade.md#客户端用户管理升级)处理。初始化流程另行写入角色、菜单和权限资源。
+- [0001_initial](backend/migrations/versions/0001_initial.py) 创建基础表，[0002_user_management](backend/migrations/versions/0002_user_management.py) 新增内部管理表，[0003_user_labels](backend/migrations/versions/0003_user_labels.py) 对齐内置用户菜单名称与表注释。已有基线库按[升级说明](docs/deployment_and_upgrade.md#客户端用户管理升级)处理。初始化流程另行写入角色、菜单和权限资源。
 - **旧开发库请勿直接执行初始化、重置或强制标记版本。** 旧链也包含同名的 `0001_initial`。请按[切换流程](docs/deployment_and_upgrade.md#已有开发库)备份、核对旧链末版及实际表结构。
 - 生产环境按[首次生产部署](docs/deployment_and_upgrade.md#首次生产部署)配置密钥、持久化目录和首个管理员。默认上传目录 `backend/static/upload` 存放私有文件，禁止直接公开整个 `static/` 目录。
 - 模板版本由 [VERSION](VERSION)、后端和前端包版本共同维护。发布前按[分阶段验收说明](docs/stage_checks.md)验证全新安装、企业升级和备份恢复。

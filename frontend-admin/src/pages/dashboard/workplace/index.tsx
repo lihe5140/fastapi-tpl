@@ -33,6 +33,47 @@ import { menuIcons } from '@/components/menuIcons';
 import { CardSkeleton } from '@/components/Skeleton';
 import { getAdminModuleData } from '@/services/backend';
 
+import { visibleMetrics } from './overview';
+
+function OverviewCard({
+  accountId,
+  metric,
+}: {
+  accountId: number;
+  metric: ReturnType<typeof visibleMetrics>[number];
+}) {
+  const { resource, title, path } = metric;
+  const stats = useQuery({
+    queryKey: ['workplace', accountId, 'total', resource],
+    queryFn: () =>
+      getAdminModuleData<{ total: number }>(`/api/v1/admin/${resource}`, {
+        page: 1,
+        page_size: 1,
+      }),
+    retry: false,
+    gcTime: 0,
+  });
+  return (
+    <Card
+      size="small"
+      title={<Link to={path}>{title}</Link>}
+      extra={
+        <Link to={path} aria-label={`查看${title}`}>
+          <ArrowRightOutlined />
+        </Link>
+      }
+    >
+      {stats.isError ? (
+        <Button size="small" onClick={() => stats.refetch()}>
+          加载失败，重试
+        </Button>
+      ) : (
+        <Statistic loading={stats.isLoading} value={stats.data?.total ?? '—'} />
+      )}
+    </Card>
+  );
+}
+
 type Operation = {
   id: number;
   username: string;
@@ -115,6 +156,10 @@ export default function Workplace() {
     gcTime: 0,
   });
   if (!user || user.must_change_password) return null;
+  const metrics = visibleMetrics(
+    modules.map((item) => item.path),
+    user.permissions ?? [],
+  );
   const hour = new Date().getHours();
   const greeting =
     hour < 6
@@ -165,7 +210,7 @@ export default function Workplace() {
                 </Typography.Text>
               </div>
             </Flex>
-            <Flex gap={32} wrap>
+            <Flex gap={20} wrap>
               <Statistic title="可用菜单" value={modules.length} />
               <Statistic
                 title="接口权限"
@@ -182,6 +227,24 @@ export default function Workplace() {
             </Flex>
           </Flex>
         </Card>
+        {metrics.length > 0 && (
+          <div
+            style={{
+              display: 'grid',
+              gap: 16,
+              gridTemplateColumns:
+                'repeat(auto-fit,minmax(min(100%, 200px),1fr))',
+            }}
+          >
+            {metrics.map((metric) => (
+              <OverviewCard
+                key={metric.resource}
+                accountId={user.id}
+                metric={metric}
+              />
+            ))}
+          </div>
+        )}
         <Row gutter={[16, 16]}>
           <Col xs={24} xl={16}>
             <Flex vertical gap={16}>
@@ -265,9 +328,10 @@ export default function Workplace() {
                   ))}
                 </Row>
               </Card>
-              {user.permissions?.includes('system.log.operation') && (
-                <Activities accountId={user.id} />
-              )}
+              {user.permissions?.includes('system.log.operation') &&
+                modules.some((item) => item.path === '/logs/operation') && (
+                  <Activities accountId={user.id} />
+                )}
             </Flex>
           </Col>
         </Row>

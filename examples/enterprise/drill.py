@@ -373,6 +373,9 @@ def drill(tmp):
         run(new, "-m", "alembic", "upgrade", "head")
         run(new, "-m", "scripts.sync_resources")
         after = grants(db)
+        for menu in before["admin_menu"]:
+            if menu["code"] == "users.accounts" and menu["name"] == "客户端用户":
+                menu["name"] = "用户管理"
         for key in ("casbin_rule", "admin_menu", "policy_revision"):
             assert after[key] == before[key]
         old_api = {r["code"]: r for r in before["admin_api_resources"]}
@@ -382,7 +385,12 @@ def drill(tmp):
             if code in {"user.account.update", "user.account.delete"}:
                 assert new_api[code]["status"] == "inactive"
             else:
-                assert resource == new_api[code]
+                expected = dict(resource)
+                if code.startswith("user.account.") and resource["group_name"] == "客户端用户":
+                    expected["group_name"] = "用户"
+                    expected["name"] = resource["name"].replace("客户端用户", "用户")
+                    expected["updated_at"] = new_api[code]["updated_at"]
+                assert expected == new_api[code], code
         for _ in range(2):
             run(new, "-m", "alembic", "upgrade", "head")
             run(new, "-m", "scripts.sync_resources", "--check-only")

@@ -1,4 +1,5 @@
 import routes from '@root/config/routes';
+import { showDashboardExamples } from '@root/config/routes/dashboard';
 import simple from '@root/config/routes.simple';
 import { describe, expect, it } from 'vitest';
 import { catalogPaths, pagePaths } from './pages/system/menus/options';
@@ -19,7 +20,14 @@ describe('页面、路由与菜单契约', () => {
     for (const route of pages)
       expect(route).toMatchObject({ component: `.${route.path}` });
     const entries = __PAGE_FILES__.filter(
-      (file) => file.endsWith('/index.tsx') && !file.includes('/components/'),
+      (file) =>
+        file.endsWith('/index.tsx') &&
+        !file.includes('/components/') &&
+        (showDashboardExamples ||
+          ![
+            'dashboard/analysis/index.tsx',
+            'dashboard/monitor/index.tsx',
+          ].includes(file)),
     );
     expect(
       pages.map((route) => `${route.path.slice(1)}/index.tsx`).sort(),

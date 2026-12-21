@@ -1,0 +1,12 @@
+node_modules
+dist
+.umi*
+.env*
+.turbopack
+.vitest
+.husky
+.git
+src/.umi*
+src/pages-templete
+e2e-out
+*.log

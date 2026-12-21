@@ -1,7 +1,9 @@
 import { pageRoute } from './helpers';
 import { homePath } from './paths';
 
-export const dashboardPages = [
+// 仅在演示构建中手动开启，菜单和静态路由共用此开关。
+export const showDashboardExamples = false;
+const pages = [
   {
     path: homePath,
     name: '工作台',
@@ -18,6 +20,10 @@ export const dashboardPages = [
     icon: 'lineChart',
   },
 ];
+
+export const dashboardPages = pages.filter(
+  (page) => showDashboardExamples || page.path === homePath,
+);
 
 export default [
   { path: '/dashboard', redirect: homePath },

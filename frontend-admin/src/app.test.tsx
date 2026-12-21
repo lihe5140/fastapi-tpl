@@ -159,6 +159,12 @@ describe('仪表盘路由', () => {
         });
       }
       for (const name of ['workplace', 'analysis', 'monitor']) {
+        if (name !== 'workplace') {
+          expect(
+            config.some((item) => item.path === `/dashboard/${name}`),
+          ).toBe(false);
+          continue;
+        }
         expect(
           config.find((item) => item.path === `/dashboard/${name}`),
         ).toMatchObject({
