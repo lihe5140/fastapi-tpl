@@ -7,6 +7,7 @@ from app.modules.admin.system.department.models import Department
 from app.modules.admin.system.menu.models import AdminMenu
 from app.modules.admin.system.policy.models import AdminApiResource, CasbinRule, PolicyRevision
 from app.modules.admin.system.role.models import AdminRole
+from app.modules.admin.user.account.models import UserManagement
 from app.modules.shared.config.models import ConfigHistory, ConfigRevision, ConfigValue
 from app.modules.shared.dict.models import DictItem, DictType
 from app.modules.shared.files.models import FileReference, StoredFile
@@ -39,6 +40,7 @@ __all__ = [
     "OperationLog",
     "PolicyRevision",
     "UserAccount",
+    "UserManagement",
     "UserAuthIdentity",
     "UserProfile",
     "UserRefreshToken",

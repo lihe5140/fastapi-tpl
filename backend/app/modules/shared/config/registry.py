@@ -72,6 +72,11 @@ class Security(Parameters):
 
 
 class User(Parameters):
+    admin_creation_enabled: bool = Field(
+        False,
+        title="允许后台新增客户端用户",
+        description="独立于客户端自主注册，开启后仍需新增用户权限",
+    )
     registration_enabled: bool = Field(
         False, title="开放客户端注册", description="关闭后已注册用户仍可登录，不影响管理员账号"
     )

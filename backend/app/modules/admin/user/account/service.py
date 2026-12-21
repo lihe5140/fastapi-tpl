@@ -1,5 +1,3 @@
-import base64
-from contextlib import AbstractAsyncContextManager, nullcontext
 from datetime import datetime
 
 from fastapi import HTTPException, Request
@@ -9,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.admin.system.account.models import AdminAccount
 from app.modules.admin.system.log.service import add_operation_log
 from app.modules.admin.user.account import schemas as schema
+from app.modules.admin.user.account.models import UserManagement
 from app.modules.shared.user.account import avatar
 from app.modules.shared.user.account.masking import mask
 from app.modules.shared.user.account.models import UserAccount as Account
@@ -55,9 +54,13 @@ async def search(
     registered_end: datetime | None,
     login_start: datetime | None,
     login_end: datetime | None,
-) -> schema.Page[schema.Summary]:
+    request: Request,
+    admin: AdminAccount,
+    admin_creation_enabled: bool,
+) -> schema.UserPage:
     stmt = (
-        select(Account, Profile)
+        select(Account, Profile, UserManagement.remark)
+        .outerjoin(UserManagement, UserManagement.user_id == Account.id)
         .outerjoin(Profile, Profile.user_id == Account.id)
         .where(Account.deleted_at.is_(None))
     )
@@ -66,10 +69,9 @@ async def search(
     if keyword and (term := keyword.strip()):
         stmt = stmt.where(
             or_(
-                *(
-                    col.contains(term, autoescape=True)
-                    for col in (Account.mobile, Account.email, Profile.nickname)
-                )
+                Profile.nickname.contains(term, autoescape=True),
+                Account.mobile == term,
+                Account.email == term.casefold(),
             )
         )
     if identity_type:
@@ -100,12 +102,21 @@ async def search(
     if rows:
         for uid, kind in await session.execute(
             select(Identity.user_id, Identity.identity_type).where(
-                Identity.user_id.in_([user.id for user, _ in rows])
+                Identity.user_id.in_([user.id for user, _, _ in rows])
             )
         ):
             kinds.setdefault(uid, []).append(kind)
-    return schema.Page(
-        items=[summary(u, p, kinds.get(u.id, [])) for u, p in rows],
+    items = []
+    for user, profile, remark in rows:
+        item = schema.ListItem(**summary(user, profile, kinds.get(user.id, [])).model_dump())
+        if request.app.state.policy_manager.enforce(
+            str(admin.id), f"{request.url.path}/{user.id}/management", "GET"
+        ):
+            item.remark = remark
+        items.append(item)
+    return schema.UserPage(
+        admin_creation_enabled=admin_creation_enabled,
+        items=items,
         total=total or 0,
         page=page,
         page_size=page_size,
@@ -134,27 +145,11 @@ async def audit(
     await session.commit()
 
 
-async def save(
-    session: AsyncSession, request: Request, admin: AdminAccount, user: Account, body: schema.Edit
-) -> None:
-    profile = await avatar.profile_for_update(session, user.id)
-    for field, value in body.model_dump(
-        include={"nickname", "gender", "birthday", "signature"}, exclude_unset=True
-    ).items():
-        setattr(profile, field, value)
-    context: AbstractAsyncContextManager[None] = nullcontext()
-    if "avatar_data" in body.model_fields_set:
-        try:
-            data = (
-                base64.b64decode(body.avatar_data, validate=True)
-                if body.avatar_data is not None
-                else None
-            )
-        except ValueError:
-            raise HTTPException(422, "头像编码错误") from None
-        context = avatar.replace_avatar(session, request, profile, data)
-    async with context:
-        if isinstance(body, schema.Create):
-            await audit(session, request, admin, user.id, "create", "新增客户端用户", 201)
-        else:
-            await audit(session, request, admin, user.id, "update", "编辑客户端用户资料")
+async def management_for_update(session: AsyncSession, uid: int, actor: int) -> UserManagement:
+    # 调用方先锁定用户行，串行化第一次写入和并发状态变更。
+    info = await session.get(UserManagement, uid, with_for_update=True)
+    if info is None:
+        info = UserManagement(user_id=uid)
+        session.add(info)
+    info.updated_by = actor
+    return info

@@ -5,7 +5,7 @@ import asyncio
 
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
-from sqlalchemy import Connection, inspect, text
+from sqlalchemy import Connection, MetaData, inspect, text
 
 from app.core.config import get_settings
 from app.database import models as _models  # noqa: F401
@@ -24,7 +24,12 @@ def rebase(connection: Connection, apply: bool) -> None:
     if heads not in ((SOURCE,), (TARGET,)):
         raise RuntimeError(f"仅支持 {SOURCE} 单头开发库，当前为 {heads}。请先用旧代码升级。")
     # 旧的首条迁移同样叫 0001_initial，不能只看版本号。
-    changes = compare_metadata(context, Base.metadata)
+    # 只比较 0001 对应的表。后续新表必须由 upgrade head 创建。
+    baseline = MetaData()
+    for table in Base.metadata.sorted_tables:
+        if table.name != "user_management":
+            table.to_metadata(baseline)
+    changes = compare_metadata(context, baseline)
     if changes:
         raise RuntimeError(f"数据库结构与当前模型不一致，拒绝切换。差异数：{len(changes)}")
     if heads == (TARGET,):

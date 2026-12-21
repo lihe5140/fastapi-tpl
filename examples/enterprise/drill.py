@@ -325,6 +325,7 @@ def drill(tmp):
         assert rows(db, "SELECT version_num FROM alembic_version") == (("0014_developer",),)
         run(template, "-m", "scripts.rebase_dev", "--apply")
         assert rows(db, "SELECT version_num FROM alembic_version") == (("0001_initial",),)
+        run(template, "-m", "alembic", "upgrade", "head")
         run(template, "-m", "alembic", "check")
         run(new, "-m", "alembic", "upgrade", "head")
         assert rows(db, "SELECT revoked_at IS NOT NULL FROM user_refresh_token") == ((1,),)
@@ -368,11 +369,24 @@ def drill(tmp):
             shutil.copy(migration, bridge / "migrations/versions")
         run(bridge, "-m", "alembic", "upgrade", "head")
         assert grants(db) == before
+        run(new, "-m", "scripts.rebase_dev", "--apply")
+        run(new, "-m", "alembic", "upgrade", "head")
+        run(new, "-m", "scripts.sync_resources")
+        after = grants(db)
+        for key in ("casbin_rule", "admin_menu", "policy_revision"):
+            assert after[key] == before[key]
+        old_api = {r["code"]: r for r in before["admin_api_resources"]}
+        new_api = {r["code"]: r for r in after["admin_api_resources"]}
+        assert new_api.keys() - old_api.keys() == {"user.account.management", "user.account.remark"}
+        for code, resource in old_api.items():
+            if code in {"user.account.update", "user.account.delete"}:
+                assert new_api[code]["status"] == "inactive"
+            else:
+                assert resource == new_api[code]
         for _ in range(2):
-            run(new, "-m", "scripts.rebase_dev", "--apply")
             run(new, "-m", "alembic", "upgrade", "head")
             run(new, "-m", "scripts.sync_resources", "--check-only")
-            assert grants(db) == before
+            assert grants(db) == after
         run(new, "-m", "alembic", "check")
         run(new, "-m", "unittest", "tests.test_architecture")
         with serve(new) as api:

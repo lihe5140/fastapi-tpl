@@ -1,6 +1,6 @@
 {
   "counts": {
-    "models": 23,
+    "models": 24,
     "resources": 89,
     "routes": 112
   },
@@ -45,14 +45,14 @@
     "USER_REGISTRATION_ENABLED"
   ],
   "fingerprints": {
-    "actions": "ad2beea86535cb604b0d31079e53f70eecc55e8594436de39630d55b3f0f1621",
+    "actions": "af263270c5f65aa2e419d000495786d7c14981df386feb8dde051777730a4123",
     "base": "8f6b5a27204f47ea5e92b5cd2e652ea857cffb471d4d36de487dd1703f13ea29",
     "catalogs": "be4507c8b9fc60ff060a96f2404ecff31ff9dc2a634da53f620e335384ffaea9",
-    "models": "7738672645d8a69a7c636601ffb41462ff8acd2f6c577514e79e83a5129be368",
-    "openapi": "4fae9469d6c17dca1781c7ee28f6aaaa4888e1b2808a8bcfa39d93c9a1b8ad4e",
-    "resources": "172e614589a39a88be50c11bb17a0c632ace880d512a6bd048b88415582ce6b9",
-    "routes": "69316319cdfdda32dbd20af3a43c559fa37fb257c9176ddb8f9d195221434d0a"
+    "models": "83563eb593c10f3cdb48b5ab4a37bacfb6b85328ee26f5ea4c4ef627530bc3c4",
+    "openapi": "2b0823f4a0197fe1037862d2e76718712833efafb23479e7a781b198828527f7",
+    "resources": "7a3d1cb009569d01910a9ffa3b44427f7fa7fb06a8f5bc4aba8b4b14bcc164e8",
+    "routes": "b5f46010ffc706130983f40aef9b08f4f6e63faace70f4fc371f6670ca6717df"
   },
-  "head": "0001_initial",
+  "head": "0002_user_management",
   "version": "0.2.1"
 }

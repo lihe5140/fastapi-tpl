@@ -7,7 +7,7 @@
 | 基础配置 | 前端品牌文件提供名称和登录标题，页脚默认关闭 | 保存后刷新当前后台品牌，其他页面下次加载时读取 |
 | [邮件配置](mail.md) | 默认关闭，部署提供独立密钥和 SMTP 允许列表 | 保存后用于下次测试发送 |
 | 登录限制 | LOGIN_RATE_LIMIT、LOGIN_RATE_WINDOW_SECONDS、ADMIN_LOGIN_MAX_FAILURES、ADMIN_LOGIN_LOCK_MINUTES | 后续认证请求使用新阈值，已开始的限流窗口和已有锁定保留原到期时间 |
-| 用户注册 | USER_REGISTRATION_ENABLED | 下一次客户端注册请求，已有用户登录不受影响 |
+| 用户注册 | USER_REGISTRATION_ENABLED 控制自主注册。后台新增由 `user.admin_creation_enabled` 独立控制，默认关闭 | 下次对应注册或新增请求生效，已有用户登录不受影响。详见[开关组合](client_users.md#注册与后台新增) |
 | 日志保留 | AUDIT_RETENTION_DAYS 作为两类日志的初始天数 | 下一次运行清理命令时，登录日志与操作日志分别计算截止时间 |
 | [文件上传](file_management.md) | 部署定义的存储实例、格式及大小上限 | 新上传请求读取新配置，历史文件继续使用原存储实例 |
 

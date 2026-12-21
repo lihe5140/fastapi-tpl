@@ -349,7 +349,11 @@ def check_settings(root, token, role_path):
     history = prefix + "/settings/history?group="
     public = "/api/v1/public/settings"
     original = call("GET", public)
-    assert "registration_enabled" not in original and "login_rate_limit" not in original
+    assert (
+        "admin_creation_enabled" not in original
+        and "registration_enabled" not in original
+        and "login_rate_limit" not in original
+    )
     call("GET", base, token=token, status=403)
     call(
         "PATCH",
@@ -447,7 +451,24 @@ def check_users(root, token, role_path):
     app = "/api/v1/app"
     auth = app + "/auth"
     credentials = {"identifier": "13900000055", "password": "temporary-Only1"}
-    body = {**credentials, "identity_type": "mobile", "nickname": "示例用户"}
+    body = {**credentials, "identity_type": "mobile"}
+    config = prefix + "/settings/groups/user"
+    initial = call("GET", config, token=root)
+    assert initial["values"]["admin_creation_enabled"] is False
+    call("POST", users, data=body, token=root, status=403)
+    assert not call("GET", users, token=root)["admin_creation_enabled"]
+    updated = call(
+        "PUT",
+        config,
+        token=root,
+        data={
+            "revision": initial["revision"],
+            "values": {"admin_creation_enabled": True, "registration_enabled": False},
+        },
+    )
+    call("POST", auth + "/register", data=body, status=403)
+    assert call("GET", users, token=root)["admin_creation_enabled"]
+    call("POST", users, data={**body, "nickname": "不允许"}, token=root, status=422)
     call("GET", users, token=token, status=403)
     call(
         "PATCH",
@@ -462,7 +483,7 @@ def check_users(root, token, role_path):
     call("POST", users, data=body, token=root, status=409)
     page = call(
         "GET",
-        users + "?keyword=13900&status=active&identity_type=mobile"
+        users + "?keyword=13900000055&status=active&identity_type=mobile"
         "&registered_start=2000-01-01T00:00:00&page_size=1",
         token=token,
     )
@@ -470,9 +491,59 @@ def check_users(root, token, role_path):
     assert len(check_pages(users, token)) >= 2
     for suffix in ("", "/identities", "/contacts", "/login-logs"):
         call("GET", path + suffix, token=token, status=403)
-    call("PATCH", path, token=root, data={"email": "other@example.com"}, status=422)
-    call("PATCH", path, token=root, data={"gender": 1, "nickname": "修改"}, status=204)
-    assert call("GET", path, token=root)["nickname"] == "修改"
+    call("POST", config + "/reset", token=root, data={"revision": updated["revision"]})
+    call("POST", users, data=body, token=root, status=403)
+    assert "remark" not in page["items"][0]
+    assert not call("GET", users + "?keyword=13900", token=token)["total"]
+    call("PATCH", path, token=root, data={"nickname": "修改"}, status=405)
+    call("DELETE", path, token=root, status=405)
+    call("GET", path + "/management", token=token, status=403)
+    call("PATCH", path + "/remark", token=token, data={"remark": "内部"}, status=403)
+    call(
+        "POST",
+        path + "/reset-password",
+        token=token,
+        data={"password": body["password"]},
+        status=403,
+    )
+    call(
+        "PATCH",
+        path + "/remark",
+        token=root,
+        data={"remark": "内部", "nickname": "修改"},
+        status=422,
+    )
+    call("PATCH", path + "/remark", token=root, data={"remark": "内部"}, status=204)
+    assert call("GET", path + "/management", token=root)["remark"] == "内部"
+    assert (
+        call("GET", users + "?user_id=" + str(result["id"]), token=root)["items"][0]["remark"]
+        == "内部"
+    )
+    assert "remark" not in call("GET", users, token=token)["items"][0]
+    # 授予编辑备注会同时授予管理信息读取，不会授予重置密码、状态或个人资料权限。
+    call(
+        "PATCH",
+        role_path,
+        token=root,
+        data={"permissions": [{"menu_code": "users.accounts", "actions": ["view", "remark"]}]},
+    )
+    assert call("GET", path + "/management", token=token)["remark"] == "内部"
+    call("PATCH", path + "/remark", token=token, data={"remark": "内部"}, status=204)
+    call("GET", path, token=token, status=403)
+    call(
+        "PATCH",
+        path + "/status",
+        token=token,
+        data={"status": "disabled", "reason": "测试"},
+        status=403,
+    )
+    call("PATCH", path + "/remark", token=token, data={"remark": "字" * 501}, status=422)
+    for invalid_status in [
+        {"status": "disabled"},
+        {"status": "disabled", "reason": "  "},
+        {"status": "active", "nickname": "修改"},
+    ]:
+        call("PATCH", path + "/status", token=root, data=invalid_status, status=422)
     assert call("GET", path + "/contacts", token=root)["mobile"] == credentials["identifier"]
     identities = call("GET", path + "/identities", token=root)
     assert "credential_hash" not in identities[0] and identities[0]["identifier"] == "139****0055"
@@ -509,6 +580,9 @@ def check_users(root, token, role_path):
     signed = sign()
     assert not signed["must_change_password"]
     access = signed["access_token"]
+    profile = call("PATCH", app + "/profile", token=access, data={"nickname": "本人编辑"})
+    assert "remark" not in profile and call("GET", path, token=root)["nickname"] == "本人编辑"
+    call("PATCH", app + "/profile", token=access, data={"remark": "覆盖"}, status=422)
     avatar = app + "/profile/avatar"
     buf = BytesIO()
     Image.new("RGB", (30, 30), "blue").save(buf, "PNG")
@@ -536,10 +610,24 @@ def check_users(root, token, role_path):
 
     with ThreadPoolExecutor() as pool:
         future = pool.submit(refresh)
-        call("PATCH", path + "/status", token=root, data={"status": "disabled"}, status=204)
+        call(
+            "PATCH",
+            path + "/status",
+            token=root,
+            data={"status": "disabled", "reason": "异常登录"},
+            status=204,
+        )
         rotated = future.result()
+    info = call("GET", path + "/management", token=root)
+    assert info["disabled_reason"] == "异常登录" and info["disabled_at"] and info["disabled_by"]
     call("POST", auth + "/login", data=credentials, status=401)
     call("PATCH", path + "/status", token=root, data={"status": "active"}, status=204)
+    info = call("GET", path + "/management", token=root)
+    assert (
+        info["remark"] == "内部" and info["disabled_reason"] is None and info["disabled_at"] is None
+    )
+    call("PATCH", path + "/remark", token=root, data={"remark": None}, status=204)
+    assert call("GET", path + "/management", token=root)["remark"] is None
     invalid(signed)
     if rotated:
         invalid(rotated)
@@ -557,11 +645,8 @@ def check_users(root, token, role_path):
     assert signed["must_change_password"]
     logs = call("GET", path + "/login-logs", token=root)
     assert logs["total"] > 0 and "username" not in logs["items"][0]
-    call("DELETE", path, token=root, status=204)
+    call("DELETE", path + "/sessions", token=root, status=204)
     invalid(signed)
-    call("GET", path, token=root, status=404)
-    call("POST", auth + "/login", data=credentials, status=401)
-    call("POST", users, data=body, token=root, status=409)
 
 
 def check_delegation(root, roles, user, operator):
@@ -990,7 +1075,7 @@ def main():
     call("GET", assets, token=after_reset, status=403)
     logs = check_pages(prefix + "/logs/operation", root)
     client_logs = [row for row in logs if row["module"] == "user_management"]
-    assert {"create", "contacts", "update", "status", "revoke", "reset", "delete"} <= {
+    assert {"create", "contacts", "remark", "status", "revoke", "reset"} <= {
         row["operation"] for row in client_logs
     }
     assert all(set(row["request_params"]) == {"user_id"} for row in client_logs)

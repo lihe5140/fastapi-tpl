@@ -14,6 +14,10 @@ Apply this skill when adding or changing backend behavior under `backend/`.
 - Use Python 3.12 and `uv`. Install dependencies with `uv pip`; run app commands through `backend/run.sh` or `uv run`.
 - Follow existing async FastAPI, SQLAlchemy 2 async session, Pydantic v2, and module boundaries. Keep FastAPI injection at the HTTP boundary. Pass the resolved session and actors into services as ordinary typed arguments.
 
+## Client user boundaries
+
+Keep profile writes in the authenticated client API. Check both `user.admin_creation_enabled` and `user.account.create` for administrator provisioning. Never expose internal remarks or suspension details to clients. Verify both independent registration settings, role grants, audit redaction and session revocation in [client management](../../../docs/client_users.md).
+
 ## Route dependencies
 
 Use the existing `Annotated` aliases in route and dependency signatures. Place required injected parameters before defaulted query parameters. Keep `Depends(...)` inside `Annotated` to avoid Ruff B008.

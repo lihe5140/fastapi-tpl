@@ -22,3 +22,21 @@ export type User = {
   must_change_password: boolean;
   password_changed_at: string | null;
 };
+
+export type Management = {
+  remark: string | null;
+  disabled_reason: string | null;
+  disabled_at: string | null;
+  disabled_by: number | null;
+};
+
+export type UserAction =
+  | { kind: 'create' }
+  | { kind: 'disable' | 'reset' | 'remark'; id: number; nickname: string };
+
+export function mayCreateUser(
+  enabled: boolean,
+  can: (permission: string) => boolean,
+) {
+  return enabled && can('user.account.create');
+}

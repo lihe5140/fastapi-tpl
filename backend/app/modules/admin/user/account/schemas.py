@@ -1,26 +1,44 @@
 from datetime import datetime
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.modules.shared.user.account.schemas import UserProfileUpdate, UserRegisterRequest
-
-
-class Edit(UserProfileUpdate):
-    avatar_data: str | None = Field(
-        None, max_length=2796204, description="头像 Base64 数据，空值恢复默认，省略保留原头像"
-    )
+from app.modules.shared.user.account.schemas import UserRegisterRequest
 
 
-class Create(Edit, UserRegisterRequest):
-    status: Literal["active", "disabled"] = Field("active", description="初始状态")
+class Create(UserRegisterRequest):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Management(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    remark: str | None = Field(None, description="内部管理备注")
+    disabled_reason: str | None = Field(None, description="当前停用原因")
+    disabled_at: datetime | None = Field(None, description="当前停用时间")
+    disabled_by: int | None = Field(None, description="停用管理员 ID")
+
+
+class Remark(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    remark: str | None = Field(max_length=500, description="内部管理备注，空值清除")
 
 
 class Status(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     status: Literal["active", "disabled"] = Field(description="账号状态")
+    reason: str | None = Field(None, max_length=255, description="停用时必填的内部原因")
+
+    @model_validator(mode="after")
+    def check_reason(self) -> Self:
+        if self.status == "disabled" and not self.reason:
+            raise ValueError("请填写停用原因")
+        if self.status == "active" and self.reason is not None:
+            raise ValueError("启用时无需填写停用原因")
+        return self
 
 
 class Reset(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     password: str = Field(min_length=12, max_length=256, description="临时密码")
 
 
@@ -38,6 +56,10 @@ class Summary(Contacts):
     status: str = Field(description="账号状态")
     registered_at: datetime = Field(description="注册时间")
     last_login_at: datetime | None = Field(description="最后登录时间")
+
+
+class ListItem(Summary):
+    remark: str | None = Field(None, description="仅有查看管理信息权限时返回内部备注")
 
 
 class Detail(Summary):
@@ -69,6 +91,10 @@ class Page[T](BaseModel):
     total: int = Field(description="总记录数")
     page: int = Field(description="当前页")
     page_size: int = Field(description="每页记录数")
+
+
+class UserPage(Page[ListItem]):
+    admin_creation_enabled: bool = Field(description="允许后台新增客户端用户")
 
 
 class Created(BaseModel):

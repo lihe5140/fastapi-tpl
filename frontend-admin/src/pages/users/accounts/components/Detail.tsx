@@ -1,9 +1,26 @@
-import { Button, Descriptions, Drawer, message, Table, Tabs } from 'antd';
+import { useQuery } from '@tanstack/react-query';
+import {
+  Alert,
+  Button,
+  Descriptions,
+  Drawer,
+  message,
+  Table,
+  Tabs,
+} from 'antd';
 import { useEffect, useState } from 'react';
 import AdminAvatar from '@/components/AdminAvatar';
+import { CardSkeleton } from '@/components/Skeleton';
 import { usePermissions } from '@/hooks/usePermissions';
 import { backendError, getAdminModuleData } from '@/services/backend';
-import { endpoint, formatTime, genders, methods, type User } from '../model';
+import {
+  endpoint,
+  formatTime,
+  genders,
+  type Management,
+  methods,
+  type User,
+} from '../model';
 
 type Identity = {
   identifier: string;
@@ -26,13 +43,95 @@ const events: Record<string, string> = {
   refresh: '刷新',
   replay_detected: '重复使用令牌',
 };
+
+function ManagementInfo({ path }: { path: string }) {
+  const info = useQuery({
+    queryKey: ['user-management', path],
+    queryFn: () => getAdminModuleData<Management>(`${path}/management`),
+    retry: false,
+    gcTime: 0,
+  });
+  if (info.isError)
+    return (
+      <Alert
+        type="error"
+        title={backendError(info.error)}
+        action={<Button onClick={() => void info.refetch()}>重试</Button>}
+      />
+    );
+  if (!info.data) return <CardSkeleton />;
+  const data = info.data;
+  return (
+    <Descriptions
+      column={1}
+      size="small"
+      bordered
+      items={[
+        {
+          key: 'remark',
+          label: '管理备注',
+          children: (
+            <span style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+              {data.remark || '—'}
+            </span>
+          ),
+        },
+        {
+          key: 'reason',
+          label: '停用原因',
+          children: data.disabled_reason || '—',
+        },
+        {
+          key: 'time',
+          label: '停用时间',
+          children: formatTime(data.disabled_at),
+        },
+        {
+          key: 'operator',
+          label: '停用管理员 ID',
+          children: data.disabled_by ?? '—',
+        },
+      ]}
+    />
+  );
+}
+
 export default function Detail({
-  user,
+  id,
   close,
 }: {
-  user: User;
+  id: number;
   close: () => void;
 }) {
+  const { can } = usePermissions();
+  const path = `${endpoint}/${id}`;
+  const detail = useQuery({
+    queryKey: ['user-detail', id],
+    queryFn: () => getAdminModuleData<User>(path),
+    enabled: can('user.account.detail'),
+    retry: false,
+    gcTime: 0,
+  });
+  return (
+    <Drawer open title="用户详情" size="min(660px, 100vw)" onClose={close}>
+      {!can('user.account.detail') ? (
+        <ManagementInfo path={path} />
+      ) : detail.isError ? (
+        <Alert
+          type="error"
+          title={backendError(detail.error)}
+          action={<Button onClick={() => void detail.refetch()}>重试</Button>}
+        />
+      ) : detail.data ? (
+        <ProfileTabs user={detail.data} />
+      ) : (
+        <CardSkeleton />
+      )}
+    </Drawer>
+  );
+}
+
+function ProfileTabs({ user }: { user: User }) {
   const { can } = usePermissions();
   const [tab, setTab] = useState('info');
   const [contacts, setContacts] = useState<Pick<User, 'email' | 'mobile'>>();
@@ -186,9 +285,11 @@ export default function Detail({
         />
       ),
     });
-  return (
-    <Drawer open title="用户详情" size="min(660px, 100vw)" onClose={close}>
-      <Tabs items={items} activeKey={tab} onChange={setTab} />
-    </Drawer>
-  );
+  if (can('user.account.management'))
+    items.push({
+      key: 'management',
+      label: '管理信息',
+      children: <ManagementInfo path={path} />,
+    });
+  return <Tabs items={items} activeKey={tab} onChange={setTab} />;
 }

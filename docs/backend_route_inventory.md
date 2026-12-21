@@ -144,15 +144,15 @@
 | --- | --- | --- | --- |
 | `user.account.avatar` | `GET /api/v1/admin/users/{user_id}/avatar/{code}` | `user_management` | `users.accounts / view` |
 | `user.account.create` | `POST /api/v1/admin/users` | `user_management` | `users.accounts / create` |
-| `user.account.delete` | `DELETE /api/v1/admin/users/{user_id}` | `user_management` | `users.accounts / delete` |
-| `user.account.detail` | `GET /api/v1/admin/users/{user_id}` | `user_management` | `users.accounts / contacts`、`users.accounts / detail`、`users.accounts / edit`、`users.accounts / identities`、`users.accounts / logs` |
+| `user.account.management` | `GET /api/v1/admin/users/{user_id}/management` | `user_management` | `users.accounts / management`、`users.accounts / remark` |
+| `user.account.detail` | `GET /api/v1/admin/users/{user_id}` | `user_management` | `users.accounts / contacts`、`users.accounts / detail`、`users.accounts / identities`、`users.accounts / logs` |
 | `user.account.identities` | `GET /api/v1/admin/users/{user_id}/identities` | `user_management` | `users.accounts / identities` |
 | `user.account.list` | `GET /api/v1/admin/users` | `user_management` | `users.accounts / view` |
 | `user.account.logs` | `GET /api/v1/admin/users/{user_id}/login-logs` | `user_management` | `users.accounts / logs` |
 | `user.account.reset` | `POST /api/v1/admin/users/{user_id}/reset-password` | `user_management` | `users.accounts / reset` |
 | `user.account.revoke` | `DELETE /api/v1/admin/users/{user_id}/sessions` | `user_management` | `users.accounts / revoke` |
 | `user.account.status` | `PATCH /api/v1/admin/users/{user_id}/status` | `user_management` | `users.accounts / status` |
-| `user.account.update` | `PATCH /api/v1/admin/users/{user_id}` | `user_management` | `users.accounts / edit` |
+| `user.account.remark` | `PATCH /api/v1/admin/users/{user_id}/remark` | `user_management` | `users.accounts / remark` |
 | `user.account.view_sensitive` | `GET /api/v1/admin/users/{user_id}/contacts` | `user_management` | `users.accounts / contacts` |
 
 ## 其余 23 个操作

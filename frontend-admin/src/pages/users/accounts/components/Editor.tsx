@@ -1,22 +1,13 @@
-import {
-  Alert,
-  Avatar,
-  Button,
-  DatePicker,
-  Form,
-  Input,
-  message,
-  Radio,
-  Space,
-  Switch,
-  Upload,
-} from 'antd';
-import dayjs from 'dayjs';
-import { useRef, useState } from 'react';
-import AdminAvatar from '@/components/AdminAvatar';
+import { useQuery } from '@tanstack/react-query';
+import { Alert, Form, Input, message, Radio } from 'antd';
+import { useState } from 'react';
 import AdminEditorDrawer from '@/components/AdminEditorDrawer';
-import { adminRequest } from '@/services/backend';
-import { endpoint, type User } from '../model';
+import {
+  adminRequest,
+  backendError,
+  getAdminModuleData,
+} from '@/services/backend';
+import { endpoint, type Management, type UserAction } from '../model';
 
 function Password() {
   return (
@@ -56,70 +47,134 @@ function Password() {
   );
 }
 
+const titles = {
+  create: '新增客户端用户',
+  reset: '重置密码',
+  remark: '编辑管理备注',
+  disable: '停用用户',
+};
+
 export default function Editor({
-  user,
-  resetId,
+  action,
   close,
   reload,
 }: {
-  user?: User;
-  resetId?: number;
+  action: UserAction;
   close: () => void;
   reload: () => void;
 }) {
-  const pending = useRef<Promise<string> | null>(null);
-  const [avatar, setAvatar] = useState<string | null>();
   const [method, setMethod] = useState('mobile');
-  const creating = !user && !resetId;
+  const creating = action.kind === 'create';
+  const path = creating ? endpoint : `${endpoint}/${action.id}`;
+  const management = useQuery({
+    queryKey: ['user-management', path],
+    queryFn: () => getAdminModuleData<Management>(`${path}/management`),
+    enabled: action.kind === 'remark',
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
   return (
     <AdminEditorDrawer
       open
-      compact
-      title={resetId ? '重置密码' : user ? '编辑客户端用户' : '新增客户端用户'}
-      confirmText={resetId ? '确认重置' : '保存'}
-      onClose={close}
-      initialValues={
-        user
-          ? {
-              nickname: user.nickname,
-              gender: user.gender,
-              birthday: user.birthday ? dayjs(user.birthday) : null,
-              signature: user.signature,
-            }
-          : { identity_type: 'mobile', enabled: true, gender: 0 }
+      title={titles[action.kind]}
+      confirmText={
+        action.kind === 'disable'
+          ? '确认停用'
+          : action.kind === 'reset'
+            ? '重置密码'
+            : '保存'
       }
-      onSave={async ({ confirm, enabled, birthday, ...values }) => {
-        if (resetId)
-          await adminRequest(`${endpoint}/${resetId}/reset-password`, {
-            method: 'POST',
-            data: { password: values.password },
-          });
-        else {
-          const image = pending.current ? await pending.current : avatar;
-          const avatar_data = image ? image.split(',')[1] : image;
-          await adminRequest(user ? `${endpoint}/${user.id}` : endpoint, {
-            method: user ? 'PATCH' : 'POST',
-            data: {
-              ...values,
-              birthday: dayjs.isDayjs(birthday)
-                ? birthday.format('YYYY-MM-DD')
-                : null,
-              avatar_data,
-              ...(creating ? { status: enabled ? 'active' : 'disabled' } : {}),
-            },
-          });
+      onClose={close}
+      loading={management.isLoading}
+      error={management.isError ? backendError(management.error) : undefined}
+      onRetry={() => void management.refetch()}
+      initialValues={{
+        identity_type: 'mobile',
+        remark: management.data?.remark,
+      }}
+      onSave={async (values) => {
+        switch (action.kind) {
+          case 'create':
+            await adminRequest(endpoint, {
+              method: 'POST',
+              data: {
+                identity_type: values.identity_type,
+                identifier: String(values.identifier).trim(),
+                password: values.password,
+              },
+            });
+            break;
+          case 'reset':
+            await adminRequest(`${path}/reset-password`, {
+              method: 'POST',
+              data: { password: values.password },
+            });
+            break;
+          case 'disable':
+            await adminRequest(`${path}/status`, {
+              method: 'PATCH',
+              data: {
+                status: 'disabled',
+                reason: String(values.reason).trim(),
+              },
+            });
+            break;
+          case 'remark':
+            await adminRequest(`${path}/remark`, {
+              method: 'PATCH',
+              data: { remark: String(values.remark ?? '').trim() || null },
+            });
         }
-        message.success(resetId ? '密码已重置' : '保存成功');
+        message.success('操作成功');
         reload();
       }}
     >
-      {resetId && (
+      {!creating && (
+        <p>
+          用户 #{action.id}　{action.nickname}
+        </p>
+      )}
+      {action.kind === 'reset' && (
         <Alert
           type="warning"
           showIcon
-          title={`用户 #${resetId} 的所有会话将失效，下次登录必须修改密码。`}
+          title="所有登录设备将退出，用户下次登录必须修改密码。"
           style={{ marginBottom: 18 }}
         />
+      )}
+      {action.kind === 'disable' && (
+        <Form.Item
+          name="reason"
+          label="停用原因"
+          extra="停用后所有会话立即失效，重新启用后需重新登录。"
+          rules={[
+            { required: true, whitespace: true, message: '请填写停用原因' },
+            { max: 255 },
+          ]}
+        >
+          <Input.TextArea
+            rows={4}
+            maxLength={255}
+            showCount
+            placeholder="请填写内部停用原因"
+          />
+        </Form.Item>
+      )}
+      {action.kind === 'remark' && (
+        <Form.Item
+          name="remark"
+          label="管理备注"
+          extra="仅授权管理员可见，留空保存可清除备注。"
+          rules={[{ max: 500 }]}
+        >
+          <Input.TextArea
+            rows={5}
+            maxLength={500}
+            showCount
+            placeholder="请输入内部管理备注"
+          />
+        </Form.Item>
       )}
       {creating && (
         <>
@@ -150,102 +205,8 @@ export default function Editor({
           </Form.Item>
         </>
       )}
-      {!user && <Password />}
-      {!resetId && (
-        <>
-          {user && (
-            <Form.Item label="登录账号">
-              {[user.mobile, user.email].filter(Boolean).join(' / ') || '—'}
-            </Form.Item>
-          )}
-          <Form.Item label="头像">
-            <Space>
-              {avatar ? (
-                <Avatar size={52} src={avatar} />
-              ) : (
-                <AdminAvatar
-                  size={52}
-                  avatar={avatar === null ? null : user?.avatar}
-                />
-              )}
-              <Upload
-                showUploadList={false}
-                accept="image/jpeg,image/png,image/webp"
-                beforeUpload={(file) => {
-                  if (
-                    file.size > 2097152 ||
-                    !['image/jpeg', 'image/png', 'image/webp'].includes(
-                      file.type,
-                    )
-                  ) {
-                    message.error('请选择 2 MB 以内的 JPG、PNG 或 WebP 图片');
-                    return false;
-                  }
-                  const reader = new FileReader();
-                  const loading = new Promise<string>((resolve, reject) => {
-                    reader.onload = () => resolve(String(reader.result));
-                    reader.onerror = () => reject(reader.error);
-                  });
-                  pending.current = loading;
-                  loading
-                    .then((value) => {
-                      if (pending.current === loading) setAvatar(value);
-                    })
-                    .catch(() => {
-                      if (pending.current === loading) {
-                        pending.current = null;
-                        message.error('读取图片失败');
-                      }
-                    });
-                  reader.readAsDataURL(file);
-                  return false;
-                }}
-              >
-                <Button>选择图片</Button>
-              </Upload>
-              {(avatar || user?.avatar) && (
-                <Button
-                  type="link"
-                  onClick={() => {
-                    pending.current = null;
-                    setAvatar(null);
-                  }}
-                >
-                  恢复默认
-                </Button>
-              )}
-            </Space>
-          </Form.Item>
-          <Form.Item name="nickname" label="昵称">
-            <Input maxLength={64} />
-          </Form.Item>
-          <Form.Item name="gender" label="性别">
-            <Radio.Group
-              options={[
-                { label: '未知', value: 0 },
-                { label: '男', value: 1 },
-                { label: '女', value: 2 },
-              ]}
-            />
-          </Form.Item>
-          <Form.Item name="birthday" label="生日">
-            <DatePicker style={{ width: '100%' }} maxDate={dayjs()} />
-          </Form.Item>
-          <Form.Item name="signature" label="个性签名">
-            <Input.TextArea maxLength={255} showCount rows={3} />
-          </Form.Item>
-          {creating && (
-            <Form.Item
-              name="enabled"
-              label="状态"
-              valuePropName="checked"
-              extra="首次登录需修改临时密码。"
-            >
-              <Switch checkedChildren="已启用" unCheckedChildren="已停用" />
-            </Form.Item>
-          )}
-        </>
-      )}
+
+      {(creating || action.kind === 'reset') && <Password />}
     </AdminEditorDrawer>
   );
 }

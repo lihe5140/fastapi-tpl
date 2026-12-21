@@ -1,6 +1,6 @@
 # 部署、升级与恢复
 
-首版以 `0001_initial` 建立 23 张业务表。迁移冻结表结构，初始菜单、角色及授权由初始化流程写入。开发空库在 `backend/` 执行 `./run.sh init`。已有数据请先阅读[已有开发库](#已有开发库)。
+首版以 `0001_initial` 建立 23 张业务表，`0002_user_management` 再增加一张内部管理表。迁移冻结表结构，初始菜单、角色及授权由初始化流程写入。开发空库在 `backend/` 执行 `./run.sh init`。已有数据请先阅读[已有开发库](#已有开发库)。
 
 部署前核对[系统配置](system_config.md)、[字典](data_dictionary.md)、[邮件密钥](mail.md#部署)、[文件存储](file_management.md)、[部门归属](department_management.md)和[客户端会话](client_users.md)。自定义脚本的导入路径见[模块映射与检查命令](backend_module_refactor.md#44-后续调整的实际命令)。
 
@@ -66,13 +66,27 @@
 uv run --no-sync python -m scripts.rebase_dev
 uv run --no-sync python -m scripts.rebase_dev --apply
 uv run --no-sync alembic current
+```
+
+脚本仅在 dev 环境运行，核对 0001 的表结构。只有旧单头 `0014_developer` 可更新版本记录，已匹配新基线时重复执行无变化。检查失败时先核对实际结构和旧迁移历史。企业自有表或分支需要单独评审。禁止强制 stamp、重新初始化或重放历史时间转换及种子数据。
+
+确认版本为 `0001_initial`，业务行、菜单和权限与备份一致，再继续下一节。如需撤回，停止服务，保留新增数据，恢复切换前备份及匹配的旧代码。`downgrade base` 会删除全部业务表。
+
+## 客户端用户管理升级
+
+已使用合并后 `0001_initial` 的库直接从这里开始。停止旧实例写入和自动同步，备份数据库、配置和上传目录。先在副本演练。确认目标配置，在 `backend/` 执行以下命令。
+
+```bash
+export PERMISSION_RESOURCE_SYNC_MODE=check
+uv run --no-sync alembic current
+./run.sh upgrade
 uv run --no-sync alembic check
 ./run.sh check-resources
 ```
 
-脚本仅在 dev 环境运行，按当前模型检查数据库结构。只有旧单头 `0014_developer` 可更新版本记录，已匹配新基线时重复执行无变化。检查失败时先核对实际结构和旧迁移历史。企业自有表或分支需要单独评审。禁止强制 stamp、重新初始化或重放历史时间转换及种子数据。
+迁移至 `0002_user_management` 只创建 `user_management` 表，无需回填。第一次检查发现差异会返回非零。预期退役 `user.account.update`、`user.account.delete`，新增 `user.account.management`、`user.account.remark`，逐条核对预计撤销的普通角色授权。确认后执行 `./run.sh sync-resources` 和 `./run.sh check-resources`，检查无差异再启动配套前后端。已有新增权限保留，后台新增开关默认关闭。重新审核管理信息和备注权限，测试[注册和状态管理](client_users.md)。
 
-确认当前版本为 `0001_initial (head)`，模型无差异，业务行、菜单和权限与备份一致后再恢复服务。如需撤回，停止服务，保留新增数据，恢复切换前备份及匹配的旧代码。`downgrade base` 会删除全部业务表。
+回退前停写并导出内部管理记录、系统设置和角色授权。仅在标准模板单头 `0002_user_management` 上可用当前迁移文件执行 `uv run --no-sync alembic downgrade 0001_initial`，会删除管理表及全部备注、停用信息，账号状态不变。旧版不受后台新增开关约束，切回前需限制后台访问。恢复匹配的旧代码并按旧版本检查、同步权限，已撤销的授权不会自动恢复。需要完整恢复时使用升级前备份并核对新增业务数据。
 
 ## 模板发布后的升级约定
 

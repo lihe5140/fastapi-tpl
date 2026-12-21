@@ -1,6 +1,6 @@
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import NaiveDatetime
 from sqlalchemy import func, select
 
@@ -10,6 +10,9 @@ from app.modules.admin.system.account.models import AdminAccount
 from app.modules.admin.system.policy.dependencies import require_admin_permission
 from app.modules.admin.user.account import schemas as schema
 from app.modules.admin.user.account import service
+from app.modules.admin.user.account.models import UserManagement
+from app.modules.shared.config.registry import USER
+from app.modules.shared.config.service import runtime_values
 from app.modules.shared.log.models import LoginLog
 from app.modules.shared.user.account import avatar
 from app.modules.shared.user.account.masking import mask
@@ -25,23 +28,25 @@ PageNumber = Annotated[int, Query(ge=1, description="页码")]
 Size = Annotated[int, Query(ge=1, le=100, description="每页条数")]
 
 
-@router.get("", summary="分页查询客户端用户")
+@router.get("", summary="分页查询客户端用户", response_model_exclude_unset=True)
 async def users(
+    request: Request,
     session: DBSession,
-    _admin: Annotated[
+    admin: Annotated[
         AdminAccount, Depends(require_admin_permission("user.account.list", "客户端用户"))
     ],
     page: PageNumber = 1,
     page_size: Size = 20,
     user_id: int | None = Query(None, ge=1, description="用户 ID"),
-    keyword: str | None = Query(None, max_length=128, description="昵称、手机号或邮箱"),
+    keyword: str | None = Query(None, max_length=128, description="昵称关键词、完整手机号或邮箱"),
     identity_type: Literal["email", "mobile"] | None = None,
     status: Literal["active", "disabled"] | None = None,
     registered_start: NaiveDatetime | None = None,
     registered_end: NaiveDatetime | None = None,
     login_start: NaiveDatetime | None = None,
     login_end: NaiveDatetime | None = None,
-) -> schema.Page[schema.Summary]:
+) -> schema.UserPage:
+    config = await runtime_values(request, session, USER)
     return await service.search(
         session,
         page,
@@ -54,6 +59,9 @@ async def users(
         registered_end,
         login_start,
         login_end,
+        request,
+        admin,
+        config["admin_creation_enabled"],
     )
 
 
@@ -170,30 +178,43 @@ async def create(
         AdminAccount, Depends(require_admin_permission("user.account.create", "客户端用户"))
     ],
 ) -> schema.Created:
+    config = await runtime_values(request, session, USER)
+    if not config["admin_creation_enabled"]:
+        raise HTTPException(403, "系统配置已关闭后台新增客户端用户")
     user = await create_user(
-        session,
-        body.identity_type,
-        body.identifier,
-        body.password,
-        status=body.status,
-        temporary=True,
+        session, body.identity_type, body.identifier, body.password, temporary=True
     )
-    await service.save(session, request, admin, user, body)
+    await service.audit(session, request, admin, user.id, "create", "新增客户端用户", 201)
     return schema.Created(id=user.id)
 
 
-@router.patch("/{user_id}", status_code=204, summary="编辑客户端用户资料")
-async def edit(
+@router.get("/{user_id}/management", summary="查看客户端用户管理信息")
+async def management(
     user_id: int,
-    body: schema.Edit,
+    session: DBSession,
+    _admin: Annotated[
+        AdminAccount, Depends(require_admin_permission("user.account.management", "客户端用户"))
+    ],
+) -> schema.Management:
+    await service.account(session, user_id)
+    info = await session.get(UserManagement, user_id)
+    return schema.Management.model_validate(info) if info else schema.Management()
+
+
+@router.patch("/{user_id}/remark", status_code=204, summary="修改客户端用户管理备注")
+async def remark(
+    user_id: int,
+    body: schema.Remark,
     request: Request,
     session: DBSession,
     admin: Annotated[
-        AdminAccount, Depends(require_admin_permission("user.account.update", "客户端用户"))
+        AdminAccount, Depends(require_admin_permission("user.account.remark", "客户端用户"))
     ],
 ) -> None:
-    user = await service.account(session, user_id, lock=True)
-    await service.save(session, request, admin, user, body)
+    await service.account(session, user_id, lock=True)
+    info = await service.management_for_update(session, user_id, admin.id)
+    info.remark = body.remark or None
+    await service.audit(session, request, admin, user_id, "remark", "修改客户端用户管理备注")
 
 
 @router.patch("/{user_id}/status", status_code=204, summary="设置客户端用户状态")
@@ -207,7 +228,13 @@ async def status(
     ],
 ) -> None:
     user = await service.account(session, user_id, lock=True)
+    if user.status == body.status:
+        raise HTTPException(409, "用户状态已变化，请刷新列表")
+    info = await service.management_for_update(session, user_id, admin.id)
     user.status = body.status
+    info.disabled_reason = body.reason
+    info.disabled_at = china_now() if body.status == "disabled" else None
+    info.disabled_by = admin.id if body.status == "disabled" else None
     if body.status == "disabled":
         await revoke_user_sessions(session, user)
     await service.audit(
@@ -247,18 +274,3 @@ async def revoke(
     user = await service.account(session, user_id, lock=True)
     await revoke_user_sessions(session, user)
     await service.audit(session, request, admin, user_id, "revoke", "撤销客户端全部会话")
-
-
-@router.delete("/{user_id}", status_code=204, summary="软删除客户端用户")
-async def delete(
-    user_id: int,
-    request: Request,
-    session: DBSession,
-    admin: Annotated[
-        AdminAccount, Depends(require_admin_permission("user.account.delete", "客户端用户"))
-    ],
-) -> None:
-    user = await service.account(session, user_id, lock=True)
-    user.deleted_at = china_now()
-    await revoke_user_sessions(session, user)
-    await service.audit(session, request, admin, user_id, "delete", "删除客户端用户")

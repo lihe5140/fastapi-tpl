@@ -14,7 +14,7 @@
 
 ## 1. 首版边界
 
-路由调整前的提交为 `47242c4`，模板版本 `0.2.1` 待发布，当前 Alembic 头为 `0001_initial`。当前没有正式发布标签。已有代码、历史规划中的目标版本和实际发布记录分开管理。以下 P0 是首版必须通过的验收范围，已有实现仍需回归。
+路由调整前的提交为 `47242c4`，模板版本 `0.2.1` 待发布，当前 Alembic 头为 `0002_user_management`。当前没有正式发布标签。已有代码、历史规划中的目标版本和实际发布记录分开管理。以下 P0 是首版必须通过的验收范围，已有实现仍需回归。
 
 | 优先级 | 范围 | 当前起点 | 完成标准 |
 | --- | --- | --- | --- |
@@ -68,7 +68,7 @@ P1、P2 每次只引入一个可独立验收的能力。立项时写明调用方
 
 ### 模块选择规则
 
-1. **权限编码优先。** 管理端先定稳定业务前缀，再确定包。例如 `system.role.list` → `admin/system/role/`，`user.account.update` → `admin/user/account/`，`files.upload` → `admin/files/`。末段是动作。配置组归 `system/config`，字典类型与字典项归 `dict`。保留原有大小写、单复数和方法。目录调整不能驱动权限改名。
+1. **权限编码优先。** 管理端先定稳定业务前缀，再确定包。例如 `system.role.list` → `admin/system/role/`，`user.account.remark` → `admin/user/account/`，`files.upload` → `admin/files/`。末段是动作。配置组归 `system/config`，字典类型与字典项归 `dict`。保留原有大小写、单复数和方法。目录调整不能驱动权限改名。
 2. 两端只能向共享层复用。禁止 `admin` 和 `app` 互相导入，禁止 `shared` 引用任何一端或其登录依赖。共用服务接收已解析的操作者、所有者和策略；端侧负责认证、授权和入口条件。公共配置经 `api/v1/public.py` 调用共享白名单。基础层不得导入业务模块。
 3. 模块按需使用 `router.py` 处理 HTTP、`schemas.py` 声明输入输出、`service.py` 编排业务与事务、`models.py` 定义持久化、`dependencies.py` 注入依赖、`permissions.py` 定义动作。一个模型只有一个定义。简单读取可以留在路由；第二个调用方出现时先评估是否提取服务。
 4. 企业自有代码集中到独立业务包、页面目录和迁移文件，建议登记业务前缀清单。框架扩展点限于实际需要的路由、模型、动作、菜单、配置和前端注册入口。不得把企业默认密码、域名或业务逻辑写入模板基础层。
@@ -177,6 +177,10 @@ uv run --no-sync python -m scripts.check_contract --compare "$baseline_dir/basel
 - 列表优先使用 [AdminTable](../frontend-admin/src/components/AdminTable.tsx)。首次请求在表体显示 8 行占位，保留筛选区和表头。查询、分页、刷新期间保留已有数据及表格加载提示。树形表格沿用同一规则。空结果显示空态，失败显示错误和重试操作，权限不足沿用 403 页面。
 - 异步编辑使用 [useAsyncEditor](../frontend-admin/src/hooks/useAsyncEditor.ts) 和 [AdminEditorDrawer](../frontend-admin/src/components/AdminEditorDrawer.tsx)。调用 `open(初始值, 异步加载函数)`，把 `drawerProps` 传给抽屉。抽屉立即打开，默认显示 5 个字段占位。准备完成前允许取消、禁用提交，失败原地重试。同步表单直接渲染，保存仅使用按钮加载状态。
 - 验收覆盖快速响应、慢响应、空数据、失败重试和关闭重开。验证旧请求无法覆盖新表单，窄屏下占位不撑宽页面，列表刷新不重复出现整页骨架。分析页与监控页目前使用本地数据，接入真实接口后按卡片独立处理。
+
+### 客户端用户边界
+
+客户端维护个人资料。后台仅管理账号、内部备注和状态，禁止把内部管理信息放进客户端响应。后台代建同时校验独立配置和新增权限，停用、重置和强制退出要验证旧令牌失效。详见[客户端用户管理](client_users.md)。
 
 ### 配置和基础服务
 
