@@ -17,9 +17,15 @@ async def check():
     await engine.dispose()
 asyncio.run(check())
 PY
+"$python_bin" -m unittest discover -s tests
 "$python_bin" -m alembic upgrade head
 "$python_bin" -m scripts.seed_data --fresh-install
+if "$python_bin" -m scripts.sync_resources --check-only >/dev/null; then
+    echo "Expected drift before initial sync" >&2
+    exit 1
+fi
 "$python_bin" -m scripts.sync_resources
+"$python_bin" -m scripts.sync_resources --check-only
 "$python_bin" -m tests.resource_sync
 "$python_bin" -c 'import asyncio; from scripts.create_admin import create_admin; asyncio.run(create_admin("smoke_owner","Owner-test-only",None))'
 "$python_bin" -m alembic upgrade head

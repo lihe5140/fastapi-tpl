@@ -1,1 +1,0 @@
-"""End-user authentication."""

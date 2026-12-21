@@ -1,20 +1,17 @@
 """Import all mapped models for Alembic metadata discovery."""
 
-from app.modules.admin_auth.models import AdminAccount, AdminProfile, AdminRefreshToken
-from app.modules.admin_department.models import Department
-from app.modules.admin_policy.models import (
-    AdminApiResource,
-    AdminMenu,
-    AdminRole,
-    CasbinRule,
-    PolicyRevision,
-)
-from app.modules.asset.models import Asset
-from app.modules.files.models import FileReference, StoredFile
-from app.modules.system_config.models import ConfigHistory, ConfigRevision, ConfigValue
-from app.modules.system_dict.models import DictItem, DictType
-from app.modules.system_log.models import LoginLog, OperationLog
-from app.modules.user_auth.models import (
+from app.modules.admin.assets.models import Asset
+from app.modules.admin.system.account.models import AdminAccount, AdminProfile
+from app.modules.admin.system.auth.models import AdminRefreshToken
+from app.modules.admin.system.department.models import Department
+from app.modules.admin.system.menu.models import AdminMenu
+from app.modules.admin.system.policy.models import AdminApiResource, CasbinRule, PolicyRevision
+from app.modules.admin.system.role.models import AdminRole
+from app.modules.shared.config.models import ConfigHistory, ConfigRevision, ConfigValue
+from app.modules.shared.dict.models import DictItem, DictType
+from app.modules.shared.files.models import FileReference, StoredFile
+from app.modules.shared.log.models import LoginLog, OperationLog
+from app.modules.shared.user.account.models import (
     UserAccount,
     UserAuthIdentity,
     UserProfile,

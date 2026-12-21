@@ -9,7 +9,7 @@ Apply this skill when adding or changing backend behavior under `backend/`.
 
 ## Repository constraints
 
-- This is a single-company application with no tenant scoping. `department_id` is reserved; do not add department behavior unless the task asks for it.
+- This is a single-company application with no tenant scoping. Department membership belongs to administrators and does not imply data access.
 - MySQL and Redis are local infrastructure. Redis is required for caching, policy notifications, and runtime services.
 - Use Python 3.12 and `uv`. Install dependencies with `uv pip`; run app commands through `backend/run.sh` or `uv run`.
 - Follow existing async FastAPI, SQLAlchemy 2 async session, Pydantic v2, and module boundaries. Keep FastAPI injection at the HTTP boundary. Pass the resolved session and actors into services as ordinary typed arguments.
@@ -21,10 +21,10 @@ Use the existing `Annotated` aliases in route and dependency signatures. Place r
 | Parameter | Import from | Use |
 | --- | --- | --- |
 | `session: DBSession` | `app.database.dependencies` | Request-scoped SQLAlchemy session |
-| `admin: CurrentAdmin` | `app.modules.admin_auth.dependencies` | Administrator identity for authenticated operations such as changing one's own password |
-| `user: CurrentUser` | `app.modules.user_auth.dependencies` | Authenticated application user |
+| `admin: CurrentAdmin` | `app.modules.admin.system.auth.dependencies` | Administrator identity for authenticated operations such as changing one's own password |
+| `user: CurrentUser` | `app.modules.app.auth.dependencies` | Authenticated application user |
 
-For a grantable administrator API, declare the permission directly on the handler. `CurrentAdmin` alone only establishes identity. The permission dependency already returns the authenticated `AdminAccount`. Follow `app/modules/asset/router.py` for the full implementation.
+For a grantable administrator API, declare the permission directly on the handler. `CurrentAdmin` alone only establishes identity. The permission dependency already returns the authenticated `AdminAccount`. Follow `app/modules/admin/assets/router.py` for the full implementation.
 
 ```python
 from typing import Annotated
@@ -32,8 +32,8 @@ from typing import Annotated
 from fastapi import Depends
 
 from app.database.dependencies import DBSession
-from app.modules.admin_auth.models import AdminAccount
-from app.modules.admin_policy.dependencies import require_admin_permission
+from app.modules.admin.system.account.models import AdminAccount
+from app.modules.admin.system.policy.dependencies import require_admin_permission
 
 
 async def list_orders(
@@ -49,7 +49,7 @@ async def list_orders(
 1. Inspect the neighboring module's model, schema, router, service, tests, and registered permission resources before choosing the change point.
 2. Keep request and response schemas explicit. Write Chinese field descriptions and Chinese OpenAPI summaries/descriptions.
 3. For new or changed persistent fields, add SQLAlchemy `comment` text and an Alembic migration. Do not rely on `create_all` for deployed schema upgrades.
-4. Include the router in `app/api/v1/router.py`. For each grantable operation, use one HTTP method and a unique, stable permission code. Its first segment identifies the module. Supply a Chinese group and route summary. Route discovery builds the catalog automatically. Map resource codes to business actions in the module’s `permissions.py` and register them in `admin_policy/permissions.py` for the unified role editor. See [Casbin permission changes](../casbin-permission-change/SKILL.md) for synchronization and grant changes.
+4. Register the router in `app/api/v1/admin.py` or `app/api/v1/app.py`. The v1 aggregator already adds the version and client prefix. For each grantable operation, use one HTTP method and a unique, stable permission code. Its first segment identifies the module. Supply a Chinese group and route summary. Route discovery builds the catalog automatically. Map resource codes to business actions in the module’s `permissions.py` and register them in `admin/permissions.py` for the unified role editor. See [Casbin permission changes](../casbin-permission-change/SKILL.md) for synchronization and grant changes.
 5. Write the administrator operation audit record in the same transaction as the mutation. Permission or role changes must bump policy revision, reload Casbin, and publish the Redis invalidation notification using the existing helper pattern.
 6. Preserve password hashing, refresh-token revocation, soft-delete, and last-super-admin safeguards for account operations.
 
@@ -58,3 +58,7 @@ async def list_orders(
 - Use the [backend checks](../verify-change/SKILL.md#backend-checks) for Python changes. For dependency-only refactors, compare OpenAPI and discovered permissions before and after the change.
 - For schema changes, inspect the generated Alembic revision and verify upgrade/downgrade SQL. Never run reset against a non-development database.
 - Report any skipped database-dependent verification and why it could not run.
+
+## Package ownership
+
+Use the permission prefix under `app/modules/admin/`, e.g. `system.account.list` belongs to `system/account/` and `user.account.list` to `user/account/`. Update the reviewed prefixes in `tests/test_architecture.py` for new domains. Client HTTP handlers belong in `modules/app/`. Put reusable logic in `modules/shared/`; never import either client from shared or cross-import clients. Keep anonymous settings in `api/v1/public.py` backed by the shared public projection. Use `admin/system/log/service.py` for audited administrator operations.

@@ -9,13 +9,13 @@ from sqlalchemy import select
 
 from app.core.config import get_settings
 from app.database.session import SessionFactory, engine
-from app.modules.admin_auth.models import AdminProfile
-from app.modules.admin_auth.profile import AVATAR_PREFIX
-from app.modules.files.models import FileReference, StoredFile
-from app.modules.files.service import read, store
-from app.modules.files.validation import validate
-from app.modules.system_config.registry import UPLOAD
-from app.modules.system_config.service import effective, overrides
+from app.modules.admin.system.account.models import AdminProfile
+from app.modules.admin.system.auth.profile import AVATAR_PREFIX
+from app.modules.shared.config.registry import UPLOAD
+from app.modules.shared.config.service import effective, overrides
+from app.modules.shared.files.models import FileReference, StoredFile
+from app.modules.shared.files.service import read, store
+from app.modules.shared.files.validation import validate
 
 
 async def migrate(apply: bool) -> None:
@@ -61,6 +61,7 @@ async def migrate(apply: bool) -> None:
                     "image/webp",
                     "avatar",
                     code,
+                    owner_type="admin",
                 ) as entry:
                     if hashlib.sha256(await read(settings, entry)).hexdigest() != entry.sha256:
                         raise ValueError("头像校验失败")

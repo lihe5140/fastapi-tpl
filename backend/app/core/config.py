@@ -36,6 +36,14 @@ class Settings(BaseSettings):
     file_recycle_retention_days: int = 30
     app_name: str = "FastAPI Template"
     environment: str = "dev"
+    permission_resource_sync_mode: Literal["auto", "check"] = Field(
+        "auto", description="开发环境启动时自动同步或只读检查权限资源"
+    )
+
+    @property
+    def check_resources_on_startup(self) -> bool:
+        return self.environment != "dev" or self.permission_resource_sync_mode == "check"
+
     debug: bool = False
     database_host: str = "127.0.0.1"
     database_port: int = 3306

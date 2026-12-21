@@ -21,3 +21,7 @@ Apply this skill when preparing a template version, upgrading dependencies or th
 3. For database changes, provide forward Alembic migrations. Prefer expand-and-contract changes when deployed data may exist; do not make routine upgrades depend on dropping tables or reseeding.
 4. Document required backups, configuration changes, dependency installation commands, migration commands, and rollback limits.
 5. Update the shared version consistently and run the version checker plus relevant backend/frontend checks.
+
+## Backend compatibility
+
+Review `docs/backend_module_refactor.md` and run `./run.sh check-resources` before permission synchronization. Keep deployed permission codes, HTTP paths, generated OpenAPI component names and role grants stable across package-only moves. For intentionally changed APIs document the migration, grant impact and rollback in the release notes.

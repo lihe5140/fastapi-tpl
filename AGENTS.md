@@ -1,11 +1,13 @@
 # Repository guidance
 
-This repository is a single-company FastAPI and Ant Design Pro administration template. It has no tenant model. `department_id` is reserved for future use. MySQL and Redis are local development dependencies; Redis is required by the backend.
+This repository is a single-company FastAPI and Ant Design Pro administration template. It has no tenant model. Administrator department membership is independent of role permissions. MySQL and Redis are local development dependencies; Redis is required by the backend.
 
 ## Backend
 
 - Work in `backend/`; use Python 3.12 and `uv` (`uv run`, `uv pip`).
 - Follow the existing async FastAPI, SQLAlchemy 2, Pydantic, and module router/service/schema/model patterns.
+- Match management packages to stable permission prefixes under `app/modules/admin/`. Register routes in `app/api/v1/admin.py`, `app.py`, or `public.py`. Keep `modules/app` and `modules/admin` independent and reuse `modules/shared` services.
+- Register menu actions in `app/modules/admin/permissions.py`. Before reorganizing routes, use `PERMISSION_RESOURCE_SYNC_MODE=check` and compare `./run.sh check-resources` with the original baseline. See [module architecture](docs/backend_module_refactor.md).
 - Database schema changes require an Alembic migration. Keep SQLAlchemy column comments and Pydantic field descriptions in Chinese.
 - Add or update registered API permission resources when adding protected endpoints. Mutations must retain operation audit logging and policy revision/reload behavior where applicable.
 - Use `backend/run.sh` for local commands. `reset` drops and recreates development data; never target a non-development database.

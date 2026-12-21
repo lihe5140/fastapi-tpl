@@ -10,9 +10,9 @@ from sqlalchemy import delete, func, select
 from app.core.config import get_settings
 from app.core.time import china_now
 from app.database.session import SessionFactory, engine
-from app.modules.system_config.registry import LOG
-from app.modules.system_config.service import effective, overrides
-from app.modules.system_log.models import LoginLog, OperationLog
+from app.modules.shared.config.registry import LOG
+from app.modules.shared.config.service import effective, overrides
+from app.modules.shared.log.models import LoginLog, OperationLog
 
 
 async def prune(apply: bool) -> None:

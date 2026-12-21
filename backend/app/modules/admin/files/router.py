@@ -1,0 +1,239 @@
+from typing import Annotated
+from urllib.parse import quote
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, UploadFile
+from sqlalchemy import func, select
+from starlette.concurrency import run_in_threadpool
+
+from app.core.time import china_now
+from app.database.dependencies import DBSession
+from app.infrastructure.storage.factory import resolve
+from app.modules.admin.system.account.models import AdminAccount
+from app.modules.admin.system.log.service import add_operation_log
+from app.modules.admin.system.policy.dependencies import require_admin_permission
+from app.modules.shared.files import service
+from app.modules.shared.files.models import FileReference, StoredFile
+from app.modules.shared.files.schemas import Detail, FileInfo, Filters, Page
+from app.modules.shared.files.validation import IMAGES, MB, extension, image_bytes, validate
+
+router = APIRouter(prefix="/files", tags=["文件管理"])
+
+
+async def page(
+    request: Request, session: DBSession, admin: AdminAccount, q: Filters, status: str
+) -> Page:
+    conditions = list(service.owned(admin.id, status, owner_type="admin"))
+    if q.name:
+        conditions.append(StoredFile.original_name.contains(q.name, autoescape=True))
+    if q.category:
+        conditions.append(StoredFile.category == q.category)
+    if q.storage_name:
+        conditions.append(StoredFile.storage_name == q.storage_name)
+    if q.start:
+        conditions.append(StoredFile.created_at >= q.start)
+    if q.end:
+        conditions.append(StoredFile.created_at <= q.end)
+    total = await session.scalar(select(func.count()).select_from(StoredFile).where(*conditions))
+    order = StoredFile.deleted_at if status == "deleted" else StoredFile.created_at
+    rows = await session.scalars(
+        select(StoredFile)
+        .where(*conditions)
+        .order_by(order.desc(), StoredFile.id.desc())
+        .offset((q.page - 1) * q.page_size)
+        .limit(q.page_size)
+    )
+    return Page(
+        items=[FileInfo.model_validate(r) for r in rows],
+        total=total or 0,
+        uploader=admin.username,
+        retention_days=(await service.limits(request, session)).file_recycle_retention_days,
+    )
+
+
+@router.get("", summary="查询本人文件")
+async def files(
+    request: Request,
+    session: DBSession,
+    admin: Annotated[AdminAccount, Depends(require_admin_permission("files.list", "文件管理"))],
+    q: Annotated[Filters, Query()],
+) -> Page:
+    return await page(request, session, admin, q, "active")
+
+
+@router.get("/recycle", summary="查询本人回收站")
+async def recycle(
+    request: Request,
+    session: DBSession,
+    admin: Annotated[AdminAccount, Depends(require_admin_permission("files.recycle", "文件管理"))],
+    q: Annotated[Filters, Query()],
+) -> Page:
+    return await page(request, session, admin, q, "deleted")
+
+
+@router.get("/limits", summary="查询上传限制")
+async def limits(
+    request: Request,
+    session: DBSession,
+    admin: Annotated[AdminAccount, Depends(require_admin_permission("files.limits", "文件管理"))],
+) -> dict:
+    config = await service.limits(request, session)
+    return config.model_dump(
+        include={"enabled", "formats", "batch_limit", "image_max_size_mb", "file_max_size_mb"}
+    )
+
+
+@router.post("/upload", status_code=201, summary="上传私有文件")
+async def upload(
+    request: Request,
+    session: DBSession,
+    admin: Annotated[AdminAccount, Depends(require_admin_permission("files.upload", "文件管理"))],
+    file: UploadFile,
+) -> FileInfo:
+    config = await service.allow(request, session, admin.id, owner_type="admin")
+    name = (file.filename or "").strip()
+    ext = extension(name)
+    if ext not in config.formats:
+        raise HTTPException(422, "未允许此文件格式")
+    limit = config.file_max_size_mb
+    if ext in IMAGES:
+        limit = min(limit, config.image_max_size_mb)
+    data = await file.read(limit * MB + 1)
+    if len(data) > limit * MB:
+        raise HTTPException(413, f"文件大小不能超过 {limit} MB")
+    mime = await run_in_threadpool(validate, data, ext)
+    async with service.store(
+        session,
+        request.app.state.settings,
+        config.storage_default,
+        admin.id,
+        name,
+        data,
+        ext,
+        mime,
+        "image" if ext in IMAGES else "document",
+        owner_type="admin",
+    ) as row:
+        add_operation_log(
+            session,
+            request,
+            admin,
+            module="files",
+            operation="upload",
+            description="上传文件",
+            params={"code": row.file_code},
+            response_status=201,
+        )
+        await session.commit()
+    return FileInfo.model_validate(row)
+
+
+@router.get("/{code}/detail", summary="查询本人文件详情")
+async def detail(
+    code: str,
+    session: DBSession,
+    admin: Annotated[AdminAccount, Depends(require_admin_permission("files.detail", "文件管理"))],
+) -> Detail:
+    return Detail.model_validate(await service.find(session, admin.id, code, owner_type="admin"))
+
+
+@router.get("/{code}/references", summary="查询本人文件引用")
+async def references(
+    code: str,
+    session: DBSession,
+    admin: Annotated[
+        AdminAccount, Depends(require_admin_permission("files.references", "文件管理"))
+    ],
+) -> list[str]:
+    row = await service.find(session, admin.id, code, owner_type="admin")
+    refs = await session.scalars(
+        select(FileReference.business_type).where(FileReference.file_id == row.id)
+    )
+    return ["个人中心头像" if ref == "admin_profile" else "业务附件" for ref in refs]
+
+
+@router.get("/{code}/download", summary="下载本人文件")
+async def download(
+    code: str,
+    request: Request,
+    session: DBSession,
+    admin: Annotated[AdminAccount, Depends(require_admin_permission("files.download", "文件管理"))],
+) -> Response:
+    row = await service.find(session, admin.id, code, owner_type="admin")
+    data = await service.read(request.app.state.settings, row)
+    return Response(
+        data,
+        media_type="application/octet-stream",
+        headers={
+            "Content-Disposition": "attachment; filename*=UTF-8''"
+            + quote(row.original_name, safe=""),
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
+    )
+
+
+@router.get("/{code}/preview", summary="预览本人图片")
+async def preview(
+    code: str,
+    request: Request,
+    session: DBSession,
+    admin: Annotated[AdminAccount, Depends(require_admin_permission("files.preview", "文件管理"))],
+) -> Response:
+    row = await service.find(session, admin.id, code, owner_type="admin")
+    if row.extension not in IMAGES:
+        raise HTTPException(422, "仅图片可预览")
+    data = await service.read(request.app.state.settings, row)
+    quality = (await service.limits(request, session)).image_quality
+    result = await run_in_threadpool(image_bytes, data, [row.extension], quality=quality)
+    return Response(result, media_type="image/webp", headers={"Cache-Control": "private, no-store"})
+
+
+@router.delete("/{code}", status_code=204, summary="移入回收站")
+async def remove(
+    code: str,
+    request: Request,
+    session: DBSession,
+    admin: Annotated[AdminAccount, Depends(require_admin_permission("files.delete", "文件管理"))],
+) -> None:
+    row = await service.find(session, admin.id, code, lock=True, owner_type="admin")
+    if await service.referenced(session, row):
+        raise HTTPException(409, "文件仍在使用，请先解除业务引用")
+    row.status = "deleted"
+    row.deleted_at = china_now()
+    add_operation_log(
+        session,
+        request,
+        admin,
+        module="files",
+        operation="delete",
+        description="移入回收站",
+        params={"code": code},
+        response_status=204,
+    )
+    await session.commit()
+
+
+@router.post("/{code}/restore", summary="恢复已回收文件")
+async def restore(
+    code: str,
+    request: Request,
+    session: DBSession,
+    admin: Annotated[AdminAccount, Depends(require_admin_permission("files.restore", "文件管理"))],
+) -> FileInfo:
+    row = await service.find(session, admin.id, code, "deleted", lock=True, owner_type="admin")
+    driver = resolve(request.app.state.settings, row.storage_name, row.storage_type)
+    if not await run_in_threadpool(driver.exists, row.object_key):
+        raise HTTPException(409, "原文件缺失，无法恢复")
+    row.status = "active"
+    row.deleted_at = None
+    add_operation_log(
+        session,
+        request,
+        admin,
+        module="files",
+        operation="restore",
+        description="恢复文件",
+        params={"code": code},
+    )
+    await session.commit()
+    return FileInfo.model_validate(row)

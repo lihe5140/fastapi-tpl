@@ -8,8 +8,8 @@ from fastapi import HTTPException
 from pydantic import SecretStr
 
 from app.core.config import get_settings
-from app.modules.mail.config import Mail, prepare
-from app.modules.mail.service import send_mail
+from app.modules.shared.mail.config import Mail, prepare
+from app.modules.shared.mail.service import send_mail
 
 
 class MailTests(IsolatedAsyncioTestCase):

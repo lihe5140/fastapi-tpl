@@ -171,6 +171,7 @@ FastAPI Backend 本地开发命令
   ./run.sh init                       应用迁移并导入角色、菜单和 Casbin 初始数据
   ./run.sh seed [--env=dev]           幂等导入缺失的初始角色、菜单和 Casbin 策略
   ./run.sh revision "说明"            生成 Alembic 迁移
+  ./run.sh check-resources            只读检查权限资源及预计撤权
   ./run.sh sync-resources             按当前路由同步 API 权限资源
   ./run.sh upgrade                    应用 Alembic 迁移
   ./run.sh reset                      清空开发库表、重建 Schema 并重新导入初始数据
@@ -191,7 +192,8 @@ case "${1:-help}" in
   seed) seed "$@" ;;
   revision) revision "$@" ;;
   upgrade) upgrade ;;
-  sync-resources) ensure_python; run_module scripts.sync_resources ;;
+  check-resources) shift; ensure_python; run_module scripts.sync_resources --check-only "$@" ;;
+  sync-resources) shift; ensure_python; run_module scripts.sync_resources "$@" ;;
   reset) reset "$@" ;;
   admin-create) create_admin "$@" ;;
   help|-h|--help) usage ;;

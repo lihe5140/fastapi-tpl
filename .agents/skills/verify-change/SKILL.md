@@ -31,3 +31,7 @@ uv run --no-sync --with mypy mypy app
 ## Reporting
 
 Run the checks relevant to changed code rather than claiming a broad verification from one passing command. State exact commands and results. Distinguish failing checks from checks that could not start because a dependency or service is missing, and include the first actionable error.
+
+## Architecture checks
+
+Run `uv run --no-sync python -m unittest discover -s tests` in backend. The install job runs these checks too. On a configured installation use `./run.sh check-resources` for a read-only comparison. For a pure refactor freeze the original contract with `uv run --no-sync python -m scripts.check_contract --freeze /path/to/new.json` and use `--compare` on the same unchanged database after each module move. Keep snapshots outside the repository.

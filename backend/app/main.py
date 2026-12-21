@@ -12,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
+from app.api.openapi import TemplateAPI
 from app.api.v1.router import router as api_router
 from app.core.config import get_settings
 from app.database.models import (  # noqa: F401
@@ -30,9 +31,9 @@ from app.database.models import (  # noqa: F401
     UserRefreshToken,
 )
 from app.database.session import SessionFactory, engine
-from app.modules.admin_policy.manager import PolicyManager
-from app.modules.admin_policy.resources import discover_resources, initialize_resources
-from app.modules.system_config.registry import validate_groups
+from app.modules.admin.system.policy.manager import PolicyManager
+from app.modules.admin.system.policy.resources import discover_resources, initialize_resources
+from app.modules.shared.config.registry import validate_groups
 
 logger = logging.getLogger("fastapi_template")
 
@@ -52,7 +53,9 @@ def create_app() -> FastAPI:
             await redis_client.ping()
             async with engine.connect() as connection:
                 await connection.execute(text("SELECT 1"))
-            await initialize_resources(app, redis_client, check_only=settings.environment != "dev")
+            await initialize_resources(
+                app, redis_client, check_only=settings.check_resources_on_startup
+            )
             policy_manager = PolicyManager(
                 SessionFactory,
                 Path(__file__).resolve().parent / "permissions" / "admin_model.conf",
@@ -88,7 +91,7 @@ def create_app() -> FastAPI:
     with (Path(__file__).resolve().parents[1] / "pyproject.toml").open("rb") as metadata:
         version = tomllib.load(metadata)["project"]["version"]
 
-    application = FastAPI(
+    application = TemplateAPI(
         title=settings.app_name,
         description="单企业 API 文档；接口说明和分组标签均为中文。",
         debug=settings.debug,
@@ -113,9 +116,7 @@ def create_app() -> FastAPI:
             },
             {
                 "name": "角色与权限",
-                "description": (
-                    "管理员角色、角色成员、Casbin 菜单授权、API 授权资源和策略查询。"
-                ),
+                "description": ("管理员角色、角色成员、Casbin 菜单授权、API 授权资源和策略查询。"),
             },
             {
                 "name": "审计日志",
@@ -123,9 +124,7 @@ def create_app() -> FastAPI:
             },
             {
                 "name": "用户认证",
-                "description": (
-                    "用户注册、登录、令牌刷新、退出及当前账号信息。"
-                ),
+                "description": ("用户注册、登录、令牌刷新、退出及当前账号信息。"),
             },
             {
                 "name": "用户资料",
@@ -151,7 +150,10 @@ def create_app() -> FastAPI:
         response.headers["X-Request-ID"] = request_id
         logger.info(
             "request completed id=%r method=%s path=%s status=%s",
-            request_id, request.method, request.url.path, response.status_code,
+            request_id,
+            request.method,
+            request.url.path,
+            response.status_code,
             extra={
                 "request_id": request_id,
                 "method": request.method,

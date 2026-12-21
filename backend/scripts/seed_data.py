@@ -22,12 +22,9 @@ async def seed_data(*, fresh_install: bool = False) -> None:
     from sqlalchemy import select
 
     from app.database.session import SessionFactory, engine
-    from app.modules.admin_policy.models import (
-        AdminMenu,
-        AdminRole,
-        CasbinRule,
-        PolicyRevision,
-    )
+    from app.modules.admin.system.menu.models import AdminMenu
+    from app.modules.admin.system.policy.models import CasbinRule, PolicyRevision
+    from app.modules.admin.system.role.models import AdminRole
 
     roles_data = load_data("roles.json")
     menus_data = load_data("menus.json")
@@ -41,17 +38,14 @@ async def seed_data(*, fresh_install: bool = False) -> None:
     try:
         async with SessionFactory() as session:
             if fresh_install:
-                from app.modules.admin_auth.models import AdminAccount
+                from app.modules.admin.system.account.models import AdminAccount
+
                 for model in (AdminAccount, AdminRole, AdminMenu, CasbinRule):
                     if await session.scalar(select(model.id).limit(1)) is not None:
                         raise SystemExit(
-                            "首次安装要求空的账号、角色、菜单和策略表；"
-                            "升级请执行 Alembic 迁移"
+                            "首次安装要求空的账号、角色、菜单和策略表；升级请执行 Alembic 迁移"
                         )
-            roles = {
-                role.code: role
-                for role in (await session.scalars(select(AdminRole))).all()
-            }
+            roles = {role.code: role for role in (await session.scalars(select(AdminRole))).all()}
             for row in roles_data:
                 code = row["code"]
                 if code in roles:
@@ -69,19 +63,14 @@ async def seed_data(*, fresh_install: bool = False) -> None:
             current_menus = (await session.scalars(select(AdminMenu))).all()
             if current_menus:
                 menu_codes = {menu.code for menu in current_menus}
-                print(
-                    "菜单表已有数据，保留现有菜单；"
-                    "如需导入完整初始菜单，请使用 ./run.sh reset。"
-                )
+                print("菜单表已有数据，保留现有菜单；如需导入完整初始菜单，请使用 ./run.sh reset。")
             else:
                 menu_by_code: dict[str, AdminMenu] = {}
                 for row in menus_data:
                     parent_code = row.get("parent_code")
                     parent = menu_by_code.get(parent_code) if parent_code else None
                     if parent_code and parent is None:
-                        raise ValueError(
-                            f"菜单 {row['code']} 的父菜单 {parent_code} 必须先定义"
-                        )
+                        raise ValueError(f"菜单 {row['code']} 的父菜单 {parent_code} 必须先定义")
 
                     menu = AdminMenu(
                         code=row["code"],
@@ -132,10 +121,7 @@ async def seed_data(*, fresh_install: bool = False) -> None:
                         skipped_menu_rules += 1
                         continue
 
-                key = tuple(
-                    rule[field]
-                    for field in ("ptype", "v0", "v1", "v2", "v3", "v4", "v5")
-                )
+                key = tuple(rule[field] for field in ("ptype", "v0", "v1", "v2", "v3", "v4", "v5"))
                 if key in existing_rules:
                     continue
                 session.add(CasbinRule(**rule))
@@ -170,8 +156,9 @@ def main() -> None:
         default="dev",
         help="配置环境，当前仅支持 dev",
     )
-    parser.add_argument("--fresh-install", action="store_true",
-                        help="使用部署环境的 APP_ENV_FILE，仅初始化全新安装")
+    parser.add_argument(
+        "--fresh-install", action="store_true", help="使用部署环境的 APP_ENV_FILE，仅初始化全新安装"
+    )
     args = parser.parse_args()
     if args.fresh_install:
         if not os.environ.get("APP_ENV_FILE"):

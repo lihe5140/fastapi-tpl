@@ -8,8 +8,9 @@ from sqlalchemy import select
 from app.core.security import hash_password
 from app.core.time import china_now
 from app.database.session import SessionFactory, engine
-from app.modules.admin_auth.models import AdminAccount
-from app.modules.admin_policy.models import AdminRole, CasbinRule, PolicyRevision
+from app.modules.admin.system.account.models import AdminAccount
+from app.modules.admin.system.policy.models import CasbinRule, PolicyRevision
+from app.modules.admin.system.role.models import AdminRole
 
 
 async def create_admin(username: str, password: str, requested_role_code: str | None) -> None:
@@ -21,10 +22,12 @@ async def create_admin(username: str, password: str, requested_role_code: str | 
             raise SystemExit(f"Administrator '{username}' already exists.")
 
         assigned_super_admin = await session.scalar(
-            select(CasbinRule.id).where(
+            select(CasbinRule.id)
+            .where(
                 CasbinRule.ptype == "g",
                 CasbinRule.v1 == "super_admin",
-            ).limit(1)
+            )
+            .limit(1)
         )
         role_code = requested_role_code or ("operator" if assigned_super_admin else "super_admin")
         if role_code == "super_admin" and assigned_super_admin is not None:

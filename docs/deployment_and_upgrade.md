@@ -11,6 +11,10 @@
 升级到 0008_system_config 前，请核对[配置范围、权限同步与回退步骤](system_config.md)。
 升级到 0009_dictionary 时，请核对[字典菜单、权限及回退影响](data_dictionary.md#升级与回退)。
 
+## 后端模块重组
+
+本次仅重组 Python 包，现有 0012_users 库无须新增迁移、重新初始化或清理授权。先更新自定义脚本中的导入，参考[模块映射与检查命令](backend_module_refactor.md#44-后续调整的实际命令)。在同一环境下运行 `./run.sh check-resources` 及 `uv run --no-sync alembic check`。出现非预期差异时先核对路径、参数名和权限依赖。仅包结构变动且没有数据写入时可以直接回退构建。
+
 ## 首次生产部署
 
 以下示例使用 Linux、Nginx、systemd、MySQL 8 和 Redis。假设发布目录为 `/srv/admin/current`，服务账号为 `adminapp`。给该账号读取代码和配置的权限，在 MySQL 中预建专用数据库。配置文件放在发布目录之外，例如 `/etc/admin/app.env`，以数据库迁移账号执行一次迁移，服务运行时使用业务账号。

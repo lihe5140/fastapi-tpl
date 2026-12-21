@@ -42,9 +42,9 @@
 
 ## 新增企业模块时改哪里
 
-1. 参照 [资产模型与路由](../backend/app/modules/asset/router.py)，在 `backend/app/modules/<业务名>/` 放企业模型、请求/响应模型和接口。在数据库模型汇总与 v1 总路由注册新模块；提交独立的 Alembic revision，注明回退的数据影响。
+1. 参照 [资产模型与路由](../backend/app/modules/admin/assets/router.py)，在 `backend/app/modules/admin/<业务名>/` 放企业模型、请求/响应模型和接口。在数据库模型汇总与 `api/v1/admin.py` 注册新模块。数据结构变更需提交独立的 Alembic revision 并注明回退影响。
 2. 在路由函数参数中直接使用 `Depends(require_admin_permission("assets.list", "资产登记"))`，为每个接口指定唯一、稳定的编码和分组。编码第一段决定模块，接口名称取自路由的 `summary`。变更业务数据和操作审计使用同一事务。列表返回总数和当前页，按钮可见性根据服务端给出的授权状态决定。
-   在模块的 `permissions.py` 定义菜单到操作的映射，并在 `admin_policy/permissions.py` 汇总。元组首项为中文名称，后续项为所需的资源编码。每个页面定义 `view`，参考 [资产操作](../backend/app/modules/asset/permissions.py)。
+   在模块的 `permissions.py` 定义菜单到操作的映射，并在 `admin/permissions.py` 汇总。元组首项为中文名称，后续项为所需的资源编码。每个页面定义 `view`，参考 [资产操作](../backend/app/modules/admin/assets/permissions.py)。
 3. 参照 [资产页面](../frontend-admin/src/pages/assets/index.tsx) 在 `frontend-admin/src/pages/<业务名>/` 开发，通过 `src/services/backend.ts` 请求 API，在 `config/routes.ts` 注册实际页面。企业业务代码集中放在自己的模块目录；合并上游时重点检查共享的路由和模型注册文件。
 4. 新装的默认菜单放在 `backend/scripts/data/menus.json`。已安装企业通过后台添加，或随版本提供有冲突检查的增量迁移。使用稳定编码，不复用企业已有路径。先用只读员工实际查询并尝试写入，再用可写员工提交表单核对审计。
 
@@ -54,7 +54,7 @@ API 权限资源与 Casbin 策略列表默认每页 20 条，可切换为 50 或
 
 在“开发工具 → API 权限资源”中按模块编码（如 `system`、`assets`）、分组、请求方法、状态和关键词筛选。“关联角色”只查询当前有效资源的角色编码，需单独授予“查看关联角色”。手动同步需要“同步 API 权限资源”权限，按当前运行实例已加载的路由执行。修改代码后先重启服务。
 
-开发环境启动会自动同步，也可在 `backend/` 执行 `./run.sh sync-resources`。同一接口的 GET 和 POST 应分别声明。登录、刷新令牌等不使用管理端权限依赖的接口不会进入目录。新增资源后，在角色编辑抽屉勾选对应业务操作并保存。所有环境均按角色授权。在“角色管理”中展开“开发工具”，分别配置 API 权限资源的查看、查看关联角色、同步资源和 Casbin 策略的查看权限。
+开发环境默认在启动时自动同步。调整路由前设置 `PERMISSION_RESOURCE_SYNC_MODE=check`，先运行 `./run.sh check-resources` 查看差异和预计撤权。确认属于预期变更后，可在 `backend/` 执行 `./run.sh sync-resources`。同一接口的 GET 和 POST 应分别声明。登录、刷新令牌等不使用管理端权限依赖的接口不会进入目录。新增资源后，在角色编辑抽屉勾选对应业务操作并保存。所有环境均按角色授权。在“角色管理”中展开“开发工具”，分别配置 API 权限资源的查看、查看关联角色、同步资源和 Casbin 策略的查看权限。
 
 **同步会撤销被删除或更换方法、路径的接口原有的普通角色授权。** 停用资源可从“已失效”中查询。恢复接口后需要重新授权。仅修改名称、说明和分组会保留授权。不要用新编码占用历史资源的方法和路径，遇到唯一约束冲突时，先核对历史编码并安排数据迁移。
 

@@ -1,5 +1,7 @@
 # FastAPI 通用开发模板技术方案
 
+现有后端模块的调整计划见[按权限编码组织后端模块](backend_module_refactor.md)及[逐接口迁移对照表](backend_route_inventory.md)。
+
 > **技术栈：** FastAPI + SQLAlchemy 2.x（异步）+ MySQL 8.x + Casbin + JWT  
 > **架构定位：** 模块化单体、双账号体系、双认证边界、统一基础设施  
 > **文档版本：** 1.0  
@@ -79,7 +81,7 @@ flowchart TB
 | API 前缀 | `/api/v1/admin` | `/api/v1/app` |
 | 账号表 | `admin_account` | `user_account` |
 | 资料表 | `admin_profile` | `user_profile` |
-| 认证模块 | `admin_auth` | `user_auth` |
+| 认证模块 | `admin/system/auth` | `app/auth` |
 | JWT 校验 | Admin JWT | User JWT |
 | Refresh Token | 管理端独立存储 | 用户端独立存储 |
 | 安全策略 | 企业安全策略 | C 端/业务用户策略 |
@@ -156,26 +158,15 @@ backend/
 │   │   └── models.py
 │   │
 │   ├── modules/
-│   │   ├── admin_auth/
-│   │   │   ├── models.py
-│   │   │   ├── schemas.py
-│   │   │   ├── service.py
-│   │   │   ├── router.py
-│   │   │   └── dependencies.py
-│   │   ├── admin_account/
-│   │   │   ├── schemas.py
-│   │   │   ├── router.py
-│   │   │   └── ...
-│   │   ├── admin_policy/       # 管理角色和 Casbin g/p 规则
-│   │   ├── user_auth/
-│   │   │   ├── models.py
-│   │   │   ├── schemas.py
-│   │   │   ├── router.py
-│   │   │   └── dependencies.py
-│   │   │   ├── models.py
-│   │   │   ├── schemas.py
-│   │   │   └── router.py
-│   │   └── system_log/         # 登录与操作审计
+│   │   ├── admin/
+│   │   │   ├── system/         # auth、account、department、menu、role、policy、config、log
+│   │   │   ├── user/account/   # 管理客户端用户
+│   │   │   ├── assets/
+│   │   │   ├── files/
+│   │   │   ├── dict/
+│   │   │   └── permissions.py
+│   │   ├── app/auth/           # 用户认证与资料
+│   │   └── shared/             # user/account、session、config、log、files、dict、mail
 │   │
 │   ├── permissions/
 │   │   ├── admin_model.conf
@@ -183,6 +174,9 @@ backend/
 │   │
 │   └── api/
 │       └── v1/
+│           ├── admin.py
+│           ├── app.py
+│           ├── public.py
 │           ├── health.py
 │           └── router.py
 │
@@ -207,9 +201,9 @@ backend/
 
 - `core`：配置、安全基础工具、异常、响应、日志和生命周期。
 - `database`：Engine、Session、ORM Base 和数据库依赖。
-- `modules/admin_*`：管理端账号、认证、角色和策略管理。
-- `modules/user_auth`：用户账号、认证和资料。
-- `permissions`：Casbin 模型；策略读写由 `admin_policy` 管理。
+- `modules/admin/`：管理端账号、认证、角色和策略管理。
+- `modules/app/auth`：用户账号、认证和资料。
+- `permissions`：Casbin 模型；策略读写由 `admin/system/policy` 管理。
 - `api`：聚合路由，不承载业务逻辑。
 - `system_log`：登录及关键业务审计日志，按领域模块管理。
 

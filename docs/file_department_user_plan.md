@@ -19,10 +19,10 @@
 
 | 模块 | 已有实现 | 需补充的能力 |
 | --- | --- | --- |
-| 文件 | [管理员头像处理](../backend/app/modules/admin_auth/profile.py)已支持本地目录、图片校验、居中裁剪和 WebP 编码 | 通用存储、文件记录、引用、回收站和历史文件兼容 |
-| 部门 | [管理员资料模型](../backend/app/modules/admin_auth/models.py)已预留可空的 `admin_profile.department_id` | 组织树、成员关系维护、约束、筛选及展示 |
-| 客户端 | [用户模型](../backend/app/modules/user_auth/models.py)已有账号、登录身份、资料、刷新令牌四张表。[客户端路由](../backend/app/modules/user_auth/router.py)已有注册、登录、刷新、退出和资料读写 | 管理端入口、账号生命周期、用户会话版本校验 |
-| 权限与审计 | [菜单操作映射](../backend/app/modules/admin_policy/permissions.py)、[资源发现与同步](../backend/app/modules/admin_policy/resources.py)、操作日志 | 新增菜单、操作和受保护接口，补齐对象归属检查及回归测试 |
+| 文件 | [管理员头像处理](../backend/app/modules/admin/system/auth/profile.py)已支持本地目录、图片校验、居中裁剪和 WebP 编码 | 通用存储、文件记录、引用、回收站和历史文件兼容 |
+| 部门 | [管理员资料模型](../backend/app/modules/admin/system/account/models.py)已预留可空的 `admin_profile.department_id` | 组织树、成员关系维护、约束、筛选及展示 |
+| 客户端 | [用户模型](../backend/app/modules/shared/user/account/models.py)已有账号、登录身份、资料、刷新令牌四张表。[客户端路由](../backend/app/modules/app/auth/router.py)已有注册、登录、刷新、退出和资料读写 | 管理端入口、账号生命周期、用户会话版本校验 |
+| 权限与审计 | [菜单操作映射](../backend/app/modules/admin/permissions.py)、[资源发现与同步](../backend/app/modules/admin/system/policy/resources.py)、操作日志 | 新增菜单、操作和受保护接口，补齐对象归属检查及回归测试 |
 
 ### 1.2 统一开发约定
 
@@ -43,7 +43,7 @@
 | `backend/app/infrastructure/storage/base.py` | 定义 `StorageBackend`、对象信息、能力和错误类型 |
 | `backend/app/infrastructure/storage/factory.py` | 按存储配置标识解析实例，校验驱动是否已安装、配置是否完整 |
 | `backend/app/infrastructure/storage/local.py` | 本地文件读写、删除、检查和容量探测 |
-| `backend/app/modules/file/` | `models.py`、`schemas.py`、`router.py`、`service.py`、`permissions.py`、`validators.py` |
+| `backend/app/modules/admin/files/` | `models.py`、`schemas.py`、`router.py`、`service.py`、`permissions.py`、`validators.py` |
 | `frontend-admin/src/components/` | `FileUpload`、`ImageUpload`、`FilePreview`，统一进度、预览、错误提示与移除 |
 | `frontend-admin/src/pages/files/` | `list/`、`recycle/` 和模块内共享组件 |
 
@@ -237,7 +237,7 @@ FILE_RECYCLE_RETENTION_DAYS=30
 
 保留 `/api/v1/app/auth` 下的注册、登录、刷新、退出、当前用户接口及 `/api/v1/app/profile` 资料读写。管理员和客户端继续使用独立的账号、身份依赖、JWT 配置与刷新令牌表。后台管理用户的操作受管理员 Casbin 控制；客户端用户不加入管理员角色和部门。
 
-客户端认证位于 [user_auth/service.py](../backend/app/modules/user_auth/service.py)，令牌签发、轮换和撤销共用 [auth_sessions.py](../backend/app/modules/auth_sessions.py)。
+客户端认证位于 [app/auth/service.py](../backend/app/modules/app/auth/service.py)，令牌签发、轮换和撤销共用 [shared/session/service.py](../backend/app/modules/shared/session/service.py)。
 
 ### 4.2 管理后台页面
 
@@ -320,7 +320,7 @@ FILE_RECYCLE_RETENTION_DAYS=30
 | 部门管理 | `admin.departments` | `/admin/departments` | `system/departments/` |
 | 客户端用户 | `users.accounts` | `/users/accounts` | `users/accounts/` |
 
-- 后端在 `backend/app/modules/` 新增 `file`、`admin_department`、`user_management`。按需提供模型、请求与响应结构、路由、服务及权限映射。用户管理直接复用已有用户模型。
+- 后端在 `backend/app/modules/` 使用 `admin/files`、`admin/system/department`、`admin/user/account`。按需提供模型、请求与响应结构、路由、服务及权限映射。用户管理直接复用已有用户模型。
 - 在[路由总表](../backend/app/api/v1/router.py)和[模型汇总](../backend/app/database/models.py)注册。前端按领域在 `src/services/` 增加服务文件，复用 [backend.ts](../frontend-admin/src/services/backend.ts) 的令牌刷新、错误处理和重定向。
 - 同步维护[初始化菜单](../backend/scripts/data/menus.json)、[前端静态路由](../frontend-admin/config/routes.ts)和角色授权树。更新[总体架构](fastapi_template_architecture.md)中部门预留、存储方式及模块状态的描述。
 

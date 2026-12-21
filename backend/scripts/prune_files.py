@@ -10,10 +10,10 @@ from app.core.config import get_settings
 from app.core.time import china_now
 from app.database.session import SessionFactory, engine
 from app.infrastructure.storage.factory import resolve
-from app.modules.files.models import FileReference, StoredFile
-from app.modules.files.service import referenced
-from app.modules.system_config.registry import UPLOAD, Upload
-from app.modules.system_config.service import effective, overrides
+from app.modules.shared.config.registry import UPLOAD, Upload
+from app.modules.shared.config.service import effective, overrides
+from app.modules.shared.files.models import FileReference, StoredFile
+from app.modules.shared.files.service import referenced
 
 
 async def prune(apply: bool, limit: int) -> None:

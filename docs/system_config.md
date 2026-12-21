@@ -48,6 +48,6 @@ CONFIG_LOCKED_KEYS=["user.registration_enabled","security.admin_login_max_failur
 
 ## 后续扩展
 
-在 [注册表](../backend/app/modules/system_config/registry.py) 中定义 Pydantic 字段、中文说明、默认值及约束，加入 GROUPS，再对接具体业务并同步权限资源。表单根据字段定义渲染。每次写入会在同一事务中更新版本、差异历史和操作审计。常规字段仅用于非敏感参数。邮件授权密码使用独立加密和脱敏处理，不能将云存储密钥作为普通字段注册。
+在 [注册表](../backend/app/modules/shared/config/registry.py) 中定义 Pydantic 字段、中文说明、默认值及约束，加入 GROUPS，再对接具体业务并同步权限资源。表单根据字段定义渲染。每次写入会在同一事务中更新版本、差异历史和操作审计。常规字段仅用于非敏感参数。邮件授权密码使用独立加密和脱敏处理，不能将云存储密钥作为普通字段注册。
 
 独立的[数据字典管理](data_dictionary.md)已接入。后续结合[文件、部门与客户端用户计划](file_department_user_plan.md)继续接入云存储驱动和会员规则。云凭据需先设计凭据引用、脱敏和连接测试，再接入管理页。
