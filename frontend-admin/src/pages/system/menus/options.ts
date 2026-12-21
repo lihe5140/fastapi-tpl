@@ -49,15 +49,8 @@ export function parentOptions(
       children: parentOptions(r.children ?? [], excluded),
     }));
 }
-export function suggestCode(
-  path: string | undefined,
-  fallback: string,
-  codes: Set<string>,
-) {
-  const code = path?.replace(/^\//, '').replaceAll('/', '.').slice(0, 60);
-  const base =
-    code && /^[A-Za-z][A-Za-z0-9_.:-]*$/.test(code) ? code : fallback;
-  let result = base;
-  for (let i = 2; codes.has(result); i++) result = `${base}_${i}`;
-  return result;
+
+export function suggestCode(path?: string) {
+  const code = path?.replace(/^\//, '').replaceAll('/', '.');
+  return code && /^[A-Za-z][A-Za-z0-9_.:-]{0,63}$/.test(code) ? code : '';
 }

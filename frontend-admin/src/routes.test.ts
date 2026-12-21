@@ -2,7 +2,11 @@ import routes from '@root/config/routes';
 import { showDashboardExamples } from '@root/config/routes/dashboard';
 import simple from '@root/config/routes.simple';
 import { describe, expect, it } from 'vitest';
-import { catalogPaths, pagePaths } from './pages/system/menus/options';
+import {
+  catalogPaths,
+  pagePaths,
+  suggestCode,
+} from './pages/system/menus/options';
 
 declare const __PAGE_FILES__: string[];
 declare const __MENU_SEED__: {
@@ -54,6 +58,7 @@ describe('页面、路由与菜单契约', () => {
   it('初始内置菜单可选且类型正确，别名和内置公共页面不可重复添加', () => {
     for (const menu of __MENU_SEED__) {
       if (menu.menu_type === 'link') continue;
+      expect(menu.code).toBe(suggestCode(menu.path));
       expect(
         menu.menu_type === 'catalog' ? catalogPaths : pagePaths,
         menu.code,
@@ -66,22 +71,29 @@ describe('页面、路由与菜单契约', () => {
     }
   });
 
-  it('开发工具是独立顶级目录，两个页面保留原菜单编码', () => {
+  it('路由生成完整编码，空路径和超长路径留给用户手填', () => {
+    expect(suggestCode('/system/accounts')).toBe('system.accounts');
+    expect(suggestCode('/logs')).toBe('logs');
+    expect(suggestCode()).toBe('');
+    expect(suggestCode(`/${'a'.repeat(65)}`)).toBe('');
+  });
+
+  it('开发工具是独立顶级目录，子页面使用点分隔编码', () => {
     const tools = __MENU_SEED__.filter((menu) =>
       menu.path?.startsWith('/developer'),
     );
     const root = tools.find((menu) => menu.path === '/developer');
-    expect(root?.code).toBe('admin.permissions');
+    expect(root?.code).toBe('developer');
     expect(root?.parent_code).toBeUndefined();
     for (const [code, path] of [
-      ['admin.api_resources', '/developer/resources'],
-      ['admin.policies', '/developer/policies'],
+      ['developer.resources', '/developer/resources'],
+      ['developer.policies', '/developer/policies'],
     ]) {
       expect(tools).toContainEqual(
         expect.objectContaining({
           code,
           path,
-          parent_code: 'admin.permissions',
+          parent_code: 'developer',
         }),
       );
       expect(routes).toContainEqual({ path: `/system${path}`, redirect: path });

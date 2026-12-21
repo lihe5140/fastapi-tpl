@@ -11,7 +11,7 @@ from app.modules.admin.system.role.permissions import ACTIONS as ROLES
 from app.modules.admin.user.account.permissions import ACTIONS as USERS
 
 BASE_APIS = {"system.auth.me", "system.auth.logout"}
-PROTECTED_CATALOGS = {"admin.permissions", "settings", "files", "users"}
+PROTECTED_CATALOGS = {"system", "logs", "developer", "settings", "files", "users"}
 
 ACTIONS: dict[str, dict[str, tuple[str, ...]]] = {}
 for module in (

@@ -51,7 +51,7 @@ class AdminMenuCreate(BaseModel):
         min_length=1,
         max_length=64,
         pattern=r"^[A-Za-z][A-Za-z0-9_.:-]*$",
-        description="稳定菜单编码；建议与前端静态路由 name 对应",
+        description="稳定菜单编码；新增时建议按路由层级用点分隔，如 system.accounts",
     )
     name: str = Field(min_length=1, max_length=64, description="菜单中文显示名称")
     parent_id: int | None = Field(default=None, ge=1, description="父级菜单 ID；为空表示顶级菜单")
@@ -121,7 +121,7 @@ class AdminMenuUpdate(BaseModel):
         min_length=1,
         max_length=64,
         pattern=r"^[A-Za-z][A-Za-z0-9_.:-]*$",
-        description="稳定菜单编码，建议与前端静态路由 name 对应",
+        description="稳定菜单编码，新增时建议按路由层级用点分隔，如 system.accounts",
     )
     name: str | None = Field(
         default=None, min_length=1, max_length=64, description="菜单中文显示名称"

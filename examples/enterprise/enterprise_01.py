@@ -22,7 +22,8 @@ def upgrade() -> None:
         INSERT INTO `{menu}`
             (code,name,path,icon,menu_type,sort_order,status,created_at,updated_at)
         SELECT 'equipment','设备台账','/equipment','inbox','menu',30,'active',NOW(),NOW()
-        WHERE EXISTS (SELECT 1 FROM `{menu}` WHERE code='admin')
+        WHERE EXISTS (SELECT 1 FROM `{menu}`
+                      WHERE code IN ('admin','system') AND menu_type='catalog')
     """)
 
 

@@ -45,3 +45,5 @@ Run `pnpm run tsc`, `pnpm run biome:lint`, `pnpm run test`, and `pnpm run build`
 ## Standard business pages
 
 See [the business example](../../../docs/api_and_business.md) and src/pages/assets. Map server sorting with AdminTable sortFields, use the shared drawer and selectors, submit only changed optional fields and handle backendError. Verify read-only, missing field permissions, batch failures and a successful round trip in the browser.
+
+When creating menus, suggest the initial static path as a dot-separated code. Preserve manual edits and existing codes on route changes. External links and groups without a path require manual codes. Check duplicate codes without silently renaming them.

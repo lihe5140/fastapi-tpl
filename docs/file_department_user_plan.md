@@ -317,7 +317,7 @@ FILE_RECYCLE_RETENTION_DAYS=30
 | --- | --- | --- | --- |
 | 文件列表 | `files.list` | `/files/list` | `files/list/` |
 | 回收站 | `files.recycle` | `/files/recycle` | `files/recycle/` |
-| 部门管理 | `admin.departments` | `/admin/departments` | `system/departments/` |
+| 部门管理 | `system.departments` | `/system/departments` | `system/departments/` |
 | 客户端用户 | `users.accounts` | `/users/accounts` | `users/accounts/` |
 
 - 后端在 `backend/app/modules/` 使用 `admin/files`、`admin/system/department`、`admin/user/account`。按需提供模型、请求与响应结构、路由、服务及权限映射。用户管理直接复用已有用户模型。

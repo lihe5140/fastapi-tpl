@@ -13,7 +13,7 @@
 | 管理权限 | `system.account.list` | `user.account.list` | 原样保留 |
 | 管理端目录 | `admin/system/account/` | `admin/user/account/` | 按权限前缀调整 |
 | 权限目录 module | `system` | `user` | 继续取编码首段 |
-| 菜单编码 | `admin.accounts` | `users.accounts` | 保留菜单与角色动作映射 |
+| 菜单编码 | `system.accounts` | `users.accounts` | 保留菜单与角色动作映射 |
 | 管理 HTTP 路径 | `/api/v1/admin/accounts` | `/api/v1/admin/users` | 保留方法、路径、参数和响应 |
 | 登录主体 | 管理员 | 管理员 | `user` 表示被管理的业务对象 |
 

@@ -1,6 +1,6 @@
 # Action name and required API resource codes. Every operation also requires view.
 ACTIONS: dict[str, dict[str, tuple[str, ...]]] = {
-    "admin.accounts": {
+    "system.accounts": {
         "view": ("查看", "system.account.list"),
         "create": ("新增", "system.account.create", "system.role.options"),
         "edit": ("编辑", "system.account.update"),

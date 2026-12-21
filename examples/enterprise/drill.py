@@ -28,6 +28,19 @@ ITEM = {"name": "仓库扫码器", "serial": "WH-001"}
 FILE = b"private equipment inventory"
 BRAND = "演练企业"
 RTO = 120
+MENU_CODES = {
+    "admin": "system",
+    "admin.accounts": "system.accounts",
+    "admin.departments": "system.departments",
+    "admin.permissions": "developer",
+    "admin.roles": "system.roles",
+    "admin.menus": "system.menus",
+    "admin.api_resources": "developer.resources",
+    "admin.policies": "developer.policies",
+    "admin.logs": "logs",
+    "admin.logs.login": "logs.login",
+    "admin.logs.operation": "logs.operation",
+}
 
 
 @contextmanager
@@ -218,7 +231,8 @@ def grants(db, *, expect_upgrade=False):
     if expect_upgrade:
         # Only the approved menu paths may differ. Compare every other column as before.
         seed = json.loads((ROOT / "backend/scripts/data/menus.json").read_text())
-        paths = {menu["code"]: menu["path"] for menu in seed}
+        legacy = {new: old for old, new in MENU_CODES.items()}
+        paths = {legacy.get(menu["code"], menu["code"]): menu["path"] for menu in seed}
         changed = 0
         for menu in result["admin_menu"]:
             if menu["code"] in paths and menu["path"] != paths[menu["code"]]:
@@ -302,7 +316,7 @@ def check_prefix(db):
         assert set(current) == {"alembic_version", *(prefix + k for k in original)}
         for name, data in original.items():
             assert current[prefix + name][1] == data, name
-        if current["alembic_version"][1] == [("0002_asset_example",)]:
+        if current["alembic_version"][1] == [("0003_menu_codes",)]:
             command(prefix, "alembic", "check")
 
     # 在隔离测试库模拟上一轮同名的 23 表基线和后续开发修订。
@@ -320,6 +334,25 @@ def check_prefix(db):
         verify("")
     command("", "alembic", "upgrade", "head")
     command("", "scripts.rename_tables", "--to", "tpl_", "--apply")
+    # 验证新装的授权在降级、冲突终止、升级后保留相同的主键与操作。
+    db.execute(
+        "INSERT INTO tpl_casbin_rule(ptype,v0,v1,v2,v3,v4,v5) "
+        "VALUES ('p','operator','/__menu__/system.accounts','MENU','','','')"
+    )
+    grant_id = db.lastrowid
+    command("tpl_", "alembic", "downgrade", "0002_asset_example")
+    assert rows(db, f"SELECT v1 FROM tpl_casbin_rule WHERE id={grant_id}") == (
+        ("/__menu__/admin.accounts",),
+    )
+    db.execute(
+        "INSERT INTO tpl_admin_menu(code,name,path,menu_type,sort_order,status,"
+        "created_at,updated_at) VALUES ('logs.operation','企业自定义',"
+        "'/custom','menu',0,'active',NOW(),NOW())"
+    )
+    previous = snapshot(db)
+    command("tpl_", "alembic", "upgrade", "head", fails="目标菜单编码或授权已存在")
+    assert snapshot(db) == previous
+    db.execute("DELETE FROM tpl_admin_menu WHERE code='logs.operation'")
     command("tpl_", "alembic", "downgrade", "0001_initial")
     db.execute("UPDATE alembic_version SET version_num='0004_table_prefix'")
     command("tpl_", "scripts.rebase_dev")
@@ -327,6 +360,13 @@ def check_prefix(db):
     command("tpl_", "scripts.rebase_dev", "--apply")
     command("tpl_", "scripts.rebase_dev", "--apply")
     command("tpl_", "alembic", "upgrade", "head")
+    assert rows(db, f"SELECT v1 FROM tpl_casbin_rule WHERE id={grant_id}") == (
+        ("/__menu__/system.accounts",),
+    )
+    db.execute("DELETE FROM tpl_casbin_rule WHERE id=%s", (grant_id,))
+    updated = snapshot(db)["tpl_policy_revision"][1]
+    assert updated[0][1] == original["policy_revision"][0][1] + 2
+    original["policy_revision"] = updated
     verify("tpl_")
     command("", "alembic", "upgrade", "head", fails="DATABASE_TABLE_PREFIX")
     command("tpl_", "scripts.rename_tables", "--to", "shop_")
@@ -341,6 +381,14 @@ def check_prefix(db):
     command("user_", "alembic", "downgrade", "base")
     assert rows(db, "SHOW TABLES") == (("alembic_version",),)
     print("Prefix migration, conflict protection and rollback passed.")
+
+
+def check_equipment_menu(new):
+    with database() as db:
+        run(ROOT / "backend", "-m", "alembic", "upgrade", "head")
+        run(ROOT / "backend", "-m", "scripts.seed_data", "--fresh-install")
+        run(new, "-m", "alembic", "upgrade", "head")
+        assert rows(db, "SELECT path FROM admin_menu WHERE code='equipment'") == (("/equipment",),)
 
 
 def drill(tmp):
@@ -358,6 +406,8 @@ def drill(tmp):
                 check=True,
             )
         assert rows(db, "SHOW TABLES LIKE 'tpl_equipment'") == (("tpl_equipment",),)
+    # 已初始化过新版系统管理目录的模板也可以单独追加企业示例。
+    check_equipment_menu(new)
     files = tmp / "private"
     os.environ.update(
         STORAGE_LOCAL_ROOT=str(files),
@@ -406,6 +456,13 @@ def drill(tmp):
         run(template, "-m", "alembic", "upgrade", "head")
         run(template, "-m", "alembic", "check")
         run(new, "-m", "alembic", "upgrade", "head")
+        assert dict(rows(db, "SELECT code,path FROM admin_menu")) == {
+            "system.roles": "/system/roles",
+            "system.menus": "/custom/menus",
+            "system.accounts": "/admin/accounts",
+            "custom.accounts": "/system/accounts",
+            "admin.logs": "/admin/logs",
+        }
         assert rows(db, "SELECT revoked_at IS NOT NULL FROM user_refresh_token") == ((1,),)
         assert rows(
             db,
@@ -451,7 +508,15 @@ def drill(tmp):
         run(new, "-m", "alembic", "upgrade", "head")
         run(new, "-m", "scripts.sync_resources")
         after = grants(db)
+        before["policy_revision"][0]["version"] += 1
+        before["policy_revision"][0]["updated_at"] = after["policy_revision"][0]["updated_at"]
+        for rule in before["casbin_rule"]:
+            if rule["ptype"] == "p" and rule["v2"] == "MENU":
+                legacy_code = rule["v1"].removeprefix("/__menu__/")
+                if legacy_code in MENU_CODES:
+                    rule["v1"] = "/__menu__/" + MENU_CODES[legacy_code]
         for menu in before["admin_menu"]:
+            menu["code"] = MENU_CODES.get(menu["code"], menu["code"])
             if menu["code"] == "users.accounts" and menu["name"] == "客户端用户":
                 menu["name"] = "用户管理"
         for key in ("casbin_rule", "admin_menu", "policy_revision"):

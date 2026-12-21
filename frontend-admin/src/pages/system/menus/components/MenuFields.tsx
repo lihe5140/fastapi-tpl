@@ -37,14 +37,10 @@ export default function MenuFields({
   const type = Form.useWatch('menu_type', form) ?? record?.menu_type ?? 'menu';
   const link = type === 'link';
   const catalog = type === 'catalog';
-  const manual = useRef(!!record);
-  const suffix = useRef(Date.now().toString(36));
-  const recommend = (kind: string, path?: string) => {
-    if (manual.current) return;
-    form.setFieldValue(
-      'code',
-      suggestCode(path, `${kind}_${suffix.current}`, codes),
-    );
+  const manual = useRef(false);
+  const recommend = (path?: string) => {
+    if (!record && !manual.current)
+      form.setFieldValue('code', suggestCode(path));
   };
   const paths = catalog ? catalogPaths : pagePaths;
   const options = paths.map((path) => ({ value: path, label: path }));
@@ -66,9 +62,9 @@ export default function MenuFields({
             disabled: t.value === 'link' && !!record?.children?.length,
           }))}
           disabled={record?.bound === true}
-          onChange={(e) => {
+          onChange={() => {
             form.setFieldValue('path', undefined);
-            recommend(e.target.value);
+            recommend();
           }}
         />
       </Form.Item>
@@ -105,18 +101,20 @@ export default function MenuFields({
           },
           {
             validator: (_, v) =>
-              v !== record?.code && codes.has(v)
+              v !== record?.code && codes.has(v?.trim())
                 ? Promise.reject(new Error('菜单编码已存在。'))
                 : Promise.resolve(),
           },
         ]}
       >
         <Input
-          placeholder="选择路由后自动推荐"
+          placeholder={
+            link || record ? '请输入菜单编码' : '选择路由后自动生成，可手动调整'
+          }
           maxLength={64}
           disabled={record?.bound === true}
           onChange={(e) => {
-            manual.current = !!e.target.value;
+            manual.current = !!e.target.value.trim();
           }}
         />
       </Form.Item>
@@ -153,7 +151,7 @@ export default function MenuFields({
             allowClear={catalog}
             placeholder={catalog ? '可选，留空作为分组' : '请选择'}
             options={options}
-            onChange={(path) => recommend(type, path)}
+            onChange={recommend}
           />
         </Form.Item>
       )}

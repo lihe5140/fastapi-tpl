@@ -14,7 +14,7 @@
 
 ## 1. 首版边界
 
-路由调整前的提交为 `47242c4`，模板版本 `0.2.1` 待发布，当前 Alembic 头为 `0002_asset_example`。当前没有正式发布标签。已有代码、历史规划中的目标版本和实际发布记录分开管理。以下 P0 是首版必须通过的验收范围，已有实现仍需回归。
+路由调整前的提交为 `47242c4`，模板版本 `0.2.1` 待发布，当前 Alembic 头为 `0003_menu_codes`。当前没有正式发布标签。已有代码、历史规划中的目标版本和实际发布记录分开管理。以下 P0 是首版必须通过的验收范围，已有实现仍需回归。
 
 | 优先级 | 范围 | 当前起点 | 完成标准 |
 | --- | --- | --- | --- |
@@ -168,6 +168,8 @@ uv run --no-sync python -m scripts.check_contract --compare "$baseline_dir/basel
 
 - 独立页面统一以 `index.tsx` 为入口。URL 直接对应页面目录，例如 `/system/roles` 对应 `src/pages/system/roles/index.tsx`。内部组件放本页或所属模块的 `components/`。开发工具和审计日志分别使用顶级目录 `developer`、`logs`。跨模块权限检查使用 `src/hooks/usePermissions.ts`。
 - 在 [config/routes/](../frontend-admin/config/routes/) 按一级目录显式注册普通页面，使用 `pageRoute('/system/roles')`。根入口负责汇总、首页及最后的 404。精简版复用同一组声明。企业扩展通过 `business.ts` 引入独立业务路由。禁止扫描目录自动发布所有组件。
+- 新增内置目录和页面菜单时，去掉路由开头的斜杠，并以点分隔层级，例如 `/system/accounts` 对应 `system.accounts`。同步维护种子 parent_code、权限动作和受保护目录。菜单编码与 API 权限码独立。外链、无路由目录及超过 64 字符的编码手动填写。重复编码由管理员处理，禁止静默截断或拼接后缀。
+- 已发布菜单编码作为稳定授权标识。编辑路由不联动更名。确需调整时同时迁移菜单及 Casbin 授权并递增策略版本，参见[菜单编码升级](deployment_and_upgrade.md#菜单编码升级)。
 - 登录、强制改密和异常页单独配置。首页与身份路径共用 `paths.ts`。迁移 URL 时维护 `redirects.ts`、跳转入口、菜单种子与存量增量迁移，保留菜单编码及权限，详见[升级说明](deployment_and_upgrade.md#前端路由兼容)。
 - [路由契约测试](../frontend-admin/src/routes.test.ts)核对页面入口、访问设置、重定向目标与后端菜单。页面目录按 URL 定位，菜单分组和面包屑按后端菜单树展示。
 

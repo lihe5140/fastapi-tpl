@@ -285,8 +285,8 @@ def check_departments(root, token, role_path, account_id):
             token=root,
             data={
                 "permissions": [
-                    {"menu_code": "admin.accounts", "actions": actions},
-                    {"menu_code": "admin.departments", "actions": ["view"]},
+                    {"menu_code": "system.accounts", "actions": actions},
+                    {"menu_code": "system.departments", "actions": ["view"]},
                 ]
             },
         )
@@ -679,8 +679,8 @@ def check_delegation(root, roles, user, operator):
             "name": "受限管理员",
             "status": "disabled",
             "permissions": [
-                {"menu_code": "admin.accounts", "actions": ["create", "edit"]},
-                {"menu_code": "admin.roles", "actions": ["create", "edit"]},
+                {"menu_code": "system.accounts", "actions": ["create", "edit"]},
+                {"menu_code": "system.roles", "actions": ["create", "edit"]},
             ],
         },
     )
@@ -690,7 +690,7 @@ def check_delegation(root, roles, user, operator):
     call("PATCH", role_path, token=root, data={"status": "active"})
     detail = call("GET", role_path, token=root)
     grants = {g["menu_code"]: set(g["actions"]) for g in detail["permissions"]}
-    assert grants["admin.accounts"] == {"view", "create", "edit", "assign"}
+    assert grants["system.accounts"] == {"view", "create", "edit", "assign"}
     call("PATCH", existing, token=root, data={"role_id": limited["id"]})
     assert call("GET", role_url + "/" + str(operator["id"]), token=root)["member_count"] == 0
     token = login("smoke_reader", "Changed-test-only")["access_token"]
@@ -725,7 +725,7 @@ def check_delegation(root, roles, user, operator):
         "PATCH",
         role_path,
         token=root,
-        data={"permissions": [{"menu_code": "admin.roles", "actions": ["create", "grant"]}]},
+        data={"permissions": [{"menu_code": "system.roles", "actions": ["create", "grant"]}]},
     )
     call(
         "POST",
@@ -745,8 +745,8 @@ def check_delegation(root, roles, user, operator):
     [lookup] = call("GET", resources + "?keyword=system.policy.resource_roles", token=root)["items"]
     lookup_path = f"{resources}/{lookup['id']}/roles"
     for code, allowed, denied in [
-        ("admin.api_resources", resources, policies),
-        ("admin.policies", policies, resources),
+        ("developer.resources", resources, policies),
+        ("developer.policies", policies, resources),
     ]:
         call(
             "PATCH",
@@ -766,7 +766,7 @@ def check_delegation(root, roles, user, operator):
         "PATCH",
         role_path,
         token=root,
-        data={"permissions": [{"menu_code": "admin.api_resources", "actions": ["roles"]}]},
+        data={"permissions": [{"menu_code": "developer.resources", "actions": ["roles"]}]},
     )
     assert call("GET", lookup_path, token=token) == ["limited_manager", "super_admin"]
     call("GET", policies, token=token, status=403)
@@ -902,10 +902,25 @@ def main():
     beijing_now = datetime.now(UTC).replace(tzinfo=None) + timedelta(hours=8)
     assert abs(beijing_now - login_time) < timedelta(minutes=1)
     menus = {item["code"]: item for item in call("GET", prefix + "/menus/current", token=root)}
-    assert menus["admin.logs"]["name"] == "审计日志"
-    assert [item["code"] for item in menus["admin.logs"]["children"]] == [
-        "admin.logs.login",
-        "admin.logs.operation",
+    catalogs = {m["code"]: m for m in call("GET", prefix + "/menus", token=root)}
+    for code in ("system", "developer", "logs"):
+        directory = catalogs[code]
+        assert directory["bound"]
+        assert all(
+            item["bound"] and item["code"] == item["path"][1:].replace("/", ".")
+            for item in directory["children"]
+        )
+        call(
+            "PATCH",
+            f"{prefix}/menus/{directory['id']}",
+            token=root,
+            data={"code": "changed"},
+            status=409,
+        )
+    assert menus["logs"]["name"] == "审计日志"
+    assert [item["code"] for item in menus["logs"]["children"]] == [
+        "logs.login",
+        "logs.operation",
     ]
     catalog = prefix + "/policy-resources"
     resources = check_pages(catalog, root)

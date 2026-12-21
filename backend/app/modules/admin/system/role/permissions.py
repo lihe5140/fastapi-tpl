@@ -1,5 +1,5 @@
 ACTIONS: dict[str, dict[str, tuple[str, ...]]] = {
-    "admin.roles": {
+    "system.roles": {
         "view": ("查看", "system.role.list", "system.role.detail"),
         "create": ("新增", "system.role.create"),
         "edit": ("编辑", "system.role.update"),

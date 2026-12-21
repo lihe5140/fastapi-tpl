@@ -39,3 +39,5 @@ Check at least one permitted and one denied HTTP method for an API path, plus me
 ## Contract checks
 
 Role routes live under `admin/system/role/` and resource discovery under `admin/system/policy/`. Preserve codes, parameter names, verbs and menu grants when moving packages. A check-only run reports potential ordinary-role revocations, reactivations and path collisions. Compare the frozen baseline as well. Never resolve unintended drift by running write sync.
+
+For new built-in menus, derive the stable code from the initial route (/system/accounts → system.accounts). Keep parent_code, action keys and protected catalogs aligned. A later URL change preserves the code. An explicit code migration must check collisions, move exact MENU grants and bump the policy revision.

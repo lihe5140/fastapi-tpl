@@ -79,6 +79,7 @@ def backend(target: Path, legacy: Path | None = None) -> None:
     shutil.copy(extension / "enterprise_01.py", target / "migrations/versions")
     if not legacy:
         shutil.copy(HERE / "enterprise_merge_assets.py", target / "migrations/versions")
+        shutil.copy(HERE / "enterprise_merge_menus.py", target / "migrations/versions")
         # 仅企业演练副本允许切换历史设备分支。
         rebase = target / "scripts/rebase_dev.py"
         replace(

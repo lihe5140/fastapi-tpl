@@ -48,14 +48,14 @@
     "USER_REGISTRATION_ENABLED"
   ],
   "fingerprints": {
-    "actions": "c4c30b79c30bb2a3899d0bb095abef47b77b410a567ef996351bdb5ad45081a2",
+    "actions": "76b66f3b1cd5283d092711fbca56491f9f6d0e79979b271a5e02fa1778885586",
     "base": "8f6b5a27204f47ea5e92b5cd2e652ea857cffb471d4d36de487dd1703f13ea29",
-    "catalogs": "be4507c8b9fc60ff060a96f2404ecff31ff9dc2a634da53f620e335384ffaea9",
+    "catalogs": "bd22da879bce0ed9ee978aa2b5ba08e97f98f5b70d79033c6bdcf7937d6f68d8",
     "models": "739e39b632184eb4b706e9f182b522dfc7bedc5f129c2a664b2fcbf5267e2360",
-    "openapi": "58967c75df94965dfa6817773f06abdf1983ddcd5987389a44e0eb5013314353",
+    "openapi": "8df6f6b1d3492d708405d35385593ae465b59c6f797297ef3be360ab26eb89b3",
     "resources": "efabdd035b08b74f6e03854e3e773ba12fabed6e4e59ceda121ce72dc2373b1d",
     "routes": "037d6831722deca263631cc4c7df13b8fbc430643bbf39059d877ab78938a49f"
   },
-  "head": "0002_asset_example",
+  "head": "0003_menu_codes",
   "version": "0.2.1"
 }

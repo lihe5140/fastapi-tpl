@@ -51,13 +51,13 @@
 
 | 权限编码 | 方法及完整路径 | 现有模块 | 菜单 / 动作或基础集合 |
 | --- | --- | --- | --- |
-| `system.account.create` | `POST /api/v1/admin/accounts` | `admin_account` | `admin.accounts / create` |
-| `system.account.delete` | `DELETE /api/v1/admin/accounts/{account_id}` | `admin_account` | `admin.accounts / delete` |
-| `system.account.list` | `GET /api/v1/admin/accounts` | `admin_account` | `admin.accounts / view` |
-| `system.account.reset_password` | `POST /api/v1/admin/accounts/{account_id}/reset-password` | `admin_account` | `admin.accounts / reset` |
-| `system.account.revoke_sessions` | `DELETE /api/v1/admin/accounts/{account_id}/sessions` | `admin_account` | `admin.accounts / revoke` |
-| `system.account.status` | `PATCH /api/v1/admin/accounts/{account_id}/status` | `admin_account` | `admin.accounts / status` |
-| `system.account.update` | `PATCH /api/v1/admin/accounts/{account_id}` | `admin_account` | `admin.accounts / edit` |
+| `system.account.create` | `POST /api/v1/admin/accounts` | `admin_account` | `system.accounts / create` |
+| `system.account.delete` | `DELETE /api/v1/admin/accounts/{account_id}` | `admin_account` | `system.accounts / delete` |
+| `system.account.list` | `GET /api/v1/admin/accounts` | `admin_account` | `system.accounts / view` |
+| `system.account.reset_password` | `POST /api/v1/admin/accounts/{account_id}/reset-password` | `admin_account` | `system.accounts / reset` |
+| `system.account.revoke_sessions` | `DELETE /api/v1/admin/accounts/{account_id}/sessions` | `admin_account` | `system.accounts / revoke` |
+| `system.account.status` | `PATCH /api/v1/admin/accounts/{account_id}/status` | `admin_account` | `system.accounts / status` |
+| `system.account.update` | `PATCH /api/v1/admin/accounts/{account_id}` | `admin_account` | `system.accounts / edit` |
 
 ### `system/auth/`（2）
 
@@ -96,51 +96,51 @@
 
 | 权限编码 | 方法及完整路径 | 现有模块 | 菜单 / 动作或基础集合 |
 | --- | --- | --- | --- |
-| `system.department.assign` | `GET /api/v1/admin/department-options` | `admin_department` | `admin.accounts / department`、`assets / department` |
-| `system.department.create` | `POST /api/v1/admin/departments` | `admin_department` | `admin.departments / create` |
-| `system.department.delete` | `DELETE /api/v1/admin/departments/{department_id}` | `admin_department` | `admin.departments / delete` |
-| `system.department.detail` | `GET /api/v1/admin/departments/{department_id}` | `admin_department` | `admin.departments / view` |
-| `system.department.leaders` | `GET /api/v1/admin/department-leaders` | `admin_department` | `admin.departments / create`、`admin.departments / edit` |
-| `system.department.list` | `GET /api/v1/admin/departments` | `admin_department` | `admin.departments / view` |
-| `system.department.update` | `PATCH /api/v1/admin/departments/{department_id}` | `admin_department` | `admin.departments / edit` |
+| `system.department.assign` | `GET /api/v1/admin/department-options` | `admin_department` | `system.accounts / department`、`assets / department` |
+| `system.department.create` | `POST /api/v1/admin/departments` | `admin_department` | `system.departments / create` |
+| `system.department.delete` | `DELETE /api/v1/admin/departments/{department_id}` | `admin_department` | `system.departments / delete` |
+| `system.department.detail` | `GET /api/v1/admin/departments/{department_id}` | `admin_department` | `system.departments / view` |
+| `system.department.leaders` | `GET /api/v1/admin/department-leaders` | `admin_department` | `system.departments / create`、`system.departments / edit` |
+| `system.department.list` | `GET /api/v1/admin/departments` | `admin_department` | `system.departments / view` |
+| `system.department.update` | `PATCH /api/v1/admin/departments/{department_id}` | `admin_department` | `system.departments / edit` |
 
 ### `system/log/`（2）
 
 | 权限编码 | 方法及完整路径 | 现有模块 | 菜单 / 动作或基础集合 |
 | --- | --- | --- | --- |
-| `system.log.login` | `GET /api/v1/admin/logs/login` | `system_log` | `admin.logs.login / view` |
-| `system.log.operation` | `GET /api/v1/admin/logs/operation` | `system_log` | `admin.logs.operation / view` |
+| `system.log.login` | `GET /api/v1/admin/logs/login` | `system_log` | `logs.login / view` |
+| `system.log.operation` | `GET /api/v1/admin/logs/operation` | `system_log` | `logs.operation / view` |
 
 ### `system/menu/`（5）
 
 | 权限编码 | 方法及完整路径 | 现有模块 | 菜单 / 动作或基础集合 |
 | --- | --- | --- | --- |
-| `system.menu.create` | `POST /api/v1/admin/menus` | `admin_menu` | `admin.menus / create` |
-| `system.menu.delete` | `DELETE /api/v1/admin/menus/{menu_id}` | `admin_menu` | `admin.menus / delete` |
-| `system.menu.detail` | `GET /api/v1/admin/menus/{menu_id}` | `admin_menu` | `admin.menus / view` |
-| `system.menu.list` | `GET /api/v1/admin/menus` | `admin_menu` | `admin.menus / view` |
-| `system.menu.update` | `PATCH /api/v1/admin/menus/{menu_id}` | `admin_menu` | `admin.menus / edit` |
+| `system.menu.create` | `POST /api/v1/admin/menus` | `admin_menu` | `system.menus / create` |
+| `system.menu.delete` | `DELETE /api/v1/admin/menus/{menu_id}` | `admin_menu` | `system.menus / delete` |
+| `system.menu.detail` | `GET /api/v1/admin/menus/{menu_id}` | `admin_menu` | `system.menus / view` |
+| `system.menu.list` | `GET /api/v1/admin/menus` | `admin_menu` | `system.menus / view` |
+| `system.menu.update` | `PATCH /api/v1/admin/menus/{menu_id}` | `admin_menu` | `system.menus / edit` |
 
 ### `system/policy/`（4）
 
 | 权限编码 | 方法及完整路径 | 现有模块 | 菜单 / 动作或基础集合 |
 | --- | --- | --- | --- |
-| `system.policy.list` | `GET /api/v1/admin/policies` | `admin_policy` | `admin.policies / view` |
-| `system.policy.resource_roles` | `GET /api/v1/admin/policy-resources/{resource_id}/roles` | `admin_policy` | `admin.api_resources / roles` |
-| `system.policy.resources` | `GET /api/v1/admin/policy-resources` | `admin_policy` | `admin.api_resources / view` |
-| `system.policy.sync` | `POST /api/v1/admin/policy-resources/sync` | `admin_policy` | `admin.api_resources / sync` |
+| `system.policy.list` | `GET /api/v1/admin/policies` | `admin_policy` | `developer.policies / view` |
+| `system.policy.resource_roles` | `GET /api/v1/admin/policy-resources/{resource_id}/roles` | `admin_policy` | `developer.resources / roles` |
+| `system.policy.resources` | `GET /api/v1/admin/policy-resources` | `admin_policy` | `developer.resources / view` |
+| `system.policy.sync` | `POST /api/v1/admin/policy-resources/sync` | `admin_policy` | `developer.resources / sync` |
 
 ### `system/role/`（7）
 
 | 权限编码 | 方法及完整路径 | 现有模块 | 菜单 / 动作或基础集合 |
 | --- | --- | --- | --- |
-| `system.role.create` | `POST /api/v1/admin/roles` | `admin_policy` | `admin.roles / create` |
-| `system.role.delete` | `DELETE /api/v1/admin/roles/{role_id}` | `admin_policy` | `admin.roles / delete` |
-| `system.role.detail` | `GET /api/v1/admin/roles/{role_id}` | `admin_policy` | `admin.roles / view` |
-| `system.role.grant` | `GET /api/v1/admin/role-permission-tree` | `admin_policy` | `admin.roles / grant` |
-| `system.role.list` | `GET /api/v1/admin/roles` | `admin_policy` | `admin.roles / view` |
-| `system.role.options` | `GET /api/v1/admin/role-options` | `admin_policy` | `admin.accounts / assign`、`admin.accounts / create` |
-| `system.role.update` | `PATCH /api/v1/admin/roles/{role_id}` | `admin_policy` | `admin.roles / edit` |
+| `system.role.create` | `POST /api/v1/admin/roles` | `admin_policy` | `system.roles / create` |
+| `system.role.delete` | `DELETE /api/v1/admin/roles/{role_id}` | `admin_policy` | `system.roles / delete` |
+| `system.role.detail` | `GET /api/v1/admin/roles/{role_id}` | `admin_policy` | `system.roles / view` |
+| `system.role.grant` | `GET /api/v1/admin/role-permission-tree` | `admin_policy` | `system.roles / grant` |
+| `system.role.list` | `GET /api/v1/admin/roles` | `admin_policy` | `system.roles / view` |
+| `system.role.options` | `GET /api/v1/admin/role-options` | `admin_policy` | `system.accounts / assign`、`system.accounts / create` |
+| `system.role.update` | `PATCH /api/v1/admin/roles/{role_id}` | `admin_policy` | `system.roles / edit` |
 
 ### `user/account/`（12）
 

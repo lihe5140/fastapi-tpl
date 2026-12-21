@@ -2,7 +2,7 @@
 
 单机部署可以使用 [Docker Compose](compose.md)。下文保留手动部署和历史开发库升级流程。
 
-初始迁移 `0001_initial` 直接建立 24 张业务表。当前模板头为 `0002_asset_example`，已在初始基线的库可直接执行[资产示例升级](#资产示例升级)。迁移冻结表结构，初始菜单、角色及授权由初始化流程写入。开发空库在 `backend/` 执行 `./run.sh init`。已有数据请先阅读[已有开发库](#已有开发库)。
+初始迁移 `0001_initial` 直接建立 24 张业务表。当前模板头为 `0003_menu_codes`，已在初始基线的库可直接执行[资产示例升级](#资产示例升级)。迁移冻结表结构，初始菜单、角色及授权由初始化流程写入。开发空库在 `backend/` 执行 `./run.sh init`。已有数据请先阅读[已有开发库](#已有开发库)。
 
 部署前核对[系统配置](system_config.md)、[字典](data_dictionary.md)、[邮件密钥](mail.md#部署)、[文件存储](file_management.md)、[部门归属](department_management.md)和[客户端会话](client_users.md)。自定义脚本的导入路径见[模块映射与检查命令](backend_module_refactor.md#44-后续调整的实际命令)。
 
@@ -115,7 +115,38 @@ uv run --no-sync alembic check
 ./run.sh check-resources
 ```
 
-预期唯一版本为 `0002_asset_example`。核对下节列出的新增权限。结构不符时先排查实际差异。MySQL DDL 可能已提交，回退应恢复匹配的备份、配置及旧代码。`alembic downgrade base` 会删除全部业务表，仅可在一次性测试库使用。
+预期唯一版本为 `0003_menu_codes`。核对下节列出的新增权限。结构不符时先排查实际差异。MySQL DDL 可能已提交，回退应恢复匹配的备份、配置及旧代码。`alembic downgrade base` 会删除全部业务表，仅可在一次性测试库使用。
+
+## 菜单编码升级
+
+从 `0002_asset_example` 升级时备份数据库、停止所有旧 API 实例和写入任务。先在副本中验证。保持原有环境文件和表前缀，在 backend 下执行以下命令。更早的开发库先按对应基线流程处理，升级到 head 会一并应用此迁移。
+
+```bash
+export PERMISSION_RESOURCE_SYNC_MODE=check
+./run.sh check-resources
+./run.sh upgrade
+uv run --no-sync alembic current
+uv run --no-sync alembic check
+./run.sh check-resources
+```
+
+[0003_menu_codes](../backend/migrations/versions/0003_menu_codes.py) 按固定旧编码和菜单类型匹配。保留菜单 ID、父子关系、企业自定义路径和名称，跳过缺失或类型不同的项。仅变更匹配的菜单编码和 Casbin 精确菜单资源 `/__menu__/{code}`，有变化时递增一次策略版本。已有 API 路径、权限编码、角色关系、通配菜单授权不变。两次资源检查均应为 93 项且零差异。已有第三方角色授权客户端须同步更新 menu_code。
+
+| 原编码 | 新编码 |
+| --- | --- |
+| `admin` | `system` |
+| `admin.accounts` | `system.accounts` |
+| `admin.departments` | `system.departments` |
+| `admin.permissions` | `developer` |
+| `admin.roles` | `system.roles` |
+| `admin.menus` | `system.menus` |
+| `admin.api_resources` | `developer.resources` |
+| `admin.policies` | `developer.policies` |
+| `admin.logs` | `logs` |
+| `admin.logs.login` | `logs.login` |
+| `admin.logs.operation` | `logs.operation` |
+
+目标编码或对应菜单授权冲突时，迁移在写入前中止。先核对企业菜单归属与角色授权，不能直接删除冲突行或强制 stamp。该数据迁移依赖在线检查，不使用离线 SQL。验证完成后部署配套前端并重启 API，检查普通角色菜单、授权回显和访问权限。需要回退时先停止服务，在已备份的副本验证 `uv run --no-sync alembic downgrade 0002_asset_example` 后再切回旧版程序。若升级后重新分配了相关编码，先人工核对或恢复配套备份。
 
 ## 资产示例升级
 
@@ -165,7 +196,7 @@ uv run --no-sync python -m scripts.seed_asset_categories
 
 ## 前端路由兼容
 
-新安装使用 [menus.json](../backend/scripts/data/menus.json)。开发工具为顶级菜单，旧的 `/system/developer` 系列地址仍支持跳转。切换基线不改菜单编码、路径或授权。
+新安装使用 [menus.json](../backend/scripts/data/menus.json)。开发工具为顶级菜单，旧的 `/system/developer` 系列地址仍支持跳转。基线切换保留菜单信息，后续 0003 按上表调整菜单编码及精确授权。
 
 | 旧页面地址 | 新地址 |
 | --- | --- |
