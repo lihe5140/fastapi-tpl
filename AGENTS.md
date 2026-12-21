@@ -1,5 +1,7 @@
 # Repository guidance
 
+Use [the development standards](docs/development_standards.md) for module ownership, migration checks, enterprise upgrades and release acceptance. See the root CI workflow for automated checks.
+
 This repository is a single-company FastAPI and Ant Design Pro administration template. It has no tenant model. Administrator department membership is independent of role permissions. MySQL and Redis are local development dependencies; Redis is required by the backend.
 
 ## Backend

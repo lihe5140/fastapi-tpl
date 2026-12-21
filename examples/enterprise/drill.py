@@ -1,0 +1,320 @@
+"""Run from backend with an explicit disposable Redis and a local MySQL server."""
+
+import argparse
+import hashlib
+import os
+import secrets
+import shutil
+import socket
+import subprocess
+import sys
+import time
+from contextlib import contextmanager
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from urllib.error import URLError
+from urllib.request import urlopen
+
+import pymysql
+from overlay import HERE, ROOT, backend, frontend
+
+sys.path.insert(0, str(ROOT / "backend"))
+from app.core.config import get_settings  # noqa: E402
+
+API = "/api/v1/admin"
+DEVICE = API + "/equipment"
+ITEM = {"name": "仓库扫码器", "serial": "WH-001"}
+FILE = b"private equipment inventory"
+BRAND = "演练企业"
+RTO = 120
+
+
+@contextmanager
+def database():
+    cfg = get_settings()
+    if cfg.database_host not in ("127.0.0.1", "localhost") or cfg.environment not in (
+        "dev",
+        "test",
+    ):
+        raise RuntimeError("Local test server required")
+    name = "tpl_check_upgrade_" + secrets.token_hex(8)
+    with (
+        pymysql.connect(
+            host=cfg.database_host,
+            port=cfg.database_port,
+            user=cfg.database_user,
+            password=cfg.database_password.get_secret_value(),
+            autocommit=True,
+            charset="utf8mb4",
+        ) as conn,
+        conn.cursor() as db,
+    ):
+        db.execute(f"CREATE DATABASE `{name}` CHARACTER SET utf8mb4")
+        try:
+            conn.select_db(name)
+            os.environ["DATABASE_NAME"] = name
+            yield db
+        finally:
+            db.execute(f"DROP DATABASE `{name}`")
+
+
+def rows(db, sql):
+    db.execute(sql)
+    return db.fetchall()
+
+
+def snapshot(db):
+    # A stopped, tiny fixture only. Preserve native types and auto-increment positions.
+    return {
+        table: (
+            rows(db, f"SHOW CREATE TABLE `{table}`")[0][1],
+            sorted(rows(db, f"SELECT * FROM `{table}`"), key=repr),
+        )
+        for (table,) in rows(db, "SHOW TABLES")
+    }
+
+
+def restore(db, backup):
+    db.execute("SET FOREIGN_KEY_CHECKS=0")
+    try:
+        for ddl, _records in backup.values():
+            db.execute(ddl)
+        for table, (_, records) in backup.items():
+            if records:
+                params = ",".join(["%s"] * len(records[0]))
+                db.executemany(f"INSERT INTO `{table}` VALUES ({params})", records)
+    finally:
+        db.execute("SET FOREIGN_KEY_CHECKS=1")
+    assert snapshot(db) == backup
+
+
+def run(folder, *args):
+    subprocess.run([sys.executable, *args], cwd=folder, check=True)
+
+
+@contextmanager
+def serve(folder):
+    from tests import release_smoke as api
+
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = str(sock.getsockname()[1])
+    api.origin = "http://127.0.0.1:" + port
+    with subprocess.Popen(
+        [
+            sys.executable,
+            "-m",
+            "uvicorn",
+            "app.main:app",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            port,
+            "--log-level",
+            "warning",
+        ],
+        cwd=folder,
+    ) as server:
+        try:
+            for _ in range(100):
+                if server.poll() is not None:
+                    raise RuntimeError("API startup failed")
+                try:
+                    with urlopen(api.origin + "/health/ready", timeout=2):
+                        break
+                except URLError:
+                    time.sleep(0.2)
+            assert api.call("GET", "/health/ready")["status"] == "ready"
+            api.call("GET", "/health/live")
+            yield api
+        finally:
+            server.terminate()
+
+
+def populate(api):
+    root = api.login("smoke_owner", "Owner-test-only")["access_token"]
+    api.call(
+        "PUT",
+        API + "/settings/groups/basic",
+        token=root,
+        data={"revision": 0, "values": {"system_name": BRAND}},
+    )
+    upload = (
+        b'--test-profile\r\nContent-Disposition: form-data; name="file"; filename="test.txt"'
+        b"\r\nContent-Type: application/octet-stream\r\n\r\n" + FILE + b"\r\n--test-profile--\r\n"
+    )
+    code = api.call("POST", API + "/files/upload", token=root, data=upload, status=201)["file_code"]
+    tokens = {}
+    for name, actions in [("reader", ["view"]), ("writer", ["view", "create"])]:
+        role = api.call(
+            "POST",
+            API + "/roles",
+            token=root,
+            status=201,
+            data={"name": name, "permissions": [{"menu_code": "equipment", "actions": actions}]},
+        )
+        password = "Initial-test-only"
+        api.call(
+            "POST",
+            API + "/accounts",
+            token=root,
+            status=201,
+            data=dict(username=name, password=password, role_id=role["id"]),
+        )
+        api.call(
+            "POST",
+            API + "/auth/password",
+            token=api.login(name, password)["access_token"],
+            data={"current_password": password, "new_password": "Changed-test-only"},
+            status=204,
+        )
+        tokens[name] = api.login(name, "Changed-test-only")["access_token"]
+    item = api.call("POST", DEVICE, token=tokens["writer"], data=ITEM, status=201)
+    assert item == dict(ITEM, id=item["id"])
+    credentials = dict(identifier="client@example.com", password="Client-test-only")
+    api.call("POST", "/api/v1/app/auth/register", data=dict(credentials, identity_type="email"))
+    client = api.call("POST", "/api/v1/app/auth/login", data=credentials)
+    return tokens, item, code, client["access_token"]
+
+
+def verify(api, tokens, item, code, client):
+    api.call("GET", "/api/v1/app/auth/me", token=client)
+    api.call("GET", DEVICE, token=client, status=401)
+    api.call("GET", "/api/v1/app/auth/me", token=tokens["reader"], status=401)
+    assert api.call("GET", "/api/v1/public/settings")["system_name"] == BRAND
+    api.call("GET", DEVICE, status=401)
+    api.call("POST", DEVICE, data=ITEM, status=401)
+    for name, token in tokens.items():
+        menus = api.call("GET", API + "/menus/current", token=token)
+        assert [m["path"] for m in menus] == ["/equipment"]
+        page = api.call("GET", DEVICE + "?page_size=1", token=token)
+        assert page == {"items": [item], "total": 1, "can_create": name == "writer"}
+        api.call("POST", DEVICE, token=token, data=ITEM, status=403 if name == "reader" else 409)
+    root = api.login("smoke_owner", "Owner-test-only")["access_token"]
+    roles = api.call("GET", API + "/roles", token=root)
+    assert api.call("GET", API + "/roles?page=1&page_size=20", token=root)["items"] == roles
+    content = api.call("GET", API + "/files/" + code + "/download", token=root)
+    assert hashlib.sha256(content).digest() == hashlib.sha256(FILE).digest()
+
+
+def grants(db):
+    return [
+        rows(db, f"SELECT * FROM {table} ORDER BY id")
+        for table in ("casbin_rule", "admin_menu", "policy_revision", "admin_api_resources")
+    ]
+
+
+def drill(tmp):
+    old, new = tmp / "old", tmp / "new"
+    backend(old, legacy=True)
+    backend(new)
+    files = tmp / "private"
+    os.environ.update(
+        STORAGE_LOCAL_ROOT=str(files),
+        STORAGE_DEFAULT="local",
+        SMOKE_ORIGIN="",
+        USER_REGISTRATION_ENABLED="true",
+        AVATAR_DIR=str(tmp / "avatars"),
+        PERMISSION_RESOURCE_SYNC_MODE="check",
+        ADMIN_JWT_SECRET_KEY=secrets.token_hex(32),
+        USER_JWT_SECRET_KEY=secrets.token_hex(32),
+    )
+    with database() as db:
+        run(old, "-m", "alembic", "upgrade", "0011_department")
+        db.execute(
+            "INSERT INTO user_account(mobile,status,registered_at,created_at,updated_at) "
+            "VALUES ('13900000001','active',NOW(),NOW(),NOW())"
+        )
+        db.execute(
+            "INSERT INTO user_refresh_token(account_id,token_hash,"
+            "token_family,expires_at,created_at) "
+            "SELECT id,'fixture','fixture',NOW()+INTERVAL 1 DAY,NOW() FROM user_account"
+        )
+        run(new, "-m", "alembic", "upgrade", "head")
+        assert rows(db, "SELECT revoked_at IS NOT NULL FROM user_refresh_token") == ((1,),)
+        assert rows(
+            db,
+            "SELECT mobile,session_version,must_change_password,password_changed_at "
+            "FROM user_account",
+        ) == (("13900000001", 0, 0, None),)
+        run(new, "-m", "alembic", "check")
+    with database() as db:
+        run(old, "-m", "alembic", "upgrade", "head")
+        run(old, "-m", "scripts.seed_data", "--fresh-install")
+        run(old, "-m", "scripts.sync_resources")
+        run(
+            old,
+            "-c",
+            "import asyncio; from scripts.create_admin import create_admin; "
+            'asyncio.run(create_admin("smoke_owner","Owner-test-only",None))',
+        )
+        # Offline deliberate removal of one default grant before any instance starts.
+        assert (
+            db.execute(
+                "DELETE FROM casbin_rule WHERE ptype='p' AND v0='operator' "
+                "AND v1='/api/v1/admin/auth/logout' AND v2='POST'"
+            )
+            == 1
+        )
+        db.execute("UPDATE policy_revision SET version=version+1 WHERE id=1")
+        with serve(old) as api:
+            sample = populate(api)
+            verify(api, *sample)
+        assert rows(
+            db,
+            "SELECT username FROM sys_operation_log WHERE module='equipment' "
+            "AND operation='create'",
+        ) == (("writer",),)
+        before = grants(db)
+        backup = snapshot(db)
+        shutil.copytree(files, tmp / "backup")
+        for _ in range(2):
+            run(new, "-m", "alembic", "upgrade", "head")
+            run(new, "-m", "scripts.sync_resources", "--check-only")
+            assert grants(db) == before
+        run(new, "-m", "alembic", "check")
+        run(new, "-m", "unittest", "tests.test_architecture")
+        with serve(new) as api:
+            verify(api, *sample)
+            if os.environ.get("CHECK_UI") == "1":
+                subprocess.run(
+                    ["node", HERE / "browser.cjs", api.origin],
+                    cwd=tmp / "frontend-admin",
+                    check=True,
+                )
+    start = time.monotonic()
+    with database() as db:
+        restore(db, backup)
+        os.environ["STORAGE_LOCAL_ROOT"] = str(tmp / "restored")
+        shutil.copytree(tmp / "backup", tmp / "restored")
+        with serve(old) as api:
+            verify(api, *sample)
+        elapsed = time.monotonic() - start
+        print(
+            f"Restored {len(backup)} tables and private file in {elapsed:.2f}s. No lost rows."
+        )
+        assert elapsed <= RTO
+
+
+if __name__ == "__main__":
+    if (
+        not __debug__
+        or not os.getenv("REDIS_URL")
+        or not Path(os.environ["APP_ENV_FILE"]).is_absolute()
+    ):
+        raise SystemExit("Require assertions, explicit test REDIS_URL and absolute APP_ENV_FILE")
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--install-only", action="store_true")
+    if parser.parse_args().install_only:
+        with database():
+            subprocess.run(["bash", ROOT / "scripts/check_install.sh"], check=True)
+        sys.exit(0)
+    with TemporaryDirectory() as folder:
+        tmp = Path(folder)
+        if os.environ.get("CHECK_UI") == "1":
+            ui = tmp / "frontend-admin"
+            frontend(ui)
+            shutil.copy(ROOT / "VERSION", tmp)
+            for cmd in (["install", "--frozen-lockfile"], ["run", "tsc"], ["run", "build"]):
+                subprocess.run(["pnpm", *cmd], cwd=ui, check=True)
+        drill(tmp)

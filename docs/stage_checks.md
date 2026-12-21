@@ -1,0 +1,48 @@
+# S0–S3 验收与复跑
+
+对应[通用开发规范第 10 节](development_standards.md#10-分阶段路线)。2026-12-21 在开发工作区执行。当前模板为待发布的 0.2.1，未创建标签或发布产物。
+
+## 一次执行
+
+要求完整 Git 历史，包含 `6739f767aaec1ed4fd3465f9713aa09c57e50679`。使用 Linux、Python 3.12、uv、Node.js 22+、pnpm 10.30.3+、本机 MySQL 8 和独立测试 Redis。CI 用一次性容器，数据库账号需要建库、建表及删除演练库的权限。配置文件使用 dev 或 test 环境，MySQL 主机为 127.0.0.1 或 localhost。通过运行环境提供测试凭据，勿提交真实密钥。
+
+```bash
+# 仓库根目录，按环境调整绝对路径及测试 Redis
+export APP_ENV_FILE="$PWD/backend/env/.env.dev.example"
+export REDIS_URL=redis://127.0.0.1:6379/0
+# 若使用示例文件，通过 CI 变量 DATABASE_PASSWORD 提供本机测试库密码
+(cd backend && { test -x .venv/bin/python || uv venv --managed-python; } && ./run.sh sync)
+(cd frontend-admin && pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium)
+bash scripts/check_stages.sh
+```
+
+[统一入口](../scripts/check_stages.sh)支持单独执行 `static` 或 `upgrade`。全量模式还包含空库安装、模板前端类型检查、Biome、测试和生产构建。脚本遇错退出，CI 应保留退出码。安装冒烟默认使用 18236 端口，可用 SMOKE_PORT 覆盖。升级演练动态分配回环端口。
+
+每轮独立创建随机名 `tpl_check_upgrade_*` 库，仅在 CREATE 成功后接管，结束时删除本次创建的库。安装使用既有 [check_install.sh](../scripts/check_install.sh) 的空库保护。上传文件放在临时目录。Redis 不执行全库清理。异常断电后应先核对遗留库归属，禁止通配删除。
+
+## S0 与 S1
+
+- 基线提交 `57028de`，三处版本一致，唯一迁移头 `0012_users`，84 条路径、112 个操作、89 个 API 权限资源、23 个 ORM 表。开发库只读检查 created、updated、retired、revoked 均为 0。Alembic check 无待生成 DDL，原始契约及授权快照复比一致。
+- [公开基线](../backend/tests/template_contract.json)保存版本、迁移头、示例环境变量名、计数及契约摘要。修改契约时先查明差异，记录影响及迁移方案，再在 backend 执行 `uv run --no-sync python -m scripts.check_baseline --write` 并评审差异。常规 CI 只读。本地用临时文件模拟错误迁移头，确认检查返回非零。涉及现有授权时仍须按规范第 5 节在同库执行 check_contract 和只读资源检查。数据库快照留在仓库外。
+- 本机 Python 3.12.16、Node 24.19.0、pnpm 11.24.0。Ruff 和 MyPy 通过，8 个后端单测通过。空库跑通迁移、初始化、资源失效与撤权、重复同步、首个管理员、服务启动及 HTTP 冒烟。覆盖两端登录与撤销、角色和部门、个人中心、用户、设置、文件、字典、审计等。前端 12 个测试文件、62 个测试通过，类型检查、Biome 和生产构建通过。邮件验证使用测试环境，未投递真实邮件。
+
+## S2 企业设备台账
+
+[overlay.py](../examples/enterprise/overlay.py) 用独立临时副本模拟企业分支。装配点包含模型注册、路由、权限动作、菜单种子、架构测试、静态路由和页面。旧版适配仅在旧副本中生效。挂载点缺失或不唯一时须人工审核。默认模板与业务扩展分别构建，避免演示代码自动授权。
+
+- [后端](../examples/enterprise/equipment/) 按全公司可见设计，权限 equipment.list 和 equipment.create 对应菜单 equipment 的 view、create 动作。设备名必填，编号有数据库唯一约束。新装由种子提供菜单，已有标准菜单的库通过[企业迁移](../examples/enterprise/enterprise_01.py)添加菜单。无 admin 根菜单的定制库需单独确认挂载方式。普通角色需显式授权。
+- [前端](../examples/enterprise/index.tsx) 在 /equipment 展示分页及名称筛选，使用 DrawerForm 新增。Chromium 通过真实 API 验证只读员工无新增按钮、维护员重复提交编号后的输入保留。API 验证未登录 401、员工可读且写入 403、维护员新增 201 并留下审计、编号重复 409。
+- 撤回示例时停止演练即可。若将扩展移植到企业仓库，应先停写、导出新增数据和授权，撤下入口，审核预计失效及撤权，再回退应用。企业迁移禁止直接降级删表。后续模板出现新迁移头时应审查并合并企业分支，禁止重写已部署的 revision。
+
+## S3 升级与恢复
+
+[演练脚本](../examples/enterprise/drill.py) 将结构变更与代码兼容分开验证。
+
+1. 在 0011_department 插入用户和有效刷新记录，再升级至 0012_users 和 enterprise_01。检查历史账号保留、默认值正确、旧用户刷新记录已撤销，模型与数据库一致。
+2. 从重构前提交 6739f76 启动旧服务。预先撤销 operator 默认 logout 授权并递增策略版本。建立两组角色、管理员、客户端账号、品牌配置、设备记录及私有文件。停止服务后备份全部表结构、行和文件。
+3. 使用当前代码连续执行两次 upgrade head 和资源只读检查。逐行比对策略、菜单、策略版本和权限资源。确认旧管理员及用户令牌在这次同结构重构后可用，两端令牌不可互用，旧数组和分页角色接口均工作。核对设备主键、数量、授权、品牌、文件 SHA-256 和浏览器行为。
+4. 在另一个空库和新文件目录恢复备份，比较全部表定义和行，启动旧服务复验。演练预设恢复时限 120 秒，停写快照内允许丢失 0 行。本次恢复用时 **2.42 秒**，25 张表的定义和全部行一致，私有文件摘要一致。本演练使用内存逻辑副本、临时文件及同进程保留的测试密钥，计时包括建库、恢复、旧服务启动与复验。生产部署仍需用实际规模、持久备份、独立密钥和同版本构建物测量恢复时间，并处理备份后的业务写入。
+
+## 远端验收
+
+[GitHub Actions](../.github/workflows/template.yml) 提供 frontend、backend、static、upgrade 四个任务。当前 origin 为 Gitee。可在 Gitee 的独立 Linux 流水线执行上方命令，开启完整历史检出，向合并规则绑定流水线结果。验收时在测试 PR 人为引入契约差异，确认失败禁止合并，复原后检查通过。本次未推送代码、修改远端保护规则或执行生产部署。

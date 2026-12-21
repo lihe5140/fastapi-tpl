@@ -1,5 +1,7 @@
 # FastAPI 通用开发模板技术方案
 
+开发与发布请遵循[项目通用开发规范](development_standards.md)，其中列出了首版范围、持续集成与升级验收标准。
+
 现有后端模块的调整计划见[按权限编码组织后端模块](backend_module_refactor.md)及[逐接口迁移对照表](backend_route_inventory.md)。
 
 > **技术栈：** FastAPI + SQLAlchemy 2.x（异步）+ MySQL 8.x + Casbin + JWT  
