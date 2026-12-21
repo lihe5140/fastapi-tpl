@@ -39,7 +39,9 @@ FILE_TEMP_RETENTION_HOURS=24
 FILE_RECYCLE_RETENTION_DAYS=30
 ```
 
-未指定目录时，默认本地实例使用 backend/var/uploads，旧头像使用 backend/var/avatars。多实例部署需共享相同的持久化卷和实例定义。不要将这些目录映射为公开静态资源。反向代理按允许上限另加 multipart 开销设置请求体限制，例如采用 20 MB 上限时，可为上传接口设置 Nginx 的 `client_max_body_size 21m;`。同时为请求临时目录预留空间。
+已有部署如使用旧默认目录 `backend/var/uploads`，升级前请将 `STORAGE_LOCAL_ROOT` 设为旧目录的绝对路径，或停写后按原相对路径复制到新目录，核对文件摘要并验证下载。回退时保留切换后的新增文件。
+
+未指定目录时，默认本地实例使用 `backend/static/upload`，旧头像使用 backend/var/avatars。多实例部署需共享相同的持久化卷和实例定义。不要将这些目录映射为公开静态资源。反向代理按允许上限另加 multipart 开销设置请求体限制，例如采用 20 MB 上限时，可为上传接口设置 Nginx 的 `client_max_body_size 21m;`。同时为请求临时目录预留空间。
 
 重启后，新实例会出现在参数设置中。保存切换时会检查目标实例能否写入。旧文件根据各自的 storage_name 和 storage_type 读取、恢复或清理。存在历史记录时不要移除或重定向原实例。未知实例会报错。需要强制指定默认实例时将 `upload.storage_default` 加入 CONFIG_LOCKED_KEYS。
 

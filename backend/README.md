@@ -40,6 +40,8 @@ uv venv --managed-python
 ./run.sh dev
 ```
 
+Swagger UI（`/docs`）和 ReDoc（`/redoc`）使用 `backend/static/swagger` 内的资源，部署时请包含此目录。仅公开 `/static/swagger/`，不要将整个 `backend/static` 映射为公开目录。私有上传默认写入 `backend/static/upload`，可用 `STORAGE_LOCAL_ROOT` 覆盖，已有文件请参阅[迁移说明](../docs/file_management.md)。
+
 开发服务默认监听 `0.0.0.0:8000`。本机可打开 <http://127.0.0.1:8000/docs>，局域网内的设备可打开 `http://<服务器局域网IP>:8000/docs`。可通过 `APP_HOST` 和 `APP_PORT` 覆盖监听地址和端口。
 
 其他命令包括 `./run.sh init`、`./run.sh upgrade`、`./run.sh reset` 和 `./run.sh admin-create --username admin`。新增数据库字段后使用 `./run.sh revision "迁移说明"` 生成迁移，再检查迁移内容并运行 `./run.sh upgrade`。

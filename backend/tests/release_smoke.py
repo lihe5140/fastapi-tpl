@@ -784,10 +784,27 @@ def check_profile(root, token):
     call("GET", url, token=token, status=404)
 
 
+def check_local_docs():
+    for page, files in {
+        "/docs": ("swagger-ui/swagger-ui-bundle.js", "swagger-ui/swagger-ui.css"),
+        "/redoc": ("redoc/bundles/redoc.standalone.js",),
+    }.items():
+        with urlopen(origin + page, timeout=10) as response:
+            html = response.read().decode()
+        assert "https://" not in html and "/openapi.json" in html
+        for name in (*files, "favicon.png"):
+            path = "/static/swagger/" + name
+            assert path in html
+            with urlopen(origin + path, timeout=10) as response:
+                assert response.status == 200 and response.read(1)
+    call("GET", "/static/upload/private.txt", status=404)
+
+
 def main():
     assert os.environ["DATABASE_NAME"].startswith("tpl_check_")
     assert origin.startswith("http://127.0.0.1:")
     assert call("GET", "/health/ready") == {"status": "ready"}
+    check_local_docs()
     with open("../VERSION") as version:
         assert call("GET", "/openapi.json")["info"]["version"] == version.read().strip()
     root = login("smoke_owner", "Owner-test-only")["access_token"]

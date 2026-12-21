@@ -24,7 +24,7 @@ class Settings(BaseSettings):
         default_factory=list, description="允许的 SMTP 主机与端口"
     )
     avatar_dir: Path = BACKEND_ROOT / "var" / "avatars"
-    storage_local_root: Path = BACKEND_ROOT / "var" / "uploads"
+    storage_local_root: Path = BACKEND_ROOT / "static" / "upload"
     storage_local_instances: dict[str, Path] = Field(
         default_factory=dict, description="额外本地存储实例"
     )

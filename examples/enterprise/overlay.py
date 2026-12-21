@@ -51,6 +51,7 @@ def backend(target: Path, legacy: bool = False) -> None:
                 ".venv", "var", "static", ".env*", "*.log", "__pycache__", ".*cache", "env"
             ),
         )
+        shutil.copytree(ROOT / "backend/static/swagger", target / "static/swagger")
     app = target / "app"
     modules = app / "modules/admin"
     shutil.copytree(

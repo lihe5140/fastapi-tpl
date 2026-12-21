@@ -12,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
+from app.api.docs import register_docs
 from app.api.openapi import TemplateAPI
 from app.api.v1.router import router as api_router
 from app.core.config import get_settings
@@ -93,6 +94,8 @@ def create_app() -> FastAPI:
 
     application = TemplateAPI(
         title=settings.app_name,
+        docs_url=None,
+        redoc_url=None,
         description="单企业 API 文档；接口说明和分组标签均为中文。",
         debug=settings.debug,
         version=version,
@@ -132,6 +135,7 @@ def create_app() -> FastAPI:
             },
         ],
     )
+    register_docs(application)
     application.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,

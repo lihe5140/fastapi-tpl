@@ -2,6 +2,8 @@
 
 ## 0.2.1（待发布）
 
+- 本地上传默认目录调整为 `backend/static/upload`。已有部署请[保留旧路径或迁移文件](docs/file_management.md)。Swagger UI 和 ReDoc 改用 `backend/static/swagger` 内的本地资源。
+
 - 增加[契约基线、静态检查、企业设备台账示例和跨版本恢复演练](docs/stage_checks.md)。默认模板无新增表、菜单或授权。
 
 - 将开发阶段的 Alembic 历史整理为一条 `0001_initial` 初始迁移。已有开发库可在核对表结构后更新迁移记录。[开发库迁移说明](docs/deployment_and_upgrade.md#已有开发库)
