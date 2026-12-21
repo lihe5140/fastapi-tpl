@@ -28,7 +28,8 @@ export default function AdminAvatar({
     setImage(undefined);
     if (
       !avatar ||
-      !/^\/api\/v1\/admin\/auth\/avatar\/[a-f0-9]{32}\.webp$/.test(avatar)
+      (!/^\/api\/v1\/admin\/auth\/avatar\/[a-f0-9]{32}\.webp$/.test(avatar) &&
+        !/^\/api\/v1\/admin\/users\/\d+\/avatar\/[a-f0-9]{32}$/.test(avatar))
     )
       return;
     let active = true;

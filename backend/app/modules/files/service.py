@@ -24,11 +24,14 @@ async def limits(request: Request, session: AsyncSession) -> Upload:
     return Upload.model_validate(await runtime_values(request, session, UPLOAD))
 
 
-async def allow(request: Request, session: AsyncSession, admin_id: int) -> Upload:
+async def allow(
+    request: Request, session: AsyncSession, admin_id: int, *, owner_type: str = "admin"
+) -> Upload:
     config = await limits(request, session)
     if not config.enabled:
         raise HTTPException(403, "已关闭文件上传")
-    key = f"tpl:upload:{request.app.state.settings.database_name}:{admin_id}:{int(time()) // 60}"
+    db = request.app.state.settings.database_name
+    key = f"tpl:upload:{db}:{owner_type}:{admin_id}:{int(time()) // 60}"
     async with request.app.state.redis.pipeline() as pipe:
         count, _ = await pipe.incr(key).expire(key, 120).execute()
     if count > 60:
@@ -48,6 +51,8 @@ async def store(
     mime: str,
     category: str,
     code: str | None = None,
+    *,
+    owner_type: str = "admin",
 ) -> AsyncIterator[StoredFile]:
     code = code or uuid4().hex
     driver = resolve(settings, storage_name)
@@ -63,7 +68,7 @@ async def store(
         size=len(data),
         sha256=hashlib.sha256(data).hexdigest(),
         category=category,
-        uploader_type="admin",
+        uploader_type=owner_type,
         uploader_id=admin_id,
         status="active",
     )

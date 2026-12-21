@@ -13,6 +13,7 @@ from app.modules.system_log.schemas import (
     OperationLogPage,
     OperationLogResponse,
 )
+from app.modules.user_auth.masking import mask
 
 router = APIRouter(prefix="/admin/logs", tags=["审计日志"])
 
@@ -53,7 +54,12 @@ async def list_login_logs(
         )
     ).all()
     return LoginLogPage(
-        items=[LoginLogResponse.model_validate(row) for row in rows],
+        items=[
+            LoginLogResponse.model_validate(row).model_copy(
+                update={"username": mask(row.username)} if row.account_type == "user" else {}
+            )
+            for row in rows
+        ],
         total=total or 0,
         page=page,
         page_size=page_size,

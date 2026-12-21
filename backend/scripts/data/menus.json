@@ -122,6 +122,23 @@
     "sort_order": 20
   },
   {
+    "code": "users",
+    "name": "用户管理",
+    "path": "/users",
+    "icon": "team",
+    "menu_type": "catalog",
+    "sort_order": 12
+  },
+  {
+    "code": "users.accounts",
+    "parent_code": "users",
+    "name": "客户端用户",
+    "path": "/users/accounts",
+    "icon": "user",
+    "menu_type": "menu",
+    "sort_order": 10
+  },
+  {
     "code": "files",
     "name": "文件管理",
     "path": "/files",

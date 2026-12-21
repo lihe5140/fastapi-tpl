@@ -1,6 +1,15 @@
 from datetime import date, datetime
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, String, UniqueConstraint
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.time import china_now
@@ -26,15 +35,20 @@ class UserAccount(Base):
         nullable=False,
         comment="账号状态：active 启用，disabled 禁用",
     )
+    session_version: Mapped[int] = mapped_column(
+        Integer, default=0, server_default="0", comment="客户端会话版本"
+    )
+    must_change_password: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="0", comment="是否必须修改密码"
+    )
+    password_changed_at: Mapped[datetime | None] = mapped_column(
+        DateTime, comment="最近设置密码时间"
+    )
     registered_at: Mapped[datetime] = mapped_column(
         DateTime, default=china_now, nullable=False, comment="用户注册时间"
     )
-    last_login_at: Mapped[datetime | None] = mapped_column(
-        DateTime, comment="最近一次登录时间"
-    )
-    last_login_ip: Mapped[str | None] = mapped_column(
-        String(45), comment="最近一次登录 IP 地址"
-    )
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime, comment="最近一次登录时间")
+    last_login_ip: Mapped[str | None] = mapped_column(String(45), comment="最近一次登录 IP 地址")
     created_at: Mapped[datetime] = mapped_column(
         DateTime, default=china_now, nullable=False, comment="账号创建时间"
     )
@@ -73,9 +87,7 @@ class UserAuthIdentity(Base):
         String(32), nullable=False, comment="身份类型，例如邮箱、手机号"
     )
     identifier: Mapped[str] = mapped_column(String(191), nullable=False, comment="登录标识值")
-    credential_hash: Mapped[str | None] = mapped_column(
-        String(255), comment="身份凭据哈希值"
-    )
+    credential_hash: Mapped[str | None] = mapped_column(String(255), comment="身份凭据哈希值")
     provider: Mapped[str | None] = mapped_column(String(32), comment="身份认证提供方")
     created_at: Mapped[datetime] = mapped_column(
         DateTime, default=china_now, nullable=False, comment="身份记录创建时间"
@@ -139,15 +151,9 @@ class UserRefreshToken(Base):
         nullable=False,
         comment="所属用户账号 ID",
     )
-    token_hash: Mapped[str] = mapped_column(
-        String(64), nullable=False, comment="刷新令牌哈希值"
-    )
-    token_family: Mapped[str] = mapped_column(
-        String(36), nullable=False, comment="令牌轮换族 ID"
-    )
-    expires_at: Mapped[datetime] = mapped_column(
-        DateTime, nullable=False, comment="令牌过期时间"
-    )
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, comment="刷新令牌哈希值")
+    token_family: Mapped[str] = mapped_column(String(36), nullable=False, comment="令牌轮换族 ID")
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, comment="令牌过期时间")
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime, comment="令牌撤销时间")
     replaced_by_id: Mapped[int | None] = mapped_column(
         BigInteger,
@@ -157,9 +163,7 @@ class UserRefreshToken(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime, default=china_now, nullable=False, comment="令牌创建时间"
     )
-    created_ip: Mapped[str | None] = mapped_column(
-        String(45), comment="创建令牌时的客户端 IP"
-    )
+    created_ip: Mapped[str | None] = mapped_column(String(45), comment="创建令牌时的客户端 IP")
     user_agent: Mapped[str | None] = mapped_column(
         String(512), comment="创建令牌时的客户端 User-Agent"
     )

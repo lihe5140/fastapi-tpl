@@ -14,6 +14,7 @@ from app.modules.system_dict.router import router as dictionary_router
 from app.modules.system_log.router import router as system_log_router
 from app.modules.user_auth.router import profile_router as user_profile_router
 from app.modules.user_auth.router import router as user_auth_router
+from app.modules.user_management.router import router as users_router
 
 router = APIRouter()
 router.include_router(health_router)
@@ -30,3 +31,4 @@ router.include_router(admin_policy_router, prefix="/api/v1")
 router.include_router(system_log_router, prefix="/api/v1")
 router.include_router(user_auth_router, prefix="/api/v1")
 router.include_router(user_profile_router, prefix="/api/v1")
+router.include_router(users_router, prefix="/api/v1")

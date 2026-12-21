@@ -2,6 +2,7 @@
 
 import json
 import os
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from io import BytesIO
 from urllib.error import HTTPError
@@ -425,6 +426,142 @@ def check_settings(root, token, role_path):
             status=200 if enabled else 403,
         )
     call("POST", user + "/reset", token=root, data={"revision": old["revision"]})
+    app = "/api/v1/app"
+    credentials = {"identifier": "config-reader@example.com", "password": "Config-test-only"}
+    call("POST", app + "/auth/register", data={**credentials, "identity_type": "email"}, status=409)
+    signed = call("POST", app + "/auth/login", data=credentials)
+    access = signed["access_token"]
+    call("GET", prefix + "/auth/me", token=access, status=401)
+    call("GET", app + "/auth/me", token=root, status=401)
+    assert call("GET", app + "/profile", token=access)["nickname"] is None
+    call("PATCH", app + "/profile", token=access, data={"nickname": "注册用户"})
+    rotated = call("POST", app + "/auth/refresh", data={"refresh_token": signed["refresh_token"]})
+    assert call("GET", app + "/profile", token=rotated["access_token"])["nickname"] == "注册用户"
+    refresh = {"refresh_token": rotated["refresh_token"]}
+    call("POST", app + "/auth/logout", token=rotated["access_token"], data=refresh, status=204)
+    call("POST", app + "/auth/refresh", data=refresh, status=401)
+
+
+def check_users(root, token, role_path):
+    users = prefix + "/users"
+    app = "/api/v1/app"
+    auth = app + "/auth"
+    credentials = {"identifier": "13900000055", "password": "temporary-Only1"}
+    body = {**credentials, "identity_type": "mobile", "nickname": "示例用户"}
+    call("GET", users, token=token, status=403)
+    call(
+        "PATCH",
+        role_path,
+        token=root,
+        data={"permissions": [{"menu_code": "users.accounts", "actions": ["view"]}]},
+    )
+    call("POST", users, data=body, token=token, status=403)
+    result = call("POST", users, data=body, token=root, status=201)
+    assert set(result) == {"id"}
+    path = users + "/" + str(result["id"])
+    call("POST", users, data=body, token=root, status=409)
+    page = call(
+        "GET",
+        users + "?keyword=13900&status=active&identity_type=mobile"
+        "&registered_start=2000-01-01T00:00:00&page_size=1",
+        token=token,
+    )
+    assert page["total"] == 1 and page["items"][0]["mobile"] == "139****0055"
+    assert len(check_pages(users, token)) >= 2
+    for suffix in ("", "/identities", "/contacts", "/login-logs"):
+        call("GET", path + suffix, token=token, status=403)
+    call("PATCH", path, token=root, data={"email": "other@example.com"}, status=422)
+    call("PATCH", path, token=root, data={"gender": 1, "nickname": "修改"}, status=204)
+    assert call("GET", path, token=root)["nickname"] == "修改"
+    assert call("GET", path + "/contacts", token=root)["mobile"] == credentials["identifier"]
+    identities = call("GET", path + "/identities", token=root)
+    assert "credential_hash" not in identities[0] and identities[0]["identifier"] == "139****0055"
+
+    def sign():
+        return call("POST", auth + "/login", data=credentials)
+
+    def invalid(tokens):
+        call("GET", auth + "/me", token=tokens["access_token"], status=401)
+        call("POST", auth + "/refresh", data={"refresh_token": tokens["refresh_token"]}, status=401)
+
+    first = sign()
+    assert first["must_change_password"]
+    access = first["access_token"]
+    call("GET", app + "/profile", token=access, status=403)
+    call("POST", auth + "/refresh", data={"refresh_token": first["refresh_token"]}, status=403)
+    new = "my-new-password"
+    call(
+        "POST",
+        auth + "/password",
+        token=access,
+        data={"current_password": "bad", "new_password": new},
+        status=400,
+    )
+    call(
+        "POST",
+        auth + "/password",
+        token=access,
+        data={"current_password": credentials["password"], "new_password": new},
+        status=204,
+    )
+    invalid(first)
+    credentials["password"] = new
+    signed = sign()
+    assert not signed["must_change_password"]
+    access = signed["access_token"]
+    avatar = app + "/profile/avatar"
+    buf = BytesIO()
+    Image.new("RGB", (30, 30), "blue").save(buf, "PNG")
+    upload = (
+        b'--test-profile\r\nContent-Disposition: form-data; name="file"; filename="a.png"\r\n'
+        b"Content-Type: image/png\r\n\r\n" + buf.getvalue() + b"\r\n--test-profile--\r\n"
+    )
+    url = call("POST", avatar, token=access, data=upload)["avatar"]
+    image = call("GET", url, token=access)
+    admin_url = call("GET", path, token=root)["avatar"]
+    assert image == call("GET", admin_url, token=token)
+    call("PATCH", app + "/profile", token=access, data={"avatar": url}, status=422)
+    call("DELETE", avatar, token=access)
+    call("GET", admin_url, token=root, status=404)
+    call("DELETE", path + "/sessions", token=root, status=204)
+    invalid(signed)
+    signed = sign()
+
+    def refresh():
+        try:
+            return call("POST", auth + "/refresh", data={"refresh_token": signed["refresh_token"]})
+        except AssertionError as exc:
+            assert exc.args[0][2] == 401
+            return None
+
+    with ThreadPoolExecutor() as pool:
+        future = pool.submit(refresh)
+        call("PATCH", path + "/status", token=root, data={"status": "disabled"}, status=204)
+        rotated = future.result()
+    call("POST", auth + "/login", data=credentials, status=401)
+    call("PATCH", path + "/status", token=root, data={"status": "active"}, status=204)
+    invalid(signed)
+    if rotated:
+        invalid(rotated)
+    signed = sign()
+    call(
+        "POST",
+        path + "/reset-password",
+        token=root,
+        data={"password": body["password"]},
+        status=204,
+    )
+    invalid(signed)
+    credentials["password"] = body["password"]
+    signed = sign()
+    assert signed["must_change_password"]
+    logs = call("GET", path + "/login-logs", token=root)
+    assert logs["total"] > 0 and "username" not in logs["items"][0]
+    call("DELETE", path, token=root, status=204)
+    invalid(signed)
+    call("GET", path, token=root, status=404)
+    call("POST", auth + "/login", data=credentials, status=401)
+    call("POST", users, data=body, token=root, status=409)
 
 
 def check_delegation(root, roles, user, operator):
@@ -548,6 +685,7 @@ def check_delegation(root, roles, user, operator):
 
     check_departments(root, token, role_path, user["id"])
     check_settings(root, token, role_path)
+    check_users(root, token, role_path)
     check_mail(root, token, role_path)
     check_dictionaries(root, token, role_path)
     check_files(root, token, role_path)
@@ -829,6 +967,11 @@ def main():
     after_reset = login("smoke_reader", "Temporary-test-only")["access_token"]
     call("GET", assets, token=after_reset, status=403)
     logs = check_pages(prefix + "/logs/operation", root)
+    client_logs = [row for row in logs if row["module"] == "user_management"]
+    assert {"create", "contacts", "update", "status", "revoke", "reset", "delete"} <= {
+        row["operation"] for row in client_logs
+    }
+    assert all(set(row["request_params"]) == {"user_id"} for row in client_logs)
     assert {
         "reset_password",
         "change_password",

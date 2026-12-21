@@ -60,8 +60,7 @@ def create_access_token(
         "iat": now,
         "exp": now + timedelta(minutes=lifetime),
     }
-    if account_type == "admin":
-        payload["session_version"] = session_version
+    payload["session_version"] = session_version
     return jwt.encode(payload, secret, algorithm=algorithm)
 
 

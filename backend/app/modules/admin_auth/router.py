@@ -31,10 +31,9 @@ from app.modules.admin_auth.schemas import (
 from app.modules.admin_auth.service import (
     admin_login,
     revoke_admin_sessions,
-    revoke_refresh_token,
-    rotate_refresh_token,
 )
 from app.modules.admin_policy.dependencies import require_admin_permission
+from app.modules.auth_sessions import revoke_refresh_token, rotate_refresh_token
 from app.modules.files import service as files
 from app.modules.files.models import FileReference, StoredFile
 from app.modules.files.validation import MB, image_bytes

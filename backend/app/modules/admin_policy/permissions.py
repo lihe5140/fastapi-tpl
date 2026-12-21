@@ -6,9 +6,10 @@ from app.modules.files.permissions import ACTIONS as FILES
 from app.modules.system_config.permissions import ACTIONS as CONFIG
 from app.modules.system_dict.permissions import ACTIONS as DICTIONARIES
 from app.modules.system_log.permissions import ACTIONS as LOGS
+from app.modules.user_management.permissions import ACTIONS as USERS
 
 BASE_APIS = {"system.auth.me", "system.auth.logout"}
-PROTECTED_CATALOGS = {"admin.permissions", "settings", "files"}
+PROTECTED_CATALOGS = {"admin.permissions", "settings", "files", "users"}
 ACTIONS: dict[str, dict[str, tuple[str, ...]]] = {
     **ACCOUNTS,
     **DEPARTMENTS,
@@ -17,6 +18,7 @@ ACTIONS: dict[str, dict[str, tuple[str, ...]]] = {
     **MENUS,
     **ASSETS,
     **FILES,
+    **USERS,
     **LOGS,
     "admin.roles": {
         "view": ("查看", "system.role.list", "system.role.detail"),
