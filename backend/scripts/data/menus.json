@@ -10,7 +10,7 @@
   {
     "code": "admin.accounts",
     "parent_code": "admin",
-    "name": "管理员账号",
+    "name": "管理员管理",
     "path": "/system/accounts",
     "icon": "user",
     "menu_type": "menu",

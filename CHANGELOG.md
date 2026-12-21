@@ -1,26 +1,43 @@
 # 模板变更记录
 
+当前尚无正式发布版本。以下版本号记录开发阶段的变更，独立于 API 版本、Alembic 修订号和上游 Ant Design Pro 版本。
+
 ## 0.2.1（待发布）
 
-- [开发工具独立为顶级模块](docs/deployment_and_upgrade.md#前端路由兼容)。页面迁至 `/developer/resources` 和 `/developer/policies`，保留旧链接、菜单编码及授权。
+### 已有开发库切换
 
-- 管理端路由按页面目录拆分，认证、系统管理及审计日志迁移至 `/auth`、`/system`、`/logs`，保留旧链接。详见[路由兼容说明](docs/deployment_and_upgrade.md#前端路由兼容)。企业扩展入口移至 `config/routes/business.ts`，恢复演练支持包含部门数据的生成列。
+- 将截至 `0014_developer` 的 14 条开发迁移合并为 [0001_initial](backend/migrations/versions/0001_initial.py)，覆盖 23 张业务表。新开发库通过 `./run.sh init` 建表并导入初始数据。
+- **旧链首条迁移与新基线同名，不能只凭版本号判断结构完整。** 已有库先备份并在副本演练，使用旧提交 `db3d034` 升级到 `0014_developer`，再按[开发库切换说明](docs/deployment_and_upgrade.md#已有开发库)操作。
+- 新增 [rebase_dev](backend/scripts/rebase_dev.py)。默认只检查，显式传入 `--apply` 后仅更新符合条件的开发库版本记录。切换不重放种子、时间转换或授权变更。回退需恢复备份和匹配的代码，执行 `downgrade base` 会删除业务表。
 
-- 本地上传默认目录调整为 `backend/static/upload`。已有部署请[保留旧路径或迁移文件](docs/file_management.md)。Swagger UI 和 ReDoc 改用 `backend/static/swagger` 内的本地资源。
+### 管理端与业务模块
 
-- 增加[契约基线、静态检查、企业设备台账示例和跨版本恢复演练](docs/stage_checks.md)。默认模板无新增表、菜单或授权。
+- 默认首页改为工作台，增加分析页、监控页、异常页和个人中心。简化账号密码登录页，调整侧边布局、面包屑、表格间距和多级菜单图标。
+- 管理员账号增加部门树、筛选、单角色选择和状态设置。角色列表支持分页，在新增、编辑抽屉中统一配置菜单及 API 权限。
+- 菜单编辑支持目录、菜单和外链，使用 Ant Design 图标选择器。审计日志和开发工具独立为顶级菜单。
+- 新增[部门管理](docs/department_management.md)和[客户端用户管理](docs/client_users.md)，支持部门成员查询、客户端账号管理、强制改密和会话撤销。
+- 新增[系统参数](docs/system_config.md)、[数据字典](docs/data_dictionary.md)及 [SMTP 测试邮件](docs/mail.md)，支持按组授权、查看配置历史和锁定部署参数。
+- 新增[文件管理](docs/file_management.md)，支持本地存储实例、私有文件访问、头像引用、回收站和清理任务。
 
-- 将开发阶段的 Alembic 历史整理为一条 `0001_initial` 初始迁移。已有开发库可在核对表结构后更新迁移记录。[开发库迁移说明](docs/deployment_and_upgrade.md#已有开发库)
-- 调整开发模式默认布局及管理表格间距。经典侧边布局在面包屑右侧显示管理员菜单和语言切换。
-- 补充资产登记及下级菜单的图标显示，调整账号密码登录页样式。
+### 接口与路径兼容
 
-## 0.2.0
+- 管理端路由按页面领域拆分，认证、系统管理、审计日志和开发工具使用 `/auth`、`/system`、`/logs` 和 `/developer`。保留[旧地址跳转](docs/deployment_and_upgrade.md#前端路由兼容)、菜单编码和已有授权。企业扩展入口移至 `frontend-admin/config/routes/business.ts`。
+- API 权限资源持久化，支持查询关联角色。权限资源和 Casbin 策略列表改为分页对象，原来直接读取数组的调用方需按[分页说明](docs/deployment_and_upgrade.md#权限资源和策略列表分页)读取 `items` 并处理后续页。
+- 本地上传默认目录改为 `backend/static/upload`，已有部署需[保留原路径或迁移文件](docs/file_management.md)。Swagger UI 和 ReDoc 从 `backend/static/swagger` 加载本地资源。
+- 数据库时间统一按中国标准时间处理。后端按 [admin、app 和 shared](docs/backend_module_refactor.md) 重组，保留既有权限编码和 API 路径。
+
+### 开发与验收
+
+- 补充[开发规范](docs/development_standards.md)、[项目 Skills 与协作约定](AGENTS.md)，增加契约基线、静态检查、空库初始化和迁移回退检查。
+- 增加[企业设备台账示例](examples/enterprise/)和[跨版本升级恢复演练](docs/stage_checks.md)，验证旧库切换、授权保留、部门生成列恢复及私有文件完整性。
+
+## 0.2.0（开发阶段）
 
 - 新增管理员自行改密、临时密码重置、全部设备会话撤销和相应审计。后台创建的账号首次登录须改密。
 - 新增资产登记示例，提供分页、名称筛选、登记表单和独立的读取、写入与菜单权限。
-- 支持构建时设置企业名称、标识和登录标题。头像菜单的“关于系统”、页脚和 OpenAPI 显示本次模板版本。
+- 支持构建时设置企业名称、标识和登录标题。头像菜单的「关于系统」、页脚和 OpenAPI 显示模板版本。
 - 增加按保留天数预览、清理审计记录的命令，以及全新安装和旧版升级的 CI 检查。
 
-## 0.1.0
+## 0.1.0（开发阶段）
 
-已有双账号认证、Casbin 角色与菜单授权、管理员管理、审计日志及健康检查。模板版本独立于上游 Ant Design Pro 及各依赖的版本。
+- 建立管理员与客户端用户两套认证体系，提供 Casbin 角色与菜单授权、管理员管理、审计日志及健康检查。
