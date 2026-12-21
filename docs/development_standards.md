@@ -14,7 +14,7 @@
 
 ## 1. 首版边界
 
-路由调整前的提交为 `47242c4`，模板版本 `0.2.1` 待发布，当前 Alembic 头为 `0014_developer`。当前没有正式发布标签。已有代码、历史规划中的目标版本和实际发布记录分开管理。以下 P0 是首版必须通过的验收范围，已有实现仍需回归。
+路由调整前的提交为 `47242c4`，模板版本 `0.2.1` 待发布，当前 Alembic 头为 `0001_initial`。当前没有正式发布标签。已有代码、历史规划中的目标版本和实际发布记录分开管理。以下 P0 是首版必须通过的验收范围，已有实现仍需回归。
 
 | 优先级 | 范围 | 当前起点 | 完成标准 |
 | --- | --- | --- | --- |
@@ -98,6 +98,7 @@ P1、P2 每次只引入一个可独立验收的能力。立项时写明调用方
 | --- | --- |
 | 全新开发库 | 使用专用空库配置，在 `backend/` 执行 `./run.sh init`。开发初始化会写种子和权限 |
 | 全新生产库 | 按[首次生产部署](deployment_and_upgrade.md#首次生产部署)建空库，迁移、执行 `scripts.seed_data --fresh-install`、同步资源、交互创建管理员，密钥由部署侧提供 |
+| 首发前旧开发库 | 仅本次按[开发库切换流程](deployment_and_upgrade.md#已有开发库)核对旧链末版及模型，演练后切换基线。首发后保留已发布迁移，后续变更追加修订 |
 | 已有安装 | 备份并验证恢复能力，核对 current 和 heads，执行前向迁移及经过审核的增量数据操作。禁止用 init、全量 seed、reset 或修改版本表替代升级 |
 | 纯代码或目录调整 | 不生成空迁移。运行 Alembic 检查和契约比对，确认模型与授权没有意外变化 |
 
@@ -165,7 +166,7 @@ uv run --no-sync python -m scripts.check_contract --compare "$baseline_dir/basel
 
 - 独立页面统一以 `index.tsx` 为入口。URL 直接对应页面目录，例如 `/system/roles` 对应 `src/pages/system/roles/index.tsx`。内部组件放本页或所属模块的 `components/`。开发工具和审计日志分别使用顶级目录 `developer`、`logs`。跨模块权限检查使用 `src/hooks/usePermissions.ts`。
 - 在 [config/routes/](../frontend-admin/config/routes/) 按一级目录显式注册普通页面，使用 `pageRoute('/system/roles')`。根入口负责汇总、首页及最后的 404。精简版复用同一组声明。企业扩展通过 `business.ts` 引入独立业务路由。禁止扫描目录自动发布所有组件。
-- 登录、强制改密和异常页单独配置。首页与身份路径共用 `paths.ts`。迁移 URL 时维护 `redirects.ts`、跳转入口、菜单种子与存量增量迁移，保留菜单编码及权限，详见[升级说明](deployment_and_upgrade.md#0013_menu_paths-前端路由调整)。
+- 登录、强制改密和异常页单独配置。首页与身份路径共用 `paths.ts`。迁移 URL 时维护 `redirects.ts`、跳转入口、菜单种子与存量增量迁移，保留菜单编码及权限，详见[升级说明](deployment_and_upgrade.md#前端路由兼容)。
 - [路由契约测试](../frontend-admin/src/routes.test.ts)核对页面入口、访问设置、重定向目标与后端菜单。页面目录按 URL 定位，菜单分组和面包屑按后端菜单树展示。
 
 优先复用 AdminTable、AdminEditorDrawer 和通用异常页。搜索默认折叠，筛选变化回第一页，支持加载、空态、失败重试和窄屏。新增与编辑用 Drawer，敏感或破坏性动作二次确认。界面根据有效权限控制按钮，后端独立校验每次请求。测试直接打开深链接、浏览器刷新、无权限和令牌失效。

@@ -44,6 +44,4 @@ import { DictSelect, DictRadio, DictCheckbox, DictTag, useDict, fetchDictionarie
 
 ## 升级与回退
 
-备份数据库，确认菜单编码 `settings.dictionaries` 和路径 `/settings/dictionaries` 没有被企业自定义菜单占用。进入 backend，指定目标 APP_ENV_FILE，执行 `./run.sh upgrade`、`./run.sh sync-resources`，重启后端并部署对应前端。0009_dictionary 创建 sys_dict_type 和 sys_dict_item 两张表，已有标准配置目录的库会补齐菜单，新库由初始化数据写入。发生菜单冲突时需人工核对路径。
-
-回退前导出两表及角色授权。停止新服务后执行 `uv run --no-sync alembic downgrade 0008_system_config` 会删除两表和符合迁移条件的菜单，字典数据随之丢失。恢复旧版本后按旧版本同步权限资源并核对授权。
+首版结构已纳入 `0001_initial`。已有库按[开发库切换流程](deployment_and_upgrade.md#已有开发库)操作。回退时恢复配套代码和备份。备份字典类型、字典项及授权。核对菜单编码 `settings.dictionaries` 与路径 `/settings/dictionaries`。

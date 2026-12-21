@@ -41,12 +41,4 @@
 
 ## 升级与回退
 
-1. 备份数据库，确认菜单编码 `admin.departments` 和路径 `/admin/departments` 没有被自定义菜单占用。升级前检查预留字段。
-
-   ```sql
-   SELECT admin_id, department_id FROM admin_profile WHERE department_id IS NOT NULL;
-   ```
-
-2. 若已有编号，在线迁移会在建表前停止并列出关联记录。先导出原始映射和组织数据，核对来源并设计对应的部门导入方案。不要直接清空归属。离线生成 SQL 时需要人工完成上述预检。
-3. 在 backend 目录指定目标 APP_ENV_FILE，执行 `./run.sh upgrade` 和 `./run.sh sync-resources`。迁移 0011_department 创建 admin_department，为 admin_profile.department_id 添加索引和外键，并给标准系统管理目录补齐菜单。新库由初始化数据写入菜单。重启后端并发布前端，按需给普通角色分配权限。
-4. 回退前停止写入，导出部门和账号归属。执行 `uv run --no-sync alembic downgrade 0010_files` 会移除关联外键、索引、部门表及符合迁移条件的部门菜单，保留资料表中的原部门编号。恢复旧代码后按旧版同步权限资源。再次升级时，如保留了编号，需要先按第 2 步处理映射。
+首版结构已纳入 `0001_initial`。已有库按[开发库切换流程](deployment_and_upgrade.md#已有开发库)操作。回退时恢复配套代码和备份。核对 `admin_profile.department_id` 与 `admin_department` 的关联，保留部门与成员映射。部门归属不改变角色授权。

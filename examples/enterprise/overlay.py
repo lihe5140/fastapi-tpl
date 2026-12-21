@@ -7,6 +7,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
+BEFORE_SQUASH = "db3d0343e865f075d63da81d2ddb0c33852c8c46"
 OLD = "6739f767aaec1ed4fd3465f9713aa09c57e50679"
 
 
@@ -36,7 +37,20 @@ def frontend(target: Path) -> None:
     )
 
 
-def backend(target: Path, legacy: bool = False) -> None:
+def legacy_checkout(target: Path) -> Path:
+    """Keep the retired chain only in the disposable upgrade fixture."""
+    target.mkdir()
+    archive = target / "release.tar"
+    subprocess.run(
+        ["git", "archive", "-o", archive, BEFORE_SQUASH, "backend", "examples/enterprise"],
+        cwd=ROOT,
+        check=True,
+    )
+    subprocess.run(["tar", "-xf", archive], cwd=target, check=True)
+    return target / "backend"
+
+
+def backend(target: Path, legacy: Path | None = None) -> None:
     if legacy:
         target.mkdir()
         subprocess.run(
@@ -57,10 +71,13 @@ def backend(target: Path, legacy: bool = False) -> None:
     shutil.copytree(
         HERE / "equipment", modules / "equipment", ignore=shutil.ignore_patterns("__pycache__")
     )
-    shutil.copy(HERE / "enterprise_01.py", target / "migrations/versions")
+    extension = legacy.parent / "examples/enterprise" if legacy else HERE
+    shutil.copy(extension / "enterprise_01.py", target / "migrations/versions")
     if not legacy:
-        for merge in HERE.glob("enterprise_merge_*.py"):
-            shutil.copy(merge, target / "migrations/versions")
+        # Only this fixture has a verified old enterprise merge head.
+        rebase = target / "scripts/rebase_dev.py"
+        replace(rebase, 'SOURCE = "0014_developer"', 'SOURCE = "enterprise_merge_02"')
+        replace(rebase, 'TARGET = "0001_initial"', 'TARGET = "enterprise_01"')
     menus = target / "scripts/data/menus.json"
     menus.write_text(
         json.dumps(

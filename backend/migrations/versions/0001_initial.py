@@ -1,13 +1,15 @@
-"""Initialize the template database schema."""
+"""单企业管理后台首版数据库结构。"""
+
+from collections.abc import Sequence
 
 import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import mysql
 
-revision = "0001_initial"
-down_revision = None
-branch_labels = None
-depends_on = None
+revision: str = "0001_initial"
+down_revision: str | None = None
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
@@ -57,6 +59,35 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("id", name=op.f("pk_admin_account")),
         sa.UniqueConstraint("username", name="uq_admin_account_username"),
         comment="后台管理员账号",
+    )
+    op.create_table(
+        "admin_api_resources",
+        sa.Column("id", sa.BigInteger(), nullable=False, comment="资源主键 ID"),
+        sa.Column("code", sa.String(length=128), nullable=False, comment="稳定权限编码"),
+        sa.Column("module", sa.String(length=64), nullable=False, comment="所属业务模块"),
+        sa.Column("group_name", sa.String(length=100), nullable=False, comment="资源分组"),
+        sa.Column("name", sa.String(length=128), nullable=False, comment="资源名称"),
+        sa.Column("method", sa.String(length=16), nullable=False, comment="请求方法"),
+        sa.Column(
+            "path",
+            sa.String(length=255, collation="ascii_bin"),
+            nullable=False,
+            comment="接口路径模板",
+        ),
+        sa.Column("description", sa.String(length=500), nullable=False, comment="资源说明"),
+        sa.Column("sort", sa.Integer(), nullable=False, comment="显示顺序"),
+        sa.Column(
+            "status",
+            sa.String(length=16),
+            nullable=False,
+            comment="资源状态：active 正常，inactive 已失效",
+        ),
+        sa.Column("created_at", sa.DateTime(), nullable=False, comment="创建时间"),
+        sa.Column("updated_at", sa.DateTime(), nullable=False, comment="最后更新时间"),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_admin_api_resources")),
+        sa.UniqueConstraint("code", name="uq_api_resource_code"),
+        sa.UniqueConstraint("method", "path", name="uq_api_resource_route"),
+        comment="管理端可授权 API 目录",
     )
     op.create_table(
         "admin_menu",
@@ -146,6 +177,7 @@ def upgrade() -> None:
     op.create_table(
         "admin_role",
         sa.Column("id", sa.BigInteger(), autoincrement=True, nullable=False, comment="角色主键 ID"),
+        sa.Column("remark", sa.String(length=500), nullable=True, comment="角色备注"),
         sa.Column("name", sa.String(length=64), nullable=False, comment="角色显示名称"),
         sa.Column("code", sa.String(length=64), nullable=False, comment="角色唯一编码"),
         sa.Column(
@@ -228,6 +260,88 @@ def upgrade() -> None:
         comment="Casbin 权限策略版本",
     )
     op.create_table(
+        "sys_config",
+        sa.Column("config_key", sa.String(length=128), nullable=False, comment="分组.字段"),
+        sa.Column("group_code", sa.String(length=48), nullable=False, comment="配置组编码"),
+        sa.Column("config_value", sa.JSON(), nullable=False, comment="配置值"),
+        sa.Column("updated_by", sa.BigInteger(), nullable=False, comment="最后修改管理员 ID"),
+        sa.Column("updated_at", sa.DateTime(), nullable=False, comment="更新时间"),
+        sa.PrimaryKeyConstraint("config_key", name=op.f("pk_sys_config")),
+        comment="企业运行参数覆盖值",
+    )
+    op.create_index(op.f("ix_sys_config_group_code"), "sys_config", ["group_code"], unique=False)
+    op.create_table(
+        "sys_config_history",
+        sa.Column("id", sa.BigInteger(), nullable=False, comment="变更记录 ID"),
+        sa.Column("group_code", sa.String(length=48), nullable=False, comment="配置组编码"),
+        sa.Column("revision", sa.BigInteger(), nullable=False, comment="变更后版本号"),
+        sa.Column("operation", sa.String(length=16), nullable=False, comment="保存或恢复默认值"),
+        sa.Column("before_value", sa.JSON(), nullable=False, comment="修改前的变更字段"),
+        sa.Column("after_value", sa.JSON(), nullable=False, comment="修改后的变更字段"),
+        sa.Column("operator_id", sa.BigInteger(), nullable=False, comment="操作管理员 ID"),
+        sa.Column("operator_name", sa.String(length=64), nullable=False, comment="操作账号"),
+        sa.Column("created_at", sa.DateTime(), nullable=False, comment="修改时间"),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_sys_config_history")),
+        sa.UniqueConstraint("group_code", "revision", name="uq_config_group_revision"),
+        comment="配置组变更历史",
+    )
+    op.create_table(
+        "sys_config_revision",
+        sa.Column("group_code", sa.String(length=48), nullable=False, comment="配置组编码"),
+        sa.Column("version", sa.BigInteger(), nullable=False, comment="当前版本号"),
+        sa.PrimaryKeyConstraint("group_code", name=op.f("pk_sys_config_revision")),
+        comment="配置组并发版本",
+    )
+    op.create_table(
+        "sys_dict_type",
+        sa.Column("name", sa.String(length=64), nullable=False, comment="字典名称"),
+        sa.Column("code", sa.String(length=64), nullable=False, comment="字典编码"),
+        sa.Column("value_type", sa.String(length=16), nullable=False, comment="值类型"),
+        sa.Column("id", sa.BigInteger(), nullable=False, comment="主键"),
+        sa.Column("is_builtin", sa.Boolean(), nullable=False, comment="是否内置"),
+        sa.Column("status", sa.String(length=16), nullable=False, comment="启用状态"),
+        sa.Column("sort_order", sa.Integer(), nullable=False, comment="排序值"),
+        sa.Column("remark", sa.String(length=255), nullable=False, comment="备注"),
+        sa.Column("created_at", sa.DateTime(), nullable=False, comment="创建时间"),
+        sa.Column("updated_at", sa.DateTime(), nullable=False, comment="更新时间"),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_sys_dict_type")),
+        sa.UniqueConstraint("code", name=op.f("uq_sys_dict_type_code")),
+        comment="字典类型",
+    )
+    op.create_table(
+        "sys_file",
+        sa.Column("id", sa.BigInteger(), nullable=False, comment="文件 ID"),
+        sa.Column("file_code", sa.String(length=64), nullable=False, comment="对外文件标识"),
+        sa.Column("original_name", sa.String(length=255), nullable=False, comment="原始文件名"),
+        sa.Column("object_key", sa.String(length=255), nullable=False, comment="存储对象键"),
+        sa.Column("storage_type", sa.String(length=32), nullable=False, comment="存储驱动"),
+        sa.Column("storage_name", sa.String(length=64), nullable=False, comment="存储实例"),
+        sa.Column("extension", sa.String(length=16), nullable=False, comment="扩展名"),
+        sa.Column("mime_type", sa.String(length=128), nullable=False, comment="实际内容类型"),
+        sa.Column("size", sa.BigInteger(), nullable=False, comment="文件字节数"),
+        sa.Column("sha256", sa.String(length=64), nullable=False, comment="文件摘要"),
+        sa.Column("category", sa.String(length=32), nullable=False, comment="文件分类"),
+        sa.Column("visibility", sa.String(length=16), nullable=False, comment="访问级别"),
+        sa.Column("uploader_type", sa.String(length=16), nullable=False, comment="上传人类型"),
+        sa.Column("uploader_id", sa.BigInteger(), nullable=True, comment="上传人 ID"),
+        sa.Column("status", sa.String(length=24), nullable=False, comment="文件状态"),
+        sa.Column("created_at", sa.DateTime(), nullable=False, comment="上传时间"),
+        sa.Column("updated_at", sa.DateTime(), nullable=False, comment="更新时间"),
+        sa.Column("deleted_at", sa.DateTime(), nullable=True, comment="回收时间"),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_sys_file")),
+        sa.UniqueConstraint("file_code", name=op.f("uq_sys_file_file_code")),
+        sa.UniqueConstraint("storage_name", "object_key", name=op.f("uq_sys_file_storage_name")),
+        comment="私有文件元数据",
+    )
+    op.create_index("ix_file_cleanup", "sys_file", ["status", "deleted_at"], unique=False)
+    op.create_index(
+        "ix_file_owner",
+        "sys_file",
+        ["uploader_type", "uploader_id", "status", "created_at"],
+        unique=False,
+    )
+    op.create_index(op.f("ix_sys_file_category"), "sys_file", ["category"], unique=False)
+    op.create_table(
         "sys_login_log",
         sa.Column(
             "id", sa.BigInteger(), autoincrement=True, nullable=False, comment="登录日志主键 ID"
@@ -308,6 +422,21 @@ def upgrade() -> None:
             nullable=False,
             comment="账号状态：active 启用，disabled 禁用",
         ),
+        sa.Column(
+            "session_version",
+            sa.Integer(),
+            server_default="0",
+            nullable=False,
+            comment="客户端会话版本",
+        ),
+        sa.Column(
+            "must_change_password",
+            sa.Boolean(),
+            server_default="0",
+            nullable=False,
+            comment="是否必须修改密码",
+        ),
+        sa.Column("password_changed_at", sa.DateTime(), nullable=True, comment="最近设置密码时间"),
         sa.Column("registered_at", sa.DateTime(), nullable=False, comment="用户注册时间"),
         sa.Column("last_login_at", sa.DateTime(), nullable=True, comment="最近一次登录时间"),
         sa.Column(
@@ -322,24 +451,46 @@ def upgrade() -> None:
         comment="用户账号",
     )
     op.create_table(
-        "admin_profile",
-        sa.Column("id", sa.BigInteger(), autoincrement=True, nullable=False, comment="资料主键 ID"),
-        sa.Column("admin_id", sa.BigInteger(), nullable=False, comment="关联的管理员账号 ID"),
-        sa.Column("real_name", sa.String(length=64), nullable=True, comment="管理员真实姓名"),
-        sa.Column("department_id", sa.BigInteger(), nullable=True, comment="部门 ID，预留字段"),
-        sa.Column("position", sa.String(length=64), nullable=True, comment="管理员岗位"),
-        sa.Column("avatar", sa.String(length=512), nullable=True, comment="管理员头像地址"),
-        sa.Column("created_at", sa.DateTime(), nullable=False, comment="资料创建时间"),
-        sa.Column("updated_at", sa.DateTime(), nullable=False, comment="资料最后更新时间"),
-        sa.ForeignKeyConstraint(
-            ["admin_id"],
-            ["admin_account.id"],
-            name=op.f("fk_admin_profile_admin_id_admin_account"),
-            ondelete="CASCADE",
+        "admin_department",
+        sa.Column("id", sa.BigInteger(), nullable=False, comment="部门 ID"),
+        sa.Column("parent_id", sa.BigInteger(), nullable=True, comment="上级部门 ID"),
+        sa.Column(
+            "parent_key",
+            sa.BigInteger(),
+            sa.Computed("IFNULL(parent_id, 0)", persisted=True),
+            nullable=False,
+            comment="同级唯一约束用父级键，顶级为零",
         ),
-        sa.PrimaryKeyConstraint("id", name=op.f("pk_admin_profile")),
-        sa.UniqueConstraint("admin_id", name="uq_admin_profile_admin_id"),
-        comment="后台管理员资料",
+        sa.Column("name", sa.String(length=64), nullable=False, comment="部门名称"),
+        sa.Column("code", sa.String(length=64), nullable=False, comment="全局唯一部门编码"),
+        sa.Column("leader_id", sa.BigInteger(), nullable=True, comment="负责人账号 ID"),
+        sa.Column("phone", sa.String(length=32), nullable=True, comment="联系电话"),
+        sa.Column("email", sa.String(length=128), nullable=True, comment="联系邮箱"),
+        sa.Column("sort_order", sa.Integer(), nullable=False, comment="同级排序"),
+        sa.Column("status", sa.String(length=16), nullable=False, comment="部门状态"),
+        sa.Column("remark", sa.String(length=500), nullable=True, comment="备注"),
+        sa.Column("created_at", sa.DateTime(), nullable=False, comment="创建时间"),
+        sa.Column("updated_at", sa.DateTime(), nullable=False, comment="更新时间"),
+        sa.ForeignKeyConstraint(
+            ["leader_id"],
+            ["admin_account.id"],
+            name=op.f("fk_admin_department_leader_id_admin_account"),
+        ),
+        sa.ForeignKeyConstraint(
+            ["parent_id"],
+            ["admin_department.id"],
+            name=op.f("fk_admin_department_parent_id_admin_department"),
+        ),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_admin_department")),
+        sa.UniqueConstraint("code", name=op.f("uq_admin_department_code")),
+        sa.UniqueConstraint("parent_key", "name", name="uq_department_sibling_name"),
+        comment="管理员部门",
+    )
+    op.create_index(
+        op.f("ix_admin_department_leader_id"), "admin_department", ["leader_id"], unique=False
+    )
+    op.create_index(
+        op.f("ix_admin_department_parent_id"), "admin_department", ["parent_id"], unique=False
     )
     op.create_table(
         "admin_refresh_token",
@@ -382,6 +533,58 @@ def upgrade() -> None:
         "ix_admin_refresh_account_family",
         "admin_refresh_token",
         ["account_id", "token_family"],
+        unique=False,
+    )
+    op.create_table(
+        "sys_dict_item",
+        sa.Column("dict_type_id", sa.BigInteger(), nullable=False, comment="字典类型 ID"),
+        sa.Column("label", sa.String(length=64), nullable=False, comment="显示名称"),
+        sa.Column("value", sa.String(length=128), nullable=False, comment="实际值"),
+        sa.Column("color", sa.String(length=16), nullable=False, comment="标签颜色"),
+        sa.Column("icon", sa.String(length=64), nullable=False, comment="图标"),
+        sa.Column("is_default", sa.Boolean(), nullable=False, comment="是否默认"),
+        sa.Column("id", sa.BigInteger(), nullable=False, comment="主键"),
+        sa.Column("is_builtin", sa.Boolean(), nullable=False, comment="是否内置"),
+        sa.Column("status", sa.String(length=16), nullable=False, comment="启用状态"),
+        sa.Column("sort_order", sa.Integer(), nullable=False, comment="排序值"),
+        sa.Column("remark", sa.String(length=255), nullable=False, comment="备注"),
+        sa.Column("created_at", sa.DateTime(), nullable=False, comment="创建时间"),
+        sa.Column("updated_at", sa.DateTime(), nullable=False, comment="更新时间"),
+        sa.ForeignKeyConstraint(
+            ["dict_type_id"],
+            ["sys_dict_type.id"],
+            name=op.f("fk_sys_dict_item_dict_type_id_sys_dict_type"),
+        ),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_sys_dict_item")),
+        sa.UniqueConstraint("dict_type_id", "value", name=op.f("uq_sys_dict_item_dict_type_id")),
+        comment="字典项",
+    )
+    op.create_table(
+        "sys_file_reference",
+        sa.Column("id", sa.BigInteger(), nullable=False, comment="引用 ID"),
+        sa.Column("file_id", sa.BigInteger(), nullable=False, comment="文件 ID"),
+        sa.Column("business_type", sa.String(length=64), nullable=False, comment="业务类型"),
+        sa.Column("business_id", sa.BigInteger(), nullable=False, comment="业务记录 ID"),
+        sa.Column("field_name", sa.String(length=64), nullable=False, comment="引用字段"),
+        sa.Column("sort_order", sa.Integer(), nullable=False, comment="排序"),
+        sa.Column("created_at", sa.DateTime(), nullable=False, comment="绑定时间"),
+        sa.ForeignKeyConstraint(
+            ["file_id"], ["sys_file.id"], name=op.f("fk_sys_file_reference_file_id_sys_file")
+        ),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_sys_file_reference")),
+        sa.UniqueConstraint(
+            "file_id",
+            "business_type",
+            "business_id",
+            "field_name",
+            name=op.f("uq_sys_file_reference_file_id"),
+        ),
+        comment="文件业务引用",
+    )
+    op.create_index(
+        "ix_file_business",
+        "sys_file_reference",
+        ["business_type", "business_id", "field_name"],
         unique=False,
     )
     op.create_table(
@@ -482,23 +685,59 @@ def upgrade() -> None:
         ["account_id", "token_family"],
         unique=False,
     )
-    op.execute(
-        "INSERT INTO policy_revision (id, version, updated_at) VALUES (1, 0, UTC_TIMESTAMP())"
+    op.create_table(
+        "admin_profile",
+        sa.Column("id", sa.BigInteger(), autoincrement=True, nullable=False, comment="资料主键 ID"),
+        sa.Column("admin_id", sa.BigInteger(), nullable=False, comment="关联的管理员账号 ID"),
+        sa.Column("real_name", sa.String(length=64), nullable=True, comment="管理员真实姓名"),
+        sa.Column("department_id", sa.BigInteger(), nullable=True, comment="所属部门 ID"),
+        sa.Column("bio", sa.String(length=500), nullable=True, comment="个人简介"),
+        sa.Column("position", sa.String(length=64), nullable=True, comment="管理员岗位"),
+        sa.Column("avatar", sa.String(length=512), nullable=True, comment="管理员头像地址"),
+        sa.Column("created_at", sa.DateTime(), nullable=False, comment="资料创建时间"),
+        sa.Column("updated_at", sa.DateTime(), nullable=False, comment="资料最后更新时间"),
+        sa.ForeignKeyConstraint(
+            ["admin_id"],
+            ["admin_account.id"],
+            name=op.f("fk_admin_profile_admin_id_admin_account"),
+            ondelete="CASCADE",
+        ),
+        sa.ForeignKeyConstraint(
+            ["department_id"],
+            ["admin_department.id"],
+            name=op.f("fk_admin_profile_department_id_admin_department"),
+        ),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_admin_profile")),
+        sa.UniqueConstraint("admin_id", name="uq_admin_profile_admin_id"),
+        comment="后台管理员资料",
+    )
+    op.create_index(
+        op.f("ix_admin_profile_department_id"), "admin_profile", ["department_id"], unique=False
     )
 
 
 def downgrade() -> None:
+    # 按依赖逆序删除，外键所用索引随表一起删除。
+    op.drop_table("admin_profile")
     op.drop_table("user_refresh_token")
     op.drop_table("user_profile")
     op.drop_table("user_auth_identity")
+    op.drop_table("sys_file_reference")
+    op.drop_table("sys_dict_item")
     op.drop_table("admin_refresh_token")
-    op.drop_table("admin_profile")
+    op.drop_table("admin_department")
     op.drop_table("user_account")
     op.drop_table("sys_operation_log")
     op.drop_table("sys_login_log")
+    op.drop_table("sys_file")
+    op.drop_table("sys_dict_type")
+    op.drop_table("sys_config_revision")
+    op.drop_table("sys_config_history")
+    op.drop_table("sys_config")
     op.drop_table("policy_revision")
     op.drop_table("casbin_rule")
     op.drop_table("asset")
     op.drop_table("admin_role")
     op.drop_table("admin_menu")
+    op.drop_table("admin_api_resources")
     op.drop_table("admin_account")

@@ -41,10 +41,9 @@ CONFIG_LOCKED_KEYS=["user.registration_enabled","security.admin_login_max_failur
 
 ## 升级与回退
 
-1. 备份数据库，检查环境值范围和自定义菜单是否占用 /settings 或 /settings/parameters。
-2. 在 backend 目录指定目标 APP_ENV_FILE 后执行 `./run.sh upgrade` 和 `./run.sh sync-resources`，重启后端并部署配套前端。0008_system_config 新增 sys_config、sys_config_revision、sys_config_history 三张表。已有标准菜单的库会补齐配置菜单，新库通过初始化数据写入。路径冲突时需手动核对菜单，避免覆盖企业自定义入口。
-3. 使用管理员验证四个分组及普通角色的访问范围。使用旧代码回退前先备份配置和历史。在停止新服务后执行 `uv run --no-sync alembic downgrade 0007_admin_bio` 会删除三张表及符合迁移条件的配置菜单。恢复旧代码后按旧版本同步权限资源，核对角色授权。
-4. 后端按数据库名、分组和数据库版本号读取 Redis 缓存，旧键 300 秒过期。若恢复备份或重建同名库导致版本号复用，恢复流量前清理该库的 `tpl:settings:<数据库名>:*` 缓存或等待过期。
+首版结构已纳入 `0001_initial`。已有库按[开发库切换流程](deployment_and_upgrade.md#已有开发库)操作。回退时恢复配套代码和备份。备份配置、修订和历史记录。验证四个分组、普通角色权限以及 `/settings/parameters` 菜单。
+
+后端按数据库名、分组和数据库版本号读取 Redis 缓存，旧键 300 秒过期。若恢复备份或重建同名库导致版本号复用，恢复流量前清理该库的 `tpl:settings:<数据库名>:*` 缓存或等待过期。
 
 ## 后续扩展
 

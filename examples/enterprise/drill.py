@@ -17,7 +17,7 @@ from urllib.error import URLError
 from urllib.request import urlopen
 
 import pymysql
-from overlay import HERE, ROOT, backend, frontend
+from overlay import HERE, ROOT, backend, frontend, legacy_checkout
 
 sys.path.insert(0, str(ROOT / "backend"))
 from app.core.config import get_settings  # noqa: E402
@@ -228,8 +228,7 @@ def grants(db, *, expect_upgrade=False):
     return result
 
 
-def check_menu_upgrade(db):
-    template = ROOT / "backend"
+def check_menu_upgrade(db, template):
     run(template, "-m", "alembic", "upgrade", "0012_users")
     db.execute("""
         INSERT INTO admin_menu
@@ -278,7 +277,8 @@ def check_menu_upgrade(db):
 
 def drill(tmp):
     old, new = tmp / "old", tmp / "new"
-    backend(old, legacy=True)
+    bridge = legacy_checkout(tmp / "bridge")
+    backend(old, legacy=bridge)
     backend(new)
     files = tmp / "private"
     os.environ.update(
@@ -292,6 +292,22 @@ def drill(tmp):
         USER_JWT_SECRET_KEY=secrets.token_hex(32),
     )
     with database() as db:
+        template = ROOT / "backend"
+        run(template, "-m", "alembic", "upgrade", "head")
+        run(template, "-m", "alembic", "downgrade", "base")
+        assert rows(db, "SHOW TABLES") == (("alembic_version",),)
+        run(template, "-m", "alembic", "upgrade", "head")
+        run(template, "-m", "alembic", "check")
+    with database() as db:
+        run(old, "-m", "alembic", "upgrade", "0001_initial")
+        rejected = subprocess.run(
+            [sys.executable, "-m", "scripts.rebase_dev", "--apply"],
+            cwd=template,
+            capture_output=True,
+            text=True,
+        )
+        assert rejected.returncode != 0 and "数据库结构与当前模型不一致" in rejected.stderr
+        assert rows(db, "SELECT version_num FROM alembic_version") == (("0001_initial",),)
         run(old, "-m", "alembic", "upgrade", "0011_department")
         db.execute(
             "INSERT INTO user_account(mobile,status,registered_at,created_at,updated_at) "
@@ -302,7 +318,14 @@ def drill(tmp):
             "token_family,expires_at,created_at) "
             "SELECT id,'fixture','fixture',NOW()+INTERVAL 1 DAY,NOW() FROM user_account"
         )
-        check_menu_upgrade(db)
+        check_menu_upgrade(db, bridge)
+        run(bridge, "-m", "alembic", "upgrade", "head")
+        template = ROOT / "backend"
+        run(template, "-m", "scripts.rebase_dev")
+        assert rows(db, "SELECT version_num FROM alembic_version") == (("0014_developer",),)
+        run(template, "-m", "scripts.rebase_dev", "--apply")
+        assert rows(db, "SELECT version_num FROM alembic_version") == (("0001_initial",),)
+        run(template, "-m", "alembic", "check")
         run(new, "-m", "alembic", "upgrade", "head")
         assert rows(db, "SELECT revoked_at IS NOT NULL FROM user_refresh_token") == ((1,),)
         assert rows(
@@ -341,7 +364,12 @@ def drill(tmp):
         before = grants(db, expect_upgrade=True)
         backup = snapshot(db)
         shutil.copytree(files, tmp / "backup")
+        for migration in (bridge.parent / "examples/enterprise").glob("enterprise_*.py"):
+            shutil.copy(migration, bridge / "migrations/versions")
+        run(bridge, "-m", "alembic", "upgrade", "head")
+        assert grants(db) == before
         for _ in range(2):
+            run(new, "-m", "scripts.rebase_dev", "--apply")
             run(new, "-m", "alembic", "upgrade", "head")
             run(new, "-m", "scripts.sync_resources", "--check-only")
             assert grants(db) == before
