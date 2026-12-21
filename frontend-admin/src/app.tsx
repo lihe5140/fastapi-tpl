@@ -7,6 +7,7 @@ import relativeTime from 'dayjs/plugin/relativeTime';
 import React from 'react';
 import AdminAvatar from '@/components/AdminAvatar';
 import { menuIcons } from '@/components/menuIcons';
+import { dashboardPages } from '../config/dashboard';
 
 dayjs.extend(relativeTime);
 
@@ -117,7 +118,8 @@ export async function getInitialState(): Promise<{
   }
   const { pathname } = history.location;
   const isPublicPage =
-    pathname === loginPath || /^\/exception\/(403|404|500)\/?$/.test(pathname);
+    pathname.replace(/\/$/, '') === loginPath ||
+    /^\/exception\/(403|404|500)\/?$/.test(pathname);
 
   if (isPublicPage) {
     return {
@@ -154,7 +156,16 @@ export const layout: RunTimeLayoutConfig = ({
         return [];
       const menus = await getCurrentAdminMenus();
       return [
-        { name: '欢迎页', path: '/welcome', icon: menuIcons.home },
+        {
+          name: '仪表盘',
+          path: '/dashboard',
+          icon: menuIcons.dashboard,
+          children: dashboardPages.map(({ name, path, icon }) => ({
+            name,
+            path,
+            icon: menuIcons[icon],
+          })),
+        },
         ...menus.map(toRuntimeMenu),
       ];
     },
@@ -200,14 +211,15 @@ export const layout: RunTimeLayoutConfig = ({
         ),
       },
   onPageChange: () => {
+    const pathname = history.location.pathname.replace(/\/$/, '');
     if (
       initialState?.currentUser?.must_change_password &&
-      !['/account/password', loginPath].includes(history.location.pathname)
+      !['/account/password', loginPath].includes(pathname)
     ) {
       history.replace('/account/password');
       return;
     }
-    if (!initialState?.currentUser && history.location.pathname !== loginPath) {
+    if (!initialState?.currentUser && pathname !== loginPath) {
       history.replace(getLoginRedirect());
     }
   },

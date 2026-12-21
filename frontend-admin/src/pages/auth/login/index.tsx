@@ -6,8 +6,8 @@ import { createStyles } from 'antd-style';
 import React, { useState } from 'react';
 import { Footer } from '@/components';
 import { getCurrentAdmin, loginAdmin } from '@/services/backend';
-
 import { brand } from '../../../../config/brand';
+import { homePath } from '../../../../config/dashboard';
 
 const useStyles = createStyles(({ token }) => ({
   container: {
@@ -56,16 +56,21 @@ const useStyles = createStyles(({ token }) => ({
 function getSafeRedirect(): string {
   const redirect = new URLSearchParams(window.location.search).get('redirect');
   if (!redirect?.startsWith('/') || /^\/[\\/]/.test(redirect)) {
-    return '/welcome';
+    return homePath;
   }
 
   try {
     const parsed = new URL(redirect, window.location.origin);
+    if (
+      parsed.pathname.replace(/\/$/, '') === '/user/login' ||
+      parsed.pathname.startsWith('//')
+    )
+      return homePath;
     return parsed.origin === window.location.origin
       ? `${parsed.pathname}${parsed.search}${parsed.hash}`
-      : '/welcome';
+      : homePath;
   } catch {
-    return '/welcome';
+    return homePath;
   }
 }
 

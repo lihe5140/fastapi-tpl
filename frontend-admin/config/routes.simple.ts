@@ -1,3 +1,5 @@
+import { dashboardRoutes, homePath } from './dashboard';
+
 export default [
   {
     path: '/account/password',
@@ -14,12 +16,7 @@ export default [
       },
     ],
   },
-  {
-    path: '/welcome',
-    name: '欢迎',
-    icon: 'smile',
-    component: './dashboard/welcome',
-  },
+  ...dashboardRoutes,
   {
     path: '/admin',
     name: '管理页',
@@ -46,7 +43,7 @@ export default [
   { path: '/exception/500', layout: false, component: './exception/500' },
   {
     path: '/',
-    redirect: '/welcome',
+    redirect: homePath,
   },
   {
     component: './exception/404',

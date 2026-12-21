@@ -1,4 +1,5 @@
 import { Button, Card, Result } from 'antd';
+import { homePath } from '../../config/dashboard';
 
 const descriptions = {
   '403': '当前账号没有访问此页面的权限。如需访问，请联系管理员。',
@@ -30,9 +31,9 @@ export default function ExceptionResult({
           <Button
             key="home"
             type={onRetry ? 'default' : 'primary'}
-            href="/welcome"
+            href={homePath}
           >
-            返回欢迎页
+            返回工作台
           </Button>,
         ].filter(Boolean)}
       />

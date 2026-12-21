@@ -10,6 +10,7 @@ import type { MenuProps } from 'antd';
 import { Modal, Spin } from 'antd';
 import React, { startTransition } from 'react';
 import { logoutAdmin } from '@/services/backend';
+import { homePath } from '../../../config/dashboard';
 import HeaderDropdown from '../HeaderDropdown';
 
 type GlobalHeaderRightProps = {
@@ -43,7 +44,7 @@ const loginOut = async () => {
   }
   const { pathname } = window.location;
   const searchParams = new URLSearchParams({
-    redirect: '/welcome',
+    redirect: homePath,
   });
   if (pathname !== '/user/login') {
     history.replace({

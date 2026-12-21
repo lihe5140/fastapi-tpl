@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mockReplace = vi.fn();
 const mockHistory = {
   location: {
-    pathname: '/welcome',
+    pathname: '/dashboard/workplace',
     search: '',
     hash: '',
   },
@@ -52,7 +52,7 @@ describe('app getInitialState', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockHistory.location = {
-      pathname: '/welcome',
+      pathname: '/dashboard/workplace',
       search: '',
       hash: '',
     };
@@ -88,20 +88,24 @@ describe('app getInitialState', () => {
     expect(state.currentUser).toBeUndefined();
   });
 
-  it('should not fetch currentUser on login page', async () => {
-    const { getInitialState } = await import('./app');
-    mockHistory.location = {
-      pathname: '/user/login',
-      search: '',
-      hash: '',
-    };
+  it.each(['/user/login', '/user/login/'])(
+    'should not redirect or fetch currentUser on %s',
+    async (pathname) => {
+      const { getInitialState } = await import('./app');
+      mockHistory.location = {
+        pathname,
+        search: '',
+        hash: '',
+      };
 
-    const state = await getInitialState();
+      const state = await getInitialState();
 
-    expect(mockQueryCurrentUser).not.toHaveBeenCalled();
-    expect(state.currentUser).toBeUndefined();
-    expect(state.fetchUserInfo).toBeDefined();
-  });
+      expect(mockReplace).not.toHaveBeenCalled();
+      expect(mockQueryCurrentUser).not.toHaveBeenCalled();
+      expect(state.currentUser).toBeUndefined();
+      expect(state.fetchUserInfo).toBeDefined();
+    },
+  );
 
   it('should encode redirect path correctly on 401', async () => {
     const { getInitialState } = await import('./app');
@@ -141,5 +145,27 @@ describe('app getInitialState', () => {
 
     const user = await state.fetchUserInfo?.();
     expect(user).toEqual({ name: 'Fetched User', access: 'admin' });
+  });
+});
+
+describe('仪表盘路由', () => {
+  it('完整和精简布局都以工作台为首页，并兼容原欢迎页书签', async () => {
+    const { default: routes } = await import('../config/routes');
+    const { default: simple } = await import('../config/routes.simple');
+    for (const config of [routes, simple]) {
+      for (const path of ['/', '/dashboard', '/welcome']) {
+        expect(config.find((item) => item.path === path)).toMatchObject({
+          redirect: '/dashboard/workplace',
+        });
+      }
+      for (const name of ['workplace', 'analysis', 'monitor']) {
+        expect(
+          config.find((item) => item.path === `/dashboard/${name}`),
+        ).toMatchObject({
+          component: `./dashboard/${name}`,
+          access: 'canAdmin',
+        });
+      }
+    }
   });
 });

@@ -1,3 +1,5 @@
+import { dashboardRoutes, homePath } from './dashboard';
+
 export default [
   { path: '/account/profile', component: './auth/profile', access: 'canAdmin' },
   { path: '/account/password', component: './auth/password' },
@@ -27,11 +29,7 @@ export default [
     layout: false,
     component: './auth/login',
   },
-  {
-    path: '/welcome',
-    name: 'welcome',
-    component: './dashboard/welcome',
-  },
+  ...dashboardRoutes,
   {
     path: '/admin',
     name: 'admin',
@@ -88,7 +86,7 @@ export default [
   { path: '/exception/500', layout: false, component: './exception/500' },
   {
     path: '/',
-    redirect: '/welcome',
+    redirect: homePath,
   },
   {
     path: '/*',
