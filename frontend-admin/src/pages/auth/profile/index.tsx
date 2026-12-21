@@ -4,6 +4,7 @@ import { history, useLocation, useModel } from '@umijs/max';
 import { Button, Card, Divider, Menu, Result, Typography, theme } from 'antd';
 import { type CSSProperties, useEffect, useState } from 'react';
 import AdminPageContainer from '@/components/AdminPageContainer';
+import { FormSkeleton } from '@/components/Skeleton';
 import { backendError, getAdminModuleData } from '@/services/backend';
 import ChangePasswordForm from '../components/ChangePasswordForm';
 import AvatarUpload from './components/AvatarUpload';
@@ -103,10 +104,7 @@ export default function AdminProfile() {
             }
           />
         </Card>
-        <Card
-          className="profile-content"
-          loading={!profile && !error && !password}
-        >
+        <Card className="profile-content">
           {password ? (
             <ChangePasswordForm />
           ) : profile ? (
@@ -125,7 +123,9 @@ export default function AdminProfile() {
                 <Button onClick={() => setAttempt((n) => n + 1)}>重试</Button>
               }
             />
-          ) : null}
+          ) : (
+            <FormSkeleton />
+          )}
         </Card>
       </div>
     </AdminPageContainer>

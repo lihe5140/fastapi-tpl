@@ -15,6 +15,7 @@ import AdminTable, { type AdminRecord } from '@/components/AdminTable';
 import DepartmentTreeSelect, {
   type DepartmentOption,
 } from '@/components/DepartmentTreeSelect';
+import { useAsyncEditor } from '@/hooks/useAsyncEditor';
 import { usePermissions } from '@/hooks/usePermissions';
 import {
   adminRequest,
@@ -47,15 +48,14 @@ function branchKeys(rows: AdminRecord[]): number[] {
 export default function Departments() {
   const { can } = usePermissions();
   const action = useRef<ActionType | undefined>(undefined);
-  const [editor, setEditor] = useState<Editor>();
+  const { editor, open: startEditor, drawerProps } = useAsyncEditor<Editor>();
   const [members, setMembers] = useState<AdminRecord>();
   const [keys, setKeys] = useState<number[]>([]);
   const [expanded, setExpanded] = useState<React.Key[]>([]);
-  const [loading, setLoading] = useState(false);
+
   const allOpen = keys.every((key) => expanded.includes(key));
-  const open = async (record?: AdminRecord, parentId?: number) => {
-    setLoading(true);
-    try {
+  const open = (record?: AdminRecord, parentId?: number) => {
+    startEditor({ record, parentId, tree: [], leaders: [] }, async () => {
       // 搜索结果只保留命中分支，选择上级需要完整树。
       const [tree, leaders] = await Promise.all([
         getAdminModuleData<DepartmentOption[]>(endpoint),
@@ -63,12 +63,8 @@ export default function Departments() {
           '/api/v1/admin/department-leaders',
         ),
       ]);
-      setEditor({ record, parentId, tree, leaders });
-    } catch (e) {
-      message.error(backendError(e));
-    } finally {
-      setLoading(false);
-    }
+      return { record, parentId, tree, leaders };
+    });
   };
   const remove = async (row: AdminRecord) => {
     try {
@@ -107,20 +103,13 @@ export default function Departments() {
             key="add"
             size="small"
             type="link"
-            disabled={loading}
             onClick={() => open(undefined, Number(row.id))}
           >
             新增下级
           </Button>
         ),
         can('system.department.update') && (
-          <Button
-            key="edit"
-            size="small"
-            type="link"
-            disabled={loading}
-            onClick={() => open(row)}
-          >
+          <Button key="edit" size="small" type="link" onClick={() => open(row)}>
             编辑
           </Button>
         ),
@@ -177,12 +166,7 @@ export default function Departments() {
           {keys.length && allOpen ? '收起全部' : '展开全部'}
         </Button>,
         can('system.department.create') && (
-          <Button
-            key="create"
-            type="primary"
-            loading={loading}
-            onClick={() => open()}
-          >
+          <Button key="create" type="primary" onClick={() => open()}>
             新增部门
           </Button>
         ),
@@ -192,11 +176,10 @@ export default function Departments() {
       {editor && (
         <AdminEditorDrawer
           compact
-          open
           title={
             record ? '编辑部门' : editor.parentId ? '新增下级部门' : '新增部门'
           }
-          onClose={() => setEditor(undefined)}
+          {...drawerProps}
           initialValues={{
             parent_id: editor.parentId,
             status: 'active',

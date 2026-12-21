@@ -1,6 +1,7 @@
 import { ProTable, type ProTableProps } from '@ant-design/pro-components';
-import { message } from 'antd';
+import { Alert, Button, message } from 'antd';
 import { useState, useSyncExternalStore } from 'react';
+import { TableSkeleton } from '@/components/Skeleton';
 import { backendError, getAdminModuleData } from '@/services/backend';
 import { getPageErrorStatus } from '@/utils/pageError';
 import AdminPageContainer from './AdminPageContainer';
@@ -52,6 +53,8 @@ export default function AdminTable({
   children,
   ...tableProps
 }: AdminTableProps) {
+  const [loadError, setLoadError] = useState<string>();
+  const [initial, setInitial] = useState(true);
   const [pageError, setPageError] =
     useState<ReturnType<typeof getPageErrorStatus>>();
   const compactSearch = useSyncExternalStore(
@@ -60,14 +63,28 @@ export default function AdminTable({
     () => false,
   );
 
+  const retry = () => {
+    setInitial(true);
+    setPageError(undefined);
+    setLoadError(undefined);
+  };
+  if (loadError) {
+    return (
+      <AdminPageContainer title={false}>
+        <Alert
+          type="error"
+          title={loadError}
+          action={<Button onClick={retry}>重试</Button>}
+        />
+      </AdminPageContainer>
+    );
+  }
   if (pageError) {
     return (
       <AdminPageContainer title={false}>
         <ExceptionResult
           status={pageError}
-          onRetry={
-            pageError === '500' ? () => setPageError(undefined) : undefined
-          }
+          onRetry={pageError === '500' ? retry : undefined}
         />
       </AdminPageContainer>
     );
@@ -130,6 +147,7 @@ export default function AdminTable({
         } catch (error) {
           const status = getPageErrorStatus(error);
           if (status) setPageError(status);
+          else if (initial) setLoadError(backendError(error));
           else message.error(backendError(error));
           return { data: [], success: false, total: 0 };
         }
@@ -139,6 +157,16 @@ export default function AdminTable({
       bordered={false}
       scroll={{ x: 'max-content', y: '100%' }}
       {...tableProps}
+      loading={initial ? false : tableProps.loading}
+      locale={
+        initial
+          ? { ...tableProps.locale, emptyText: <TableSkeleton /> }
+          : tableProps.locale
+      }
+      onLoad={(data) => {
+        setInitial(false);
+        tableProps.onLoad?.(data);
+      }}
     />
   );
   return (

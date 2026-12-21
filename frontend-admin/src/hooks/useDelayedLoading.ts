@@ -1,0 +1,14 @@
+import { useEffect, useState } from 'react';
+
+export function useDelayedLoading(loading: boolean, delay = 200) {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    if (!loading) {
+      setVisible(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setVisible(true), delay);
+    return () => window.clearTimeout(timer);
+  }, [loading, delay]);
+  return loading && visible;
+}

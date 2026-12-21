@@ -8,13 +8,13 @@ import {
   message,
   Popconfirm,
   Space,
-  Spin,
   Table,
   Tag,
 } from 'antd';
 import { useEffect, useState } from 'react';
 import AdminPageContainer from '@/components/AdminPageContainer';
 import { OptionTag, refreshDictionary } from '@/components/Dictionary';
+import { TableSkeleton, TreeSkeleton } from '@/components/Skeleton';
 import { usePermissions } from '@/hooks/usePermissions';
 import {
   adminRequest,
@@ -111,7 +111,7 @@ export default function Dictionaries() {
           />
           <div className="dict-list">
             {!filtered ? (
-              <Spin />
+              <TreeSkeleton />
             ) : filtered.length === 0 ? (
               <Empty
                 image={Empty.PRESENTED_IMAGE_SIMPLE}
@@ -143,8 +143,8 @@ export default function Dictionaries() {
               title={failure}
               action={<Button onClick={reload}>重试</Button>}
             />
-          ) : !groups ? (
-            <Spin />
+          ) : !groups || (group && !entries) ? (
+            <TableSkeleton />
           ) : !group ? (
             <Empty
               description={query ? '请调整搜索条件' : '请先新增字典类型'}
@@ -191,7 +191,6 @@ export default function Dictionaries() {
               <Table<Item>
                 rowKey="id"
                 key={group.id}
-                loading={!entries}
                 dataSource={entries?.rows}
                 size="middle"
                 scroll={{ x: 690 }}

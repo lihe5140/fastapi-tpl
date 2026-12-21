@@ -5,6 +5,7 @@ import {
 } from '@ant-design/pro-components';
 import { useLocation, useModel } from '@umijs/max';
 import { Button } from 'antd';
+import { clsx } from 'clsx';
 import { useContext } from 'react';
 import {
   isLayoutLocaleEnabled,
@@ -26,16 +27,23 @@ export default function AdminPageContainer(props: PageContainerProps) {
   const breadcrumb = items
     ? { items: items.length >= 2 ? items : undefined }
     : defaultBreadcrumb;
+  const pageProps = {
+    breadcrumb,
+    ...props,
+    className: clsx(
+      props.className,
+      props.title === false && 'admin-breadcrumb-page',
+    ),
+  };
   const settings = initialState?.settings;
   const user = initialState?.currentUser;
   if (!usesBreadcrumbActions(settings) || !user) {
-    return <PageContainer breadcrumb={breadcrumb} {...props} />;
+    return <PageContainer {...pageProps} />;
   }
 
   return (
     <PageContainer
-      breadcrumb={breadcrumb}
-      {...props}
+      {...pageProps}
       breadcrumbRender={(_, breadcrumb) => (
         <div className="admin-breadcrumb-row">
           <div className="admin-breadcrumb-trail">{breadcrumb}</div>

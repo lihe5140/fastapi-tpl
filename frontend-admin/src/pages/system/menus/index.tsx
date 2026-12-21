@@ -71,9 +71,9 @@ export default function AdminMenus() {
     record?: AdminRecord;
     parentId?: AdminRecord['id'];
   }>();
-  const [menuRecords, setMenuRecords] = useState<AdminRecord[]>([]);
+  const [menuRecords, setMenuRecords] = useState<AdminRecord[]>();
 
-  const all = flattenMenus(menuRecords);
+  const all = flattenMenus(menuRecords ?? []);
   const expandableIds = all
     .filter((r) => r.children?.length)
     .map((r) => String(r.id));
@@ -201,6 +201,7 @@ export default function AdminMenus() {
       ]}
     >
       <AdminEditorDrawer
+        loading={!menuRecords}
         width={800}
         compact
         confirmText="确认"
@@ -221,7 +222,7 @@ export default function AdminMenus() {
       >
         <MenuFields
           record={editor?.record}
-          records={menuRecords}
+          records={menuRecords ?? []}
           codes={codes}
         />
       </AdminEditorDrawer>

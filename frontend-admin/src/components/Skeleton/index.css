@@ -1,0 +1,26 @@
+.admin-page-placeholder {
+  padding: 24px 16px;
+}
+
+.admin-placeholder .ant-skeleton-paragraph {
+  margin-block: 0;
+}
+
+.placeholder-table > div {
+  display: flex;
+  padding: 12px 8px;
+}
+
+.placeholder-table .ant-skeleton-paragraph > li + li {
+  margin-block-start: 30px;
+}
+
+.placeholder-tree .ant-skeleton-paragraph > li:nth-child(3n + 2),
+.placeholder-tree .ant-skeleton-paragraph > li:nth-child(3n + 3) {
+  margin-inline-start: 20px;
+}
+
+.placeholder-form > div > .ant-skeleton .ant-skeleton-paragraph > li {
+  height: 32px;
+  margin-block-end: 24px;
+}

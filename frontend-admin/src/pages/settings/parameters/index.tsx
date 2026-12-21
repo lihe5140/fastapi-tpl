@@ -20,12 +20,12 @@ import {
   message,
   Popconfirm,
   Space,
-  Spin,
   Tag,
   Typography,
 } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import AdminPageContainer from '@/components/AdminPageContainer';
+import { FormSkeleton, TreeSkeleton } from '@/components/Skeleton';
 import { usePermissions } from '@/hooks/usePermissions';
 import {
   adminRequest,
@@ -164,6 +164,7 @@ export default function Parameters() {
     <AdminPageContainer className="config-page" title={false}>
       <div className="config-layout">
         <Card className="config-sidebar">
+          {!groups && !error && <TreeSkeleton />}
           <Menu
             mode="inline"
             selectedKeys={[selected]}
@@ -187,7 +188,7 @@ export default function Parameters() {
           ) : groups?.length === 0 ? (
             <Empty description="暂无可查看的配置" />
           ) : !group ? (
-            <Spin />
+            <FormSkeleton />
           ) : (
             <>
               <header className="config-heading">

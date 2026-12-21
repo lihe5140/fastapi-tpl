@@ -25,6 +25,13 @@ Apply this skill when working on active pages, navigation, forms, tables, or fro
 4. Confirm destructive actions. Do not hide backend permission failures or pretend an operation succeeded when the API rejects it.
 5. Use one role selector in the account Drawer. Save role metadata and `permissions: [{menu_code, actions}]` together in the role Drawer. Honor disabled actions and their `requires` dependencies. Use effective codes from `/auth/me` for buttons and keep role editing independent of developer tools.
 
+## Loading states
+
+- Use the shared placeholders in `src/components/Skeleton` only while initial data is pending. They delay animation by 200 ms. Keep the shell, breadcrumb, toolbar and loaded content visible. Avoid additional timers, duplicate spinners and artificial delays.
+- Use `AdminTable` for initial table skeletons and built-in loading on subsequent queries. Keep empty results, failed requests and denied access distinct.
+- For asynchronous editors, call `const { editor, open, drawerProps } = useAsyncEditor<Editor>()` at the top of the component and `open(seed, load)` in the event handler. Spread `drawerProps` on `AdminEditorDrawer`. Loaders return complete editor data. The drawer remains dismissible while loading and offers retry on failure. Synchronous forms can render immediately.
+- Verify quick and delayed requests, retry, closing and reopening before a previous response, and refresh with existing rows. See [loading conventions](../../../docs/development_standards.md#管理端加载反馈).
+
 ## Route changes
 
 - Use `config/routes/paths.ts` for shared authentication and home paths. Keep login, forced password changes, exceptions and redirects explicit. Preserve the final wildcard fallback and reuse shared declarations in the simple layout.

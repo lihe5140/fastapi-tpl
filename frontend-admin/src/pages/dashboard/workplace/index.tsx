@@ -30,6 +30,7 @@ import { useContext } from 'react';
 import AdminAvatar from '@/components/AdminAvatar';
 import AdminPageContainer from '@/components/AdminPageContainer';
 import { menuIcons } from '@/components/menuIcons';
+import { CardSkeleton } from '@/components/Skeleton';
 import { getAdminModuleData } from '@/services/backend';
 
 type Operation = {
@@ -65,12 +66,10 @@ function Activities({ accountId }: { accountId: number }) {
     gcTime: 0,
   });
   return (
-    <Card
-      title="最新动态"
-      loading={logs.isLoading}
-      extra={<Link to="/logs/operation">查看全部</Link>}
-    >
-      {logs.isError ? (
+    <Card title="最新动态" extra={<Link to="/logs/operation">查看全部</Link>}>
+      {logs.isLoading ? (
+        <CardSkeleton />
+      ) : logs.isError ? (
         <Button onClick={() => logs.refetch()}>加载失败，点击重试</Button>
       ) : logs.data?.items.length ? (
         <Timeline

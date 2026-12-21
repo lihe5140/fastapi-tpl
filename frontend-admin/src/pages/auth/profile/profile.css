@@ -6,11 +6,6 @@
   flex-direction: column;
   flex: 1 0 auto;
 }
-.profile-page
-  .ant-pro-page-container-warp-page-header
-  .ant-page-header-breadcrumb {
-  padding-block-start: 0;
-}
 .profile-side .ant-menu .ant-menu-item-selected {
   color: var(--profile-selected-text);
   background-color: var(--profile-primary);
@@ -21,10 +16,7 @@
   line-height: 48px;
 }
 .profile-page .ant-pro-page-container-children-container {
-  padding: 0 16px 16px;
-}
-.profile-page.ant-pro-page-container .ant-pro-page-container-warp-page-header {
-  padding: 12px 16px;
+  padding-block-end: 16px;
 }
 .profile-layout {
   display: grid;

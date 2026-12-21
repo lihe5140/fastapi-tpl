@@ -1,5 +1,14 @@
-import { Alert, Drawer, Empty, Pagination, Spin, Tag, Typography } from 'antd';
+import {
+  Alert,
+  Button,
+  Drawer,
+  Empty,
+  Pagination,
+  Tag,
+  Typography,
+} from 'antd';
 import { useEffect, useState } from 'react';
+import { CardSkeleton } from '@/components/Skeleton';
 import { backendError, getAdminModuleData } from '@/services/backend';
 import { type Change, type Detail, endpoint, type Values } from '../types';
 
@@ -16,6 +25,7 @@ export default function History({
   group: Detail;
   close: () => void;
 }) {
+  const [attempt, setAttempt] = useState(0);
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<{ items: Change[]; total: number }>();
   const [error, setError] = useState<string>();
@@ -36,7 +46,7 @@ export default function History({
     return () => {
       active = false;
     };
-  }, [group.code, page]);
+  }, [group.code, page, attempt]);
   return (
     <Drawer
       open
@@ -45,9 +55,15 @@ export default function History({
       size="min(560px,100vw)"
     >
       {error ? (
-        <Alert type="error" title={error} />
+        <Alert
+          type="error"
+          title={error}
+          action={
+            <Button onClick={() => setAttempt((n) => n + 1)}>重试</Button>
+          }
+        />
       ) : !result ? (
-        <Spin />
+        <CardSkeleton />
       ) : !result.total ? (
         <Empty description="暂无配置变更" />
       ) : (

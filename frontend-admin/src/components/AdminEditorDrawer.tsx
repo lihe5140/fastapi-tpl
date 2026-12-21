@@ -1,10 +1,15 @@
 import './AdminEditorDrawer.css';
-import { Button, Drawer, Form, message, Space } from 'antd';
+import { Alert, Button, Drawer, Form, message, Space } from 'antd';
 import { type ReactNode, useId, useState } from 'react';
 import { backendError } from '@/services/backend';
+import { FormSkeleton } from './Skeleton';
 
 type AdminEditorDrawerProps = {
   open: boolean;
+  loading?: boolean;
+  error?: string;
+  onRetry?: () => void;
+  loadingContent?: ReactNode;
   title: string;
   width?: number;
   compact?: boolean;
@@ -18,6 +23,10 @@ type AdminEditorDrawerProps = {
 
 export default function AdminEditorDrawer({
   open,
+  loading,
+  error,
+  onRetry,
+  loadingContent,
   title,
   width = 560,
   compact = false,
@@ -63,36 +72,47 @@ export default function AdminEditorDrawer({
             htmlType="submit"
             form={formId}
             loading={saving}
+            disabled={loading || !!error}
           >
             {confirmText}
           </Button>
         </Space>
       }
     >
-      <Form
-        key={formKey}
-        id={formId}
-        layout={compact ? 'horizontal' : 'vertical'}
-        colon={compact ? false : undefined}
-        variant={compact ? 'outlined' : undefined}
-        wrapperCol={compact ? { flex: 1 } : undefined}
-        className={compact ? 'compact-editor-form' : undefined}
-        initialValues={initialValues}
-        onFinish={async (values: Record<string, unknown>) => {
-          if (saving) return;
-          setSaving(true);
-          try {
-            await onSave(values);
-            onClose();
-          } catch (error) {
-            message.error(backendError(error));
-          } finally {
-            setSaving(false);
-          }
-        }}
-      >
-        {children}
-      </Form>
+      {error ? (
+        <Alert
+          type="error"
+          title={error}
+          action={onRetry && <Button onClick={onRetry}>重试</Button>}
+        />
+      ) : loading ? (
+        (loadingContent ?? <FormSkeleton />)
+      ) : (
+        <Form
+          key={formKey}
+          id={formId}
+          layout={compact ? 'horizontal' : 'vertical'}
+          colon={compact ? false : undefined}
+          variant={compact ? 'outlined' : undefined}
+          wrapperCol={compact ? { flex: 1 } : undefined}
+          className={compact ? 'compact-editor-form' : undefined}
+          initialValues={initialValues}
+          onFinish={async (values: Record<string, unknown>) => {
+            if (saving) return;
+            setSaving(true);
+            try {
+              await onSave(values);
+              onClose();
+            } catch (error) {
+              message.error(backendError(error));
+            } finally {
+              setSaving(false);
+            }
+          }}
+        >
+          {children}
+        </Form>
+      )}
     </Drawer>
   );
 }

@@ -1,8 +1,10 @@
 import type { ActionType, ProColumns } from '@ant-design/pro-components';
 import { Button, Form, Input, message, Popconfirm, Radio } from 'antd';
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import AdminEditorDrawer from '@/components/AdminEditorDrawer';
 import AdminTable, { type AdminRecord } from '@/components/AdminTable';
+import { FormSkeleton } from '@/components/Skeleton';
+import { useAsyncEditor } from '@/hooks/useAsyncEditor';
 import { usePermissions } from '@/hooks/usePermissions';
 import {
   adminRequest,
@@ -46,32 +48,30 @@ const columns: ProColumns<AdminRecord>[] = [
 export default function AdminRoles() {
   const actionRef = useRef<ActionType | undefined>(undefined);
   const { can } = usePermissions();
-  const [editor, setEditor] = useState<{
+  const {
+    editor,
+    open: startEditor,
+    drawerProps,
+  } = useAsyncEditor<{
     record?: AdminRecord;
     tree?: PermissionNode[];
   }>();
-  const [opening, setOpening] = useState(false);
-  const openEditor = async (record?: AdminRecord) => {
-    if (opening) return;
-    setOpening(true);
-    try {
-      const grant = can('system.role.grant') && record?.code !== 'super_admin';
-      const [detail, tree] = await Promise.all([
-        record && grant
-          ? getAdminModuleData<AdminRecord>(`${endpoint}/${record.id}`)
-          : record,
-        grant
-          ? getAdminModuleData<PermissionNode[]>(
-              '/api/v1/admin/role-permission-tree',
-            )
-          : undefined,
-      ]);
-      setEditor({ record: detail, tree });
-    } catch (error) {
-      message.error(backendError(error));
-    } finally {
-      setOpening(false);
+  const openEditor = (record?: AdminRecord) => {
+    if (!can('system.role.grant') || record?.code === 'super_admin') {
+      startEditor({ record });
+      return;
     }
+    startEditor({ record }, async () => {
+      const [detail, tree] = await Promise.all([
+        record
+          ? getAdminModuleData<AdminRecord>(`${endpoint}/${record.id}`)
+          : undefined,
+        getAdminModuleData<PermissionNode[]>(
+          '/api/v1/admin/role-permission-tree',
+        ),
+      ]);
+      return { record: detail, tree };
+    });
   };
   const saveEditor = async (values: Record<string, unknown>) => {
     const record = editor?.record;
@@ -115,8 +115,7 @@ export default function AdminRoles() {
             key="edit"
             type="link"
             size="small"
-            disabled={opening}
-            onClick={() => void openEditor(record)}
+            onClick={() => openEditor(record)}
           >
             编辑
           </Button>
@@ -159,12 +158,7 @@ export default function AdminRoles() {
       columns={[...columns, actionColumn]}
       toolBarRender={() => [
         can('system.role.create') && (
-          <Button
-            key="create"
-            type="primary"
-            disabled={opening}
-            onClick={() => void openEditor()}
-          >
+          <Button key="create" type="primary" onClick={() => openEditor()}>
             新建角色
           </Button>
         ),
@@ -172,13 +166,13 @@ export default function AdminRoles() {
     >
       <AdminEditorDrawer
         formKey={String(editor?.record?.id ?? 'new')}
-        open={Boolean(editor)}
         title={editor?.record ? '编辑' : '新增'}
         width={518}
+        loadingContent={<FormSkeleton rows={3} tree />}
         compact
         confirmText="确认"
         initialValues={{ status: 'active', ...editor?.record }}
-        onClose={() => setEditor(undefined)}
+        {...drawerProps}
         onSave={saveEditor}
       >
         <Form.Item

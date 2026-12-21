@@ -4,6 +4,7 @@ import {
   type DepartmentOption,
   departmentNodes,
 } from '@/components/DepartmentTreeSelect';
+import { TreeSkeleton } from '@/components/Skeleton';
 import './DepartmentFilter.css';
 
 type Node = { key: number; title: string; children: Node[] };
@@ -32,7 +33,7 @@ export default function DepartmentFilter({
   value,
   onChange,
 }: {
-  rows: DepartmentOption[];
+  rows?: DepartmentOption[];
   value?: number;
   onChange: (id?: number) => void;
 }) {
@@ -40,7 +41,7 @@ export default function DepartmentFilter({
   const [expanded, setExpanded] = useState<Key[]>();
   const options = [
     { value: 0, title: '未分配' },
-    ...departmentNodes(rows, true),
+    ...departmentNodes(rows ?? [], true),
   ];
   const keyword = search.trim().toLowerCase();
   const nodes = filterNodes(options, keyword);
@@ -57,28 +58,36 @@ export default function DepartmentFilter({
           }}
         />
         <div className="account-departments-tree">
-          <Tree
-            blockNode
-            treeData={[{ key: -1, title: '全部部门', children: [] }, ...nodes]}
-            selectedKeys={[value ?? -1]}
-            expandedKeys={expanded ?? branches(nodes)}
-            onExpand={(keys) => setExpanded(keys)}
-            onSelect={([key]) => {
-              if (typeof key === 'number' && key >= 0) onChange(key);
-              else {
-                setSearch('');
-                setExpanded(undefined);
-                onChange(undefined);
-              }
-            }}
-          />
-          {keyword && !nodes.length && (
+          {!rows ? (
+            <TreeSkeleton />
+          ) : (
+            <Tree
+              blockNode
+              treeData={[
+                { key: -1, title: '全部部门', children: [] },
+                ...nodes,
+              ]}
+              selectedKeys={[value ?? -1]}
+              expandedKeys={expanded ?? branches(nodes)}
+              onExpand={(keys) => setExpanded(keys)}
+              onSelect={([key]) => {
+                if (typeof key === 'number' && key >= 0) onChange(key);
+                else {
+                  setSearch('');
+                  setExpanded(undefined);
+                  onChange(undefined);
+                }
+              }}
+            />
+          )}
+          {rows && keyword && !nodes.length && (
             <div className="account-departments-empty">未找到匹配部门</div>
           )}
         </div>
       </Card>
       <TreeSelect<number>
         className="account-departments-select"
+        disabled={!rows}
         treeData={options}
         value={value}
         allowClear

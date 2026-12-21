@@ -20,6 +20,7 @@ import AdminTable, { type AdminRecord } from '@/components/AdminTable';
 import DepartmentTreeSelect, {
   type DepartmentOption,
 } from '@/components/DepartmentTreeSelect';
+import { useAsyncEditor } from '@/hooks/useAsyncEditor';
 import { usePermissions } from '@/hooks/usePermissions';
 import {
   adminRequest,
@@ -71,7 +72,11 @@ const columns: ProColumns<AdminRecord>[] = [
 export default function AdminAccounts() {
   const actionRef = useRef<ActionType | undefined>(undefined);
   const { can, accountId } = usePermissions();
-  const [editor, setEditor] = useState<{
+  const {
+    editor,
+    open: startEditor,
+    drawerProps,
+  } = useAsyncEditor<{
     record?: AdminRecord;
     options: Option[];
     departments: DepartmentOption[];
@@ -80,7 +85,7 @@ export default function AdminAccounts() {
   const self = record?.id === accountId;
   const assign = can('system.role.options');
   const assignDepartment = can('system.department.assign');
-  const [departments, setDepartments] = useState<DepartmentOption[]>([]);
+  const [departments, setDepartments] = useState<DepartmentOption[]>();
   const [departmentId, setDepartmentId] = useState<number>();
   const departmentColumns: ProColumns<AdminRecord>[] = [
     {
@@ -100,8 +105,8 @@ export default function AdminAccounts() {
       renderText: (value) => value || '未分配',
     },
   ];
-  const openEditor = async (record?: AdminRecord) => {
-    try {
+  const openEditor = (record?: AdminRecord) => {
+    startEditor({ record, options: [], departments: [] }, async () => {
       const [options, choices] = await Promise.all([
         assign
           ? getAdminModuleData<Option[]>('/api/v1/admin/role-options')
@@ -112,10 +117,8 @@ export default function AdminAccounts() {
             )
           : [],
       ]);
-      setEditor({ record, options, departments: choices });
-    } catch (error) {
-      message.error(backendError(error));
-    }
+      return { record, options, departments: choices };
+    });
   };
   const saveEditor = async (values: Record<string, unknown>) => {
     const status = values.enabled ? 'active' : 'disabled';
@@ -224,7 +227,7 @@ export default function AdminAccounts() {
             key="edit"
             type="link"
             size="small"
-            onClick={() => void openEditor(record)}
+            onClick={() => openEditor(record)}
           >
             编辑
           </Button>
@@ -314,18 +317,17 @@ export default function AdminAccounts() {
       ]}
       toolBarRender={() => [
         can('system.account.create') && assign && (
-          <Button key="create" type="primary" onClick={() => void openEditor()}>
+          <Button key="create" type="primary" onClick={() => openEditor()}>
             新建账号
           </Button>
         ),
       ]}
     >
       <AdminEditorDrawer
-        open={!!editor}
         formKey={String(record?.id ?? 'new')}
         initialValues={{ ...record, enabled: record?.status !== 'disabled' }}
         title={record ? '编辑管理员账号' : '新建管理员账号'}
-        onClose={() => setEditor(undefined)}
+        {...drawerProps}
         onSave={saveEditor}
       >
         <Form.Item

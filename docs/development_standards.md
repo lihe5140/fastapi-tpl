@@ -171,6 +171,13 @@ uv run --no-sync python -m scripts.check_contract --compare "$baseline_dir/basel
 
 优先复用 AdminTable、AdminEditorDrawer 和通用异常页。搜索默认折叠，筛选变化回第一页，支持加载、空态、失败重试和窄屏。新增与编辑用 Drawer，敏感或破坏性动作二次确认。界面根据有效权限控制按钮，后端独立校验每次请求。测试直接打开深链接、浏览器刷新、无权限和令牌失效。
 
+### 管理端加载反馈
+
+- [公共骨架屏](../frontend-admin/src/components/Skeleton/index.tsx)提供 PageSkeleton、CardSkeleton、TableSkeleton、FormSkeleton 和 TreeSkeleton。只在数据尚未就绪时挂载，默认等待 200ms 再显示动画，拿到结果立即卸载。保持已就绪的菜单、面包屑和其他卡片可用。
+- 列表优先使用 [AdminTable](../frontend-admin/src/components/AdminTable.tsx)。首次请求在表体显示 8 行占位，保留筛选区和表头。查询、分页、刷新期间保留已有数据及表格加载提示。树形表格沿用同一规则。空结果显示空态，失败显示错误和重试操作，权限不足沿用 403 页面。
+- 异步编辑使用 [useAsyncEditor](../frontend-admin/src/hooks/useAsyncEditor.ts) 和 [AdminEditorDrawer](../frontend-admin/src/components/AdminEditorDrawer.tsx)。调用 `open(初始值, 异步加载函数)`，把 `drawerProps` 传给抽屉。抽屉立即打开，默认显示 5 个字段占位。准备完成前允许取消、禁用提交，失败原地重试。同步表单直接渲染，保存仅使用按钮加载状态。
+- 验收覆盖快速响应、慢响应、空数据、失败重试和关闭重开。验证旧请求无法覆盖新表单，窄屏下占位不撑宽页面，列表刷新不重复出现整页骨架。分析页与监控页目前使用本地数据，接入真实接口后按卡片独立处理。
+
 ### 配置和基础服务
 
 部署凭据和固定连接参数来自外部环境。可变业务参数通过共享配置注册表定义类型、默认值、锁定规则和公开范围，写入校验 revision 并记录差异。配置读取使用数据库版本和 Redis 缓存，限流按相关请求读取，测试跨实例修改与恢复默认。文件处理复用共享服务、内容校验、所有者类型及引用保护，存储驱动放在 infrastructure。参考[系统配置](system_config.md)、[文件管理](file_management.md)和[数据字典](data_dictionary.md)。
