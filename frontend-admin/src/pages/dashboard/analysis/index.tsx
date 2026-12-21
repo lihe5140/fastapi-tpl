@@ -15,7 +15,7 @@ import dayjs from 'dayjs';
 import { useState } from 'react';
 import AdminPageContainer from '@/components/AdminPageContainer';
 import { formatNumber } from '@/utils/format';
-import ChartFrame from '../ChartFrame';
+import ChartFrame from '../components/ChartFrame';
 
 const categories = [
   '家用电器',
@@ -113,12 +113,10 @@ export default function Analysis() {
                         <ChartFrame>
                           <Column
                             height={62}
-                            data={daily
-                              .slice(-14)
-                              .map((v, i) => ({
-                                day: String(i + 1),
-                                count: v,
-                              }))}
+                            data={daily.slice(-14).map((v, i) => ({
+                              day: String(i + 1),
+                              count: v,
+                            }))}
                             xField="day"
                             yField="count"
                             axis={false}

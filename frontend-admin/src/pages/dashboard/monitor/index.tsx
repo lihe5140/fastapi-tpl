@@ -13,7 +13,7 @@ import {
 import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
 import AdminPageContainer from '@/components/AdminPageContainer';
-import ChartFrame from '../ChartFrame';
+import ChartFrame from '../components/ChartFrame';
 
 function sample(time: number) {
   const t = time / 3000;

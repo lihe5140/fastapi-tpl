@@ -1,5 +1,7 @@
 import { LockOutlined, UserOutlined } from '@ant-design/icons';
 import { LoginForm, ProFormText } from '@ant-design/pro-components';
+import { homePath, loginPath, passwordPath } from '@root/config/routes/paths';
+import { canonicalPath } from '@root/config/routes/redirects';
 import { SelectLang, useModel } from '@umijs/max';
 import { Alert } from 'antd';
 import { createStyles } from 'antd-style';
@@ -7,7 +9,6 @@ import React, { useState } from 'react';
 import { Footer } from '@/components';
 import { getCurrentAdmin, loginAdmin } from '@/services/backend';
 import { brand } from '../../../../config/brand';
-import { homePath } from '../../../../config/dashboard';
 
 const useStyles = createStyles(({ token }) => ({
   container: {
@@ -62,7 +63,7 @@ function getSafeRedirect(): string {
   try {
     const parsed = new URL(redirect, window.location.origin);
     if (
-      parsed.pathname.replace(/\/$/, '') === '/user/login' ||
+      canonicalPath(parsed.pathname) === loginPath ||
       parsed.pathname.startsWith('//')
     )
       return homePath;
@@ -86,9 +87,7 @@ const LoginPage: React.FC = () => {
       await loginAdmin(values.username, values.password);
       const currentUser = await getCurrentAdmin();
       window.location.replace(
-        currentUser.must_change_password
-          ? '/account/password'
-          : getSafeRedirect(),
+        currentUser.must_change_password ? passwordPath : getSafeRedirect(),
       );
       return true;
     } catch (loginError) {

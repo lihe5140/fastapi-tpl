@@ -1,6 +1,6 @@
 import { brand } from '@root/config/brand';
 import { Form, Input, InputNumber, Radio, Select, Switch, Tag } from 'antd';
-import type { Detail, Field } from './types';
+import type { Detail, Field } from '../types';
 
 function control(name: string, field: Field, disabled: boolean) {
   if (field.widget === 'password')

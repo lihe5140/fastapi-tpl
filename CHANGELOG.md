@@ -2,6 +2,10 @@
 
 ## 0.2.1（待发布）
 
+- [开发工具独立为顶级模块](docs/deployment_and_upgrade.md#0014_developer-独立开发工具)。页面迁至 `/developer/resources` 和 `/developer/policies`，保留旧链接、菜单编码及授权。
+
+- 管理端路由按页面目录拆分，认证、系统管理及审计日志迁移至 `/auth`、`/system`、`/logs`，保留旧链接。已有安装请执行 [0013 菜单路径迁移](docs/deployment_and_upgrade.md#0013_menu_paths-前端路由调整)。企业扩展入口移至 `config/routes/business.ts`，恢复演练支持包含部门数据的生成列。
+
 - 本地上传默认目录调整为 `backend/static/upload`。已有部署请[保留旧路径或迁移文件](docs/file_management.md)。Swagger UI 和 ReDoc 改用 `backend/static/swagger` 内的本地资源。
 
 - 增加[契约基线、静态检查、企业设备台账示例和跨版本恢复演练](docs/stage_checks.md)。默认模板无新增表、菜单或授权。

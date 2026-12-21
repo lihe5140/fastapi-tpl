@@ -1,9 +1,19 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { playwright } from '@vitest/browser-playwright';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   define: {
+    __PAGE_FILES__: JSON.stringify(
+      readdirSync(join(__dirname, 'src/pages'), { recursive: true }).map(
+        (file) => file.replaceAll('\\', '/'),
+      ),
+    ),
+    __MENU_SEED__: readFileSync(
+      join(__dirname, '../backend/scripts/data/menus.json'),
+      'utf8',
+    ),
     'process.env.UMI_APP_BACKEND_API_BASE_URL': JSON.stringify(''),
   },
   plugins: [

@@ -1,5 +1,8 @@
 import type { Settings as LayoutSettings } from '@ant-design/pro-components';
 import { SettingDrawer } from '@ant-design/pro-components';
+import { dashboardPages } from '@root/config/routes/dashboard';
+import { loginPath, passwordPath } from '@root/config/routes/paths';
+import { canonicalPath } from '@root/config/routes/redirects';
 import type { RequestConfig, RunTimeLayoutConfig } from '@umijs/max';
 import { history, Link } from '@umijs/max';
 import dayjs from 'dayjs';
@@ -7,7 +10,6 @@ import relativeTime from 'dayjs/plugin/relativeTime';
 import React from 'react';
 import AdminAvatar from '@/components/AdminAvatar';
 import { menuIcons } from '@/components/menuIcons';
-import { dashboardPages } from '../config/dashboard';
 
 dayjs.extend(relativeTime);
 
@@ -35,7 +37,6 @@ import defaultSettings from '../config/defaultSettings';
 import { errorConfig } from './requestErrorConfig';
 
 const isDev = process.env.NODE_ENV === 'development';
-const loginPath = '/user/login';
 
 type RuntimeMenu = Omit<
   BackendMenu,
@@ -116,10 +117,14 @@ export async function getInitialState(): Promise<{
     if (publicSettings.system_name) settings.title = publicSettings.system_name;
     settings.footerRender = publicSettings.footer_enabled ? undefined : false;
   }
-  const { pathname } = history.location;
+  const { pathname: original, search, hash } = history.location;
+  const pathname = canonicalPath(original);
+  // 直接打开旧书签时保留查询参数和锚点（含登录后返回地址）。
+  if (pathname !== (original.replace(/\/$/, '') || '/')) {
+    history.replace(pathname + search + hash);
+  }
   const isPublicPage =
-    pathname.replace(/\/$/, '') === loginPath ||
-    /^\/exception\/(403|404|500)\/?$/.test(pathname);
+    pathname === loginPath || /^\/exception\/(403|404|500)\/?$/.test(pathname);
 
   if (isPublicPage) {
     return {
@@ -211,12 +216,12 @@ export const layout: RunTimeLayoutConfig = ({
         ),
       },
   onPageChange: () => {
-    const pathname = history.location.pathname.replace(/\/$/, '');
+    const pathname = canonicalPath(history.location.pathname);
     if (
       initialState?.currentUser?.must_change_password &&
-      !['/account/password', loginPath].includes(pathname)
+      ![passwordPath, loginPath].includes(pathname)
     ) {
-      history.replace('/account/password');
+      history.replace(passwordPath);
       return;
     }
     if (!initialState?.currentUser && pathname !== loginPath) {

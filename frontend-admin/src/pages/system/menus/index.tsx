@@ -5,9 +5,9 @@ import { useRef, useState } from 'react';
 import AdminEditorDrawer from '@/components/AdminEditorDrawer';
 import AdminTable, { type AdminRecord } from '@/components/AdminTable';
 import { menuIcons } from '@/components/menuIcons';
+import { usePermissions } from '@/hooks/usePermissions';
 import { adminRequest, backendError } from '@/services/backend';
-import { usePermissions } from '../usePermissions';
-import MenuFields from './MenuFields';
+import MenuFields from './components/MenuFields';
 
 const endpoint = '/api/v1/admin/menus';
 

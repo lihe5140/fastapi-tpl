@@ -10,8 +10,13 @@ import {
 import { useRef } from 'react';
 import type { AdminRecord } from '@/components/AdminTable';
 import IconPicker from '@/components/IconPicker';
-import { catalogPaths, pagePaths, parentOptions, suggestCode } from './options';
-import './menus.css';
+import {
+  catalogPaths,
+  pagePaths,
+  parentOptions,
+  suggestCode,
+} from '../options';
+import '../menus.css';
 
 const types = [
   { value: 'catalog', label: '目录' },

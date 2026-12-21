@@ -1,4 +1,5 @@
 import routes from '@root/config/routes';
+import { canonicalPath } from '@root/config/routes/redirects';
 import type { AdminRecord } from '@/components/AdminTable';
 
 type StaticRoute = {
@@ -11,7 +12,10 @@ function visibleRoutes(items: StaticRoute[]): StaticRoute[] {
   return items.flatMap((route) => {
     if (
       route.layout === false ||
-      route.path.startsWith('/account/') ||
+      route.path.startsWith('/auth/') ||
+      route.path === '/dashboard' ||
+      route.path.startsWith('/dashboard/') ||
+      canonicalPath(route.path) !== route.path ||
       route.path.includes('*') ||
       route.path.includes(':')
     )

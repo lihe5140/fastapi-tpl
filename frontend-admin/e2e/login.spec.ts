@@ -1,29 +1,53 @@
 import { expect, test } from '@playwright/test';
 
-test.describe('Login Page', () => {
-  test('should show login form', async ({ page }) => {
-    // 需要等待 umi 编译完成
-    test.setTimeout(60_000);
-    await page.goto('/user/login');
-
-    await expect(page.getByText('Ant Design').first()).toBeVisible({
-      timeout: 30_000,
-    });
-    await expect(page.locator('.ant-pro-form-login-desc')).toHaveText(
-      'Ant Design is the most influential web design specification in Xihu district',
-    );
-  });
-
-  test('should login success', async ({ page }) => {
-    await page.goto('/user/login');
-
-    await page.getByPlaceholder('Username: admin or user').fill('admin');
-    await page.getByPlaceholder('Password: ant.design').fill('ant.design');
-    await page.getByRole('button', { name: 'Login' }).click();
-
-    // mock login has a 2s delay before redirecting to the dashboard
-    await expect(page.getByText(/Welcome/)).toBeVisible({
-      timeout: 10000,
-    });
-  });
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/v1/public/settings', (route) =>
+    route.fulfill({ json: { system_name: '企业管理后台' } }),
+  );
+  await page.route('**/api/v1/admin/auth/login', (route) =>
+    route.fulfill({ json: { access_token: 'test', refresh_token: 'test' } }),
+  );
+  await page.route('**/api/v1/admin/menus/current', (route) =>
+    route.fulfill({ json: [] }),
+  );
+  await page.route('**/api/v1/admin/auth/profile', (route) =>
+    route.fulfill({ json: { username: 'operator', role_name: '普通管理员' } }),
+  );
 });
+
+for (const [entry, target, changePassword] of [
+  ['/auth/login', '/dashboard/workplace', false],
+  [
+    '/user/login?redirect=%2Faccount%2Fprofile%3Ftab%3Dpassword',
+    '/auth/profile?tab=password',
+    false,
+  ],
+  ['/auth/login?redirect=%2Fsystem%2Froles', '/auth/password', true],
+] as const) {
+  test(`登录后从 ${entry} 到 ${target}`, async ({ page }) => {
+    await page.route('**/api/v1/admin/auth/me', (route) =>
+      route.fulfill({
+        json: {
+          id: 1,
+          username: 'operator',
+          permissions: [],
+          must_change_password: changePassword,
+        },
+      }),
+    );
+    await page.goto(entry);
+    await expect(page).toHaveURL(
+      (url) => url.pathname.replace(/\/$/, '') === '/auth/login',
+    );
+    await page.getByPlaceholder('管理员账号').fill('operator');
+    await page.getByPlaceholder('密码', { exact: true }).fill('test-password');
+    await page.getByRole('button', { name: /登\s*录/ }).click();
+    await expect(page).toHaveURL(
+      (url) => url.pathname.replace(/\/$/, '') + url.search === target,
+    );
+    if (target === '/dashboard/workplace') {
+      await expect(page.getByText('暂无已授权的业务菜单')).toBeVisible();
+      await expect(page.getByText('最新动态')).toHaveCount(0);
+    }
+  });
+}

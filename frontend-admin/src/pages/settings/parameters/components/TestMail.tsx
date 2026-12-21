@@ -2,7 +2,7 @@ import { SendOutlined } from '@ant-design/icons';
 import { Alert, Button, Form, Input } from 'antd';
 import { useState } from 'react';
 import { adminRequest, backendError } from '@/services/backend';
-import { endpoint } from './types';
+import { endpoint } from '../types';
 
 export default function TestMail({
   revision,

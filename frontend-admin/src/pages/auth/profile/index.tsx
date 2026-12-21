@@ -1,4 +1,5 @@
 import { LockOutlined, UserOutlined } from '@ant-design/icons';
+import { changePasswordPath, profilePath } from '@root/config/routes/paths';
 import { history, useLocation, useModel } from '@umijs/max';
 import { Button, Card, Divider, Menu, Result, Typography, theme } from 'antd';
 import { type CSSProperties, useEffect, useState } from 'react';
@@ -97,9 +98,7 @@ export default function AdminProfile() {
             ]}
             onClick={({ key }) =>
               history.push(
-                key === 'password'
-                  ? '/account/profile?tab=password'
-                  : '/account/profile',
+                key === 'password' ? changePasswordPath : profilePath,
               )
             }
           />

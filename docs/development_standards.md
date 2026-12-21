@@ -14,7 +14,7 @@
 
 ## 1. 首版边界
 
-仓库核对基线为提交 `57028de`，模板版本 `0.2.1` 待发布，Alembic 头为 `0012_users`。当前没有正式发布标签。已有代码、历史规划中的目标版本和实际发布记录分开管理。以下 P0 是首版必须通过的验收范围，已有实现仍需回归。
+路由调整前的提交为 `47242c4`，模板版本 `0.2.1` 待发布，当前 Alembic 头为 `0014_developer`。当前没有正式发布标签。已有代码、历史规划中的目标版本和实际发布记录分开管理。以下 P0 是首版必须通过的验收范围，已有实现仍需回归。
 
 | 优先级 | 范围 | 当前起点 | 完成标准 |
 | --- | --- | --- | --- |
@@ -56,9 +56,10 @@ P1、P2 每次只引入一个可独立验收的能力。立项时写明调用方
 │   ├── scripts/                     安装、资源检查、清理及契约工具
 │   └── tests/                       单元、架构、权限与接口回归
 ├── frontend-admin/
-│   ├── config/routes.ts             前端静态路由
+│   ├── config/routes.ts             静态路由汇总入口
+│   ├── config/routes/               按页面领域分文件注册
 │   └── src/
-│       ├── pages/                   system、users、settings、files、assets 等
+│       ├── pages/                   system、developer、logs、users、settings 等
 │       ├── components/              复用表格、抽屉和页面容器
 │       └── services/backend.ts      后台请求、令牌刷新和重定向
 ├── scripts/                         跨项目版本和安装验证
@@ -84,7 +85,7 @@ P1、P2 每次只引入一个可独立验收的能力。立项时写明调用方
 | 2. 固定契约 | 权限 `equipment.list`、`equipment.create`，菜单 `equipment`，前端路径 `/equipment`，API `GET/POST /api/v1/admin/equipment`。查询现有资源，确认标识未占用 |
 | 3. 完成后端 | 在 `modules/admin/equipment/` 建模和实现，模型加入 `app/database/models.py`，路由在 `app/api/v1/admin.py` 挂载，按第 4 节迁移 |
 | 4. 配置授权 | 声明接口依赖、定义 view/create 动作、加入 `modules/admin/permissions.py`，更新架构测试前缀。新装提供菜单种子，存量库提供独立增量；普通角色需显式授权 |
-| 5. 接入前端 | 新建 `src/pages/equipment/`，静态路由和后端菜单路径一致。列表可分页，新增抽屉校验重复提交，成功刷新当前查询，失败保留输入 |
+| 5. 接入前端 | 新建 `src/pages/equipment/index.tsx`，在 `config/routes/business.ts` 注册 `pageRoute('/equipment')`，与后端菜单路径一致。列表可分页，新增抽屉校验重复提交，成功刷新当前查询，失败保留输入 |
 | 6. 验证交付 | 同一路径验证 401、403、GET 成功、POST 成功及重复编号 409。验证审计、升级前后授权、前端按钮和直接请求；同步文档与变更清单 |
 
 建议一项业务变更一个可回退的 PR。大规模目录迁移、依赖升级、权限重命名和业务功能应分别评审，避免耦合发布。
@@ -161,6 +162,11 @@ uv run --no-sync python -m scripts.check_contract --compare "$baseline_dir/basel
 ### 管理端约定
 
 页面按业务放入 `frontend-admin/src/pages/<领域>/`，不增加 modules 层。Umi 静态路由、后端动态菜单、菜单编码和本地化标题需联合验证。使用 [backend.ts](../frontend-admin/src/services/backend.ts) 的请求封装，保留刷新与重定向。禁止手改 `services/ant-design-pro/` 生成物或把 `pages-templete/` 用作运行时代码。
+
+- 独立页面统一以 `index.tsx` 为入口。URL 直接对应页面目录，例如 `/system/roles` 对应 `src/pages/system/roles/index.tsx`。内部组件放本页或所属模块的 `components/`。开发工具和审计日志分别使用顶级目录 `developer`、`logs`。跨模块权限检查使用 `src/hooks/usePermissions.ts`。
+- 在 [config/routes/](../frontend-admin/config/routes/) 按一级目录显式注册普通页面，使用 `pageRoute('/system/roles')`。根入口负责汇总、首页及最后的 404。精简版复用同一组声明。企业扩展通过 `business.ts` 引入独立业务路由。禁止扫描目录自动发布所有组件。
+- 登录、强制改密和异常页单独配置。首页与身份路径共用 `paths.ts`。迁移 URL 时维护 `redirects.ts`、跳转入口、菜单种子与存量增量迁移，保留菜单编码及权限，详见[升级说明](deployment_and_upgrade.md#0013_menu_paths-前端路由调整)。
+- [路由契约测试](../frontend-admin/src/routes.test.ts)核对页面入口、访问设置、重定向目标与后端菜单。页面目录按 URL 定位，菜单分组和面包屑按后端菜单树展示。
 
 优先复用 AdminTable、AdminEditorDrawer 和通用异常页。搜索默认折叠，筛选变化回第一页，支持加载、空态、失败重试和窄屏。新增与编辑用 Drawer，敏感或破坏性动作二次确认。界面根据有效权限控制按钮，后端独立校验每次请求。测试直接打开深链接、浏览器刷新、无权限和令牌失效。
 

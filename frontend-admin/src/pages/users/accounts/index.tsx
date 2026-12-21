@@ -3,14 +3,14 @@ import { Button, Dropdown, Modal, message, Tag } from 'antd';
 import { useRef, useState } from 'react';
 import AdminAvatar from '@/components/AdminAvatar';
 import AdminTable, { type AdminRecord } from '@/components/AdminTable';
+import { usePermissions } from '@/hooks/usePermissions';
 import {
   adminRequest,
   backendError,
   getAdminModuleData,
 } from '@/services/backend';
-import { usePermissions } from '../../system/usePermissions';
-import Detail from './Detail';
-import Editor from './Editor';
+import Detail from './components/Detail';
+import Editor from './components/Editor';
 import { endpoint, formatTime, genders, methods, type User } from './model';
 
 function range(title: string, field: string): ProColumns<AdminRecord> {

@@ -5,6 +5,12 @@ import {
   UserOutlined,
 } from '@ant-design/icons';
 import { type MenuDataItem, RouteContext } from '@ant-design/pro-components';
+import { dashboardPages } from '@root/config/routes/dashboard';
+import {
+  changePasswordPath,
+  homePath,
+  profilePath,
+} from '@root/config/routes/paths';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useModel } from '@umijs/max';
 import {
@@ -25,7 +31,6 @@ import AdminAvatar from '@/components/AdminAvatar';
 import AdminPageContainer from '@/components/AdminPageContainer';
 import { menuIcons } from '@/components/menuIcons';
 import { getAdminModuleData } from '@/services/backend';
-import { dashboardPages, homePath } from '../../../../config/dashboard';
 
 type Operation = {
   id: number;
@@ -63,7 +68,7 @@ function Activities({ accountId }: { accountId: number }) {
     <Card
       title="最新动态"
       loading={logs.isLoading}
-      extra={<Link to="/admin/logs/operation">查看全部</Link>}
+      extra={<Link to="/logs/operation">查看全部</Link>}
     >
       {logs.isError ? (
         <Button onClick={() => logs.refetch()}>加载失败，点击重试</Button>
@@ -121,9 +126,9 @@ export default function Workplace() {
           ? '下午好'
           : '晚上好';
   const links = [
-    { path: '/account/profile', name: '个人中心', icon: <UserOutlined /> },
+    { path: profilePath, name: '个人中心', icon: <UserOutlined /> },
     {
-      path: '/account/profile?tab=password',
+      path: changePasswordPath,
       name: '修改密码',
       icon: <LockOutlined />,
     },

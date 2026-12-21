@@ -5,12 +5,17 @@ import {
   SkinOutlined,
   UserOutlined,
 } from '@ant-design/icons';
+import {
+  changePasswordPath,
+  homePath,
+  loginPath,
+  profilePath,
+} from '@root/config/routes/paths';
 import { history, useModel } from '@umijs/max';
 import type { MenuProps } from 'antd';
 import { Modal, Spin } from 'antd';
 import React, { startTransition } from 'react';
 import { logoutAdmin } from '@/services/backend';
-import { homePath } from '../../../config/dashboard';
 import HeaderDropdown from '../HeaderDropdown';
 
 type GlobalHeaderRightProps = {
@@ -46,9 +51,9 @@ const loginOut = async () => {
   const searchParams = new URLSearchParams({
     redirect: homePath,
   });
-  if (pathname !== '/user/login') {
+  if (pathname !== loginPath) {
     history.replace({
-      pathname: '/user/login',
+      pathname: loginPath,
       search: searchParams.toString(),
     });
   }
@@ -80,9 +85,7 @@ export const AvatarDropdown: React.FC<GlobalHeaderRightProps> = ({
       setInitialState((s) => ({ ...s, settingDrawerOpen: true }));
       return;
     }
-    history.push(
-      key === 'password' ? '/account/profile?tab=password' : '/account/profile',
-    );
+    history.push(key === 'password' ? changePasswordPath : profilePath);
   };
 
   if (!initialState) {

@@ -1,7 +1,7 @@
 import { Alert, Drawer, Empty, Pagination, Spin, Tag, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 import { backendError, getAdminModuleData } from '@/services/backend';
-import { type Change, type Detail, endpoint, type Values } from './types';
+import { type Change, type Detail, endpoint, type Values } from '../types';
 
 function display(value: Values[string]) {
   if (typeof value === 'boolean') return value ? '开启' : '关闭';

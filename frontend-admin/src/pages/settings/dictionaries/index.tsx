@@ -15,19 +15,19 @@ import {
 import { useEffect, useState } from 'react';
 import AdminPageContainer from '@/components/AdminPageContainer';
 import { OptionTag, refreshDictionary } from '@/components/Dictionary';
+import { usePermissions } from '@/hooks/usePermissions';
 import {
   adminRequest,
   backendError,
   getAdminModuleData,
 } from '@/services/backend';
-import { usePermissions } from '../../system/usePermissions';
 import Editor, {
   type Edit,
   type Group,
   type Item,
   items,
   types,
-} from './Editor';
+} from './components/Editor';
 import './index.css';
 
 function useList<T>(path: string, revision: number) {

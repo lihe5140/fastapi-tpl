@@ -45,7 +45,7 @@
 1. 参照 [资产模型与路由](../backend/app/modules/admin/assets/router.py)，在 `backend/app/modules/admin/<业务名>/` 放企业模型、请求/响应模型和接口。在数据库模型汇总与 `api/v1/admin.py` 注册新模块。数据结构变更需提交独立的 Alembic revision 并注明回退影响。
 2. 在路由函数参数中直接使用 `Depends(require_admin_permission("assets.list", "资产登记"))`，为每个接口指定唯一、稳定的编码和分组。编码第一段决定模块，接口名称取自路由的 `summary`。变更业务数据和操作审计使用同一事务。列表返回总数和当前页，按钮可见性根据服务端给出的授权状态决定。
    在模块的 `permissions.py` 定义菜单到操作的映射，并在 `admin/permissions.py` 汇总。元组首项为中文名称，后续项为所需的资源编码。每个页面定义 `view`，参考 [资产操作](../backend/app/modules/admin/assets/permissions.py)。
-3. 参照 [资产页面](../frontend-admin/src/pages/assets/index.tsx) 在 `frontend-admin/src/pages/<业务名>/` 开发，通过 `src/services/backend.ts` 请求 API，在 `config/routes.ts` 注册实际页面。企业业务代码集中放在自己的模块目录；合并上游时重点检查共享的路由和模型注册文件。
+3. 参照 [资产页面](../frontend-admin/src/pages/assets/index.tsx) 在 `frontend-admin/src/pages/<业务名>/` 开发，通过 `src/services/backend.ts` 请求 API，在 `config/routes/business.ts` 用 `pageRoute('/<业务名>')` 注册对应的 `index.tsx` 页面。企业业务代码集中放在自己的模块目录；合并上游时重点检查共享的路由和模型注册文件。
 4. 新装的默认菜单放在 `backend/scripts/data/menus.json`。已安装企业通过后台添加，或随版本提供有冲突检查的增量迁移。使用稳定编码，不复用企业已有路径。先用只读员工实际查询并尝试写入，再用可写员工提交表单核对审计。
 
 ## API 权限资源

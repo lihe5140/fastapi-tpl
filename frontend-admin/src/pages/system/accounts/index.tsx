@@ -20,13 +20,13 @@ import AdminTable, { type AdminRecord } from '@/components/AdminTable';
 import DepartmentTreeSelect, {
   type DepartmentOption,
 } from '@/components/DepartmentTreeSelect';
+import { usePermissions } from '@/hooks/usePermissions';
 import {
   adminRequest,
   backendError,
   getAdminModuleData,
 } from '@/services/backend';
-import { usePermissions } from '../usePermissions';
-import DepartmentFilter from './DepartmentFilter';
+import DepartmentFilter from './components/DepartmentFilter';
 
 type Option = { id: number; name: string };
 const endpoint = '/api/v1/admin/accounts';

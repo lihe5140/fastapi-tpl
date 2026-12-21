@@ -26,16 +26,16 @@ import {
 } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import AdminPageContainer from '@/components/AdminPageContainer';
+import { usePermissions } from '@/hooks/usePermissions';
 import {
   adminRequest,
   backendError,
   getAdminModuleData,
   getPublicSettings,
 } from '@/services/backend';
-import { usePermissions } from '../../system/usePermissions';
-import ConfigFields from './ConfigFields';
-import History from './History';
-import TestMail from './TestMail';
+import ConfigFields from './components/ConfigFields';
+import History from './components/History';
+import TestMail from './components/TestMail';
 import { type Detail, endpoint, type Group, type Values } from './types';
 import './settings.css';
 

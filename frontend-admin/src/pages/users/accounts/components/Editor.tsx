@@ -16,7 +16,7 @@ import { useRef, useState } from 'react';
 import AdminAvatar from '@/components/AdminAvatar';
 import AdminEditorDrawer from '@/components/AdminEditorDrawer';
 import { adminRequest } from '@/services/backend';
-import { endpoint, type User } from './model';
+import { endpoint, type User } from '../model';
 
 function Password() {
   return (

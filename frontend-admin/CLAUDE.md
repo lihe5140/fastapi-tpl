@@ -15,7 +15,7 @@ This directory contains the Ant Design Pro frontend for the FastAPI administrati
 - All protected backend requests must use the shared backend request wrapper so token refresh and unauthorized redirects work consistently.
 - Before using a new Ant Design component, run `pnpm exec antd info <Component>` and check the installed component API.
 - Use `src/pages-templete/` as a UI reference when useful. Active pages live under `src/pages/`.
-- Keep route declarations static in `config/routes.ts`; the backend returns dynamic menu visibility and menu metadata. Keep menu paths aligned with static route paths.
+- Keep static routes in `config/routes/<domain>.ts` and aggregate them in `config/routes.ts`. Register enterprise routes in `config/routes/business.ts`. Match `pageRoute('/domain/page')` to `src/pages/domain/page/index.tsx` and the backend menu path. Put supporting components in `components/`. The backend supplies dynamic menu visibility and metadata.
 - User-facing management pages and validation messages should be in Chinese.
 
 ## UI verification

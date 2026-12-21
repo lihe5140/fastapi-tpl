@@ -154,3 +154,29 @@ WHERE version_num = '0005_accounts_assets';
 在 0010_files 之前，头像默认保存在 `backend/var/avatars/`，可通过 `AVATAR_DIR` 指定持久化目录。服务进程需要读写权限，多实例应共享同一目录。反向代理需允许 2 MB 图片及 multipart 表单开销。图片由登录后的本人接口读取，勿将该目录映射为公开静态资源。备份和恢复时请一并处理数据库及头像文件。
 
 回退前备份个人简介和头像目录，停止新版服务，在 `backend/` 执行 `.venv/bin/alembic downgrade 0006_china_time` 并切回旧代码和依赖。降级将删除个人简介列，保留原有资料字段和磁盘文件。
+
+## 0013_menu_paths 前端路由调整
+
+本次仅修改内置菜单的前端路径。菜单编码、菜单父级、API 地址、权限编码及 Casbin 规则保持原值。新安装直接使用新版 [menus.json](../backend/scripts/data/menus.json)，已有安装执行[增量迁移](../backend/migrations/versions/0013_menu_paths.py)。
+
+| 旧页面地址 | 新地址 |
+| --- | --- |
+| `/user/login` | `/auth/login` |
+| `/account/profile`、`/account/password` | `/auth/profile`、`/auth/password` |
+| `/admin` 及其 accounts、departments、roles、menus 子页面 | `/system` 及同名子页面 |
+| `/admin/permissions` | `/system/developer`，默认进入 resources |
+| `/admin/policy-resources`、`/admin/policies` | `/system/developer/resources`、`/system/developer/policies` |
+| `/admin/logs` 及其 login、operation 子页面 | `/logs` 及同名子页面 |
+
+1. 升级前备份数据库、菜单路径和旧前端产物。比对企业路由及菜单，处理与新路径或兼容别名同名的定制页面。企业如已在 0012 上新增独立迁移，新增合并修订，参考[设备示例](../examples/enterprise/enterprise_merge_01.py)。
+2. 先部署支持新旧地址的前端，配置 SPA 深链接回退。保留旧地址用于书签和登录回跳。确认反向代理放行新路径，尤其是 `/auth/*`、`/system/*` 和 `/logs/*`。API 仍由 `/api/v1/admin/*` 提供。
+3. 停止菜单编辑。在 backend 执行 `./run.sh upgrade` 和 `./run.sh check-resources`。标准安装更新 11 条路径。迁移只修改编码、菜单类型和旧路径同时匹配且目标路径空闲的记录，保留自定义路径、外链及冲突项。对比迁移后的内置菜单与种子，逐项评审保留项，禁止用全量 seed 覆盖。验证登录、强制改密、菜单高亮、面包屑和普通角色访问权限。
+4. 需回退时，先保留升级后新增或编辑的菜单。仅当模板处于 0013 单头且没有后续迁移时，在 backend 执行 `uv run --no-sync alembic downgrade 0012_users`，检查旧路径和授权后切回旧前端。逆向迁移按同样条件匹配，无法区分原本已使用新路径的自定义记录，需按备份复核。企业合并分支须按自身修订图回退。
+
+## 0014_developer 独立开发工具
+
+开发工具使用独立的 [developer 路由](../frontend-admin/config/routes/developer.ts) 和 `src/pages/developer/` 目录。开发工具、API 权限资源、Casbin 策略的内置菜单路径依次为 `/developer`、`/developer/resources`、`/developer/policies`。旧的 `/system/developer` 系列地址以及 `/admin/permissions`、`/admin/policy-resources`、`/admin/policies` 仍支持跳转。
+
+已有部署先备份并上线兼容路由，在 backend 下执行 `./run.sh upgrade`、`./run.sh check-resources`。从 0013 升级时仅更新三条匹配内置编码、类型和原路径且目标空闲的记录。标准菜单原本就在顶级，迁移保留原有父级关系和授权。企业自定义的分组、路径或同名冲突请按实际菜单复核。企业设备示例通过 `enterprise_merge_02` 合并历史分支。
+
+如需回退，仅在无后续迁移的模板单头 0014 上执行 `uv run --no-sync alembic downgrade 0013_menu_paths`，核对备份和菜单路径后切回旧版前端。

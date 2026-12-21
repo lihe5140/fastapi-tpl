@@ -2,12 +2,12 @@ import type { ActionType, ProColumns } from '@ant-design/pro-components';
 import { Button, Modal, message, Popconfirm } from 'antd';
 import { useRef, useState } from 'react';
 import AdminTable, { type AdminRecord } from '@/components/AdminTable';
+import { usePermissions } from '@/hooks/usePermissions';
 import {
   adminRequest,
   backendError,
   getAdminModuleData,
 } from '@/services/backend';
-import { usePermissions } from '../usePermissions';
 import { moduleName } from './permissions';
 
 const endpoint = '/api/v1/admin/policy-resources';

@@ -2,7 +2,7 @@
   {
     "code": "admin",
     "name": "系统管理",
-    "path": "/admin",
+    "path": "/system",
     "icon": "setting",
     "menu_type": "catalog",
     "sort_order": 10
@@ -11,7 +11,7 @@
     "code": "admin.accounts",
     "parent_code": "admin",
     "name": "管理员账号",
-    "path": "/admin/accounts",
+    "path": "/system/accounts",
     "icon": "user",
     "menu_type": "menu",
     "sort_order": 10
@@ -20,7 +20,7 @@
     "code": "admin.departments",
     "parent_code": "admin",
     "name": "部门管理",
-    "path": "/admin/departments",
+    "path": "/system/departments",
     "icon": "apartment",
     "menu_type": "menu",
     "sort_order": 15
@@ -28,7 +28,7 @@
   {
     "code": "admin.permissions",
     "name": "开发工具",
-    "path": "/admin/permissions",
+    "path": "/developer",
     "icon": "safetyCertificate",
     "menu_type": "catalog",
     "sort_order": 90
@@ -37,7 +37,7 @@
     "code": "admin.roles",
     "parent_code": "admin",
     "name": "角色管理",
-    "path": "/admin/roles",
+    "path": "/system/roles",
     "icon": "team",
     "menu_type": "menu",
     "sort_order": 20
@@ -46,7 +46,7 @@
     "code": "admin.menus",
     "parent_code": "admin",
     "name": "菜单管理",
-    "path": "/admin/menus",
+    "path": "/system/menus",
     "icon": "menu",
     "menu_type": "menu",
     "sort_order": 30
@@ -55,7 +55,7 @@
     "code": "admin.api_resources",
     "parent_code": "admin.permissions",
     "name": "API 权限资源",
-    "path": "/admin/policy-resources",
+    "path": "/developer/resources",
     "icon": "api",
     "menu_type": "menu",
     "sort_order": 30
@@ -64,7 +64,7 @@
     "code": "admin.policies",
     "parent_code": "admin.permissions",
     "name": "Casbin 策略",
-    "path": "/admin/policies",
+    "path": "/developer/policies",
     "icon": "safety",
     "menu_type": "menu",
     "sort_order": 40
@@ -72,7 +72,7 @@
   {
     "code": "admin.logs",
     "name": "审计日志",
-    "path": "/admin/logs",
+    "path": "/logs",
     "icon": "fileSearch",
     "menu_type": "catalog",
     "sort_order": 40
@@ -81,7 +81,7 @@
     "code": "admin.logs.login",
     "parent_code": "admin.logs",
     "name": "登录日志",
-    "path": "/admin/logs/login",
+    "path": "/logs/login",
     "icon": "login",
     "menu_type": "menu",
     "sort_order": 10
@@ -90,7 +90,7 @@
     "code": "admin.logs.operation",
     "parent_code": "admin.logs",
     "name": "操作日志",
-    "path": "/admin/logs/operation",
+    "path": "/logs/operation",
     "icon": "profile",
     "menu_type": "menu",
     "sort_order": 20

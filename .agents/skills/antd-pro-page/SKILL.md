@@ -13,7 +13,7 @@ Apply this skill when working on active pages, navigation, forms, tables, or fro
 - Follow the existing Umi Max, React, TypeScript strict mode, Ant Design 6, and ProComponents patterns.
 - Use `src/services/backend.ts` for backend calls. Its request wrapper attaches the access token, refreshes expired access tokens, and redirects on authentication failure.
 - Never hand-edit `src/services/ant-design-pro/`; it is generated. Backend APIs in this application are not generated into that directory.
-- The backend returns dynamic menu data, while route components are statically registered in `config/routes.ts`. Menu paths must match those route paths.
+- Keep static routes in `config/routes/<domain>.ts` and aggregate them in `config/routes.ts`. Register enterprise routes in `config/routes/business.ts`. Match `pageRoute('/domain/page')` to `src/pages/domain/page/index.tsx` and the backend menu path. Put supporting components in `components/`. The backend supplies dynamic menu visibility and metadata.
 - Use `src/pages-templete/` as a visual reference when appropriate; implement active pages in the real `src/pages/` tree.
 - Keep user-facing page labels, form validation, and operational feedback in Chinese.
 
@@ -24,6 +24,12 @@ Apply this skill when working on active pages, navigation, forms, tables, or fro
 3. Prefer ProTable's `request` pattern for data lists and expose clear loading, success, validation, and backend-error feedback.
 4. Confirm destructive actions. Do not hide backend permission failures or pretend an operation succeeded when the API rejects it.
 5. Use one role selector in the account Drawer. Save role metadata and `permissions: [{menu_code, actions}]` together in the role Drawer. Honor disabled actions and their `requires` dependencies. Use effective codes from `/auth/me` for buttons and keep role editing independent of developer tools.
+
+## Route changes
+
+- Use `config/routes/paths.ts` for shared authentication and home paths. Keep login, forced password changes, exceptions and redirects explicit. Preserve the final wildcard fallback and reuse shared declarations in the simple layout.
+- For a URL move, register old addresses in `config/routes/redirects.ts`, update internal links, menu seed data and an incremental migration for existing installations. Keep menu codes and API permissions stable. Preserve custom paths and avoid taking over occupied destinations.
+- Check `src/routes.test.ts`, login redirects with query strings, menu selection, breadcrumbs, direct refresh, and a restricted account. Run the enterprise upgrade drill if the extension registration changes.
 
 ## Verification
 

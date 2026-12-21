@@ -1,3 +1,4 @@
+import { loginPath } from '@root/config/routes/paths';
 import { history, request } from '@umijs/max';
 import type { RequestOptions } from '@@/plugin-request/request';
 
@@ -123,7 +124,7 @@ async function requestBackend<T>(
       clearAdminTokens();
       const { pathname, search, hash } = history.location;
       const redirect = encodeURIComponent(pathname + search + hash);
-      window.location.replace(`/user/login?redirect=${redirect}`);
+      window.location.replace(`${loginPath}?redirect=${redirect}`);
     }
     throw error;
   }

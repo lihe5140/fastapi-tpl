@@ -30,9 +30,9 @@ def frontend(target: Path) -> None:
     page.mkdir()
     shutil.copy(HERE / "index.tsx", page)
     replace(
-        target / "config/routes.ts",
-        "export default [",
-        "export default [\n  { path: '/equipment', component: './equipment', access: 'canAdmin' },",
+        target / "config/routes/business.ts",
+        "export default [];",
+        "import { pageRoute } from './helpers';\nexport default [pageRoute('/equipment')];",
     )
 
 
@@ -58,6 +58,9 @@ def backend(target: Path, legacy: bool = False) -> None:
         HERE / "equipment", modules / "equipment", ignore=shutil.ignore_patterns("__pycache__")
     )
     shutil.copy(HERE / "enterprise_01.py", target / "migrations/versions")
+    if not legacy:
+        for merge in HERE.glob("enterprise_merge_*.py"):
+            shutil.copy(merge, target / "migrations/versions")
     menus = target / "scripts/data/menus.json"
     menus.write_text(
         json.dumps(

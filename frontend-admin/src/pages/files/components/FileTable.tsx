@@ -4,12 +4,12 @@ import { Descriptions, Drawer, Image, message, Popconfirm, Tag } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import AdminTable, { type AdminRecord } from '@/components/AdminTable';
 import FileUpload, { endpoint, formatSize } from '@/components/FileUpload';
+import { usePermissions } from '@/hooks/usePermissions';
 import {
   adminRequest,
   backendError,
   getAdminModuleData,
 } from '@/services/backend';
-import { usePermissions } from '../system/usePermissions';
 
 const categories: Record<string, string> = {
   image: '图片',

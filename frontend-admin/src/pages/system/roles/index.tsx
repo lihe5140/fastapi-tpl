@@ -3,12 +3,12 @@ import { Button, Form, Input, message, Popconfirm, Radio } from 'antd';
 import { useRef, useState } from 'react';
 import AdminEditorDrawer from '@/components/AdminEditorDrawer';
 import AdminTable, { type AdminRecord } from '@/components/AdminTable';
+import { usePermissions } from '@/hooks/usePermissions';
 import {
   adminRequest,
   backendError,
   getAdminModuleData,
 } from '@/services/backend';
-import { usePermissions } from '../usePermissions';
 import PermissionTree, {
   type PermissionNode,
 } from './components/PermissionTree';

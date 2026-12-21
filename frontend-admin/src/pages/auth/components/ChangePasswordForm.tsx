@@ -1,3 +1,4 @@
+import { loginPath } from '@root/config/routes/paths';
 import { Button, Form, Input, message } from 'antd';
 import { useState } from 'react';
 import {
@@ -24,7 +25,7 @@ export default function ChangePasswordForm() {
       });
       clearAdminTokens();
       message.success('密码已更新，请重新登录');
-      window.location.replace('/user/login');
+      window.location.replace(loginPath);
     } catch (error) {
       message.error(backendError(error));
       setSaving(false);

@@ -1,4 +1,4 @@
-import FileTable from './FileTable';
+import FileTable from '../components/FileTable';
 export default function Recycle() {
   return <FileTable recycle />;
 }

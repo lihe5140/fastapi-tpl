@@ -83,12 +83,12 @@ describe('app getInitialState', () => {
     const state = await getInitialState();
 
     expect(mockReplace).toHaveBeenCalledWith(
-      expect.stringContaining('/user/login?redirect='),
+      expect.stringContaining('/auth/login?redirect='),
     );
     expect(state.currentUser).toBeUndefined();
   });
 
-  it.each(['/user/login', '/user/login/'])(
+  it.each(['/auth/login', '/auth/login/'])(
     'should not redirect or fetch currentUser on %s',
     async (pathname) => {
       const { getInitialState } = await import('./app');
@@ -110,7 +110,7 @@ describe('app getInitialState', () => {
   it('should encode redirect path correctly on 401', async () => {
     const { getInitialState } = await import('./app');
     mockHistory.location = {
-      pathname: '/admin/users',
+      pathname: '/users/accounts',
       search: '?page=2',
       hash: '#section',
     };
@@ -119,7 +119,7 @@ describe('app getInitialState', () => {
     await getInitialState();
 
     expect(mockReplace).toHaveBeenCalledWith(
-      `/user/login?redirect=${encodeURIComponent('/admin/users?page=2#section')}`,
+      `/auth/login?redirect=${encodeURIComponent('/users/accounts?page=2#section')}`,
     );
   });
 

@@ -1,8 +1,8 @@
 import { HomeOutlined } from '@ant-design/icons';
+import { homePath } from '@root/config/routes/paths';
 import { history } from '@umijs/max';
 import { Button, Tooltip } from 'antd';
 import React from 'react';
-import { homePath } from '../../../config/dashboard';
 import { LangDropdown } from './LangDropdown';
 import useHeaderActionStyles from './style';
 import { VersionDropdown } from './VersionDropdown';

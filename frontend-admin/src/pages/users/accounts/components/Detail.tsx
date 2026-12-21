@@ -1,9 +1,9 @@
 import { Button, Descriptions, Drawer, message, Table, Tabs } from 'antd';
 import { useEffect, useState } from 'react';
 import AdminAvatar from '@/components/AdminAvatar';
+import { usePermissions } from '@/hooks/usePermissions';
 import { backendError, getAdminModuleData } from '@/services/backend';
-import { usePermissions } from '../../system/usePermissions';
-import { endpoint, formatTime, genders, methods, type User } from './model';
+import { endpoint, formatTime, genders, methods, type User } from '../model';
 
 type Identity = {
   identifier: string;

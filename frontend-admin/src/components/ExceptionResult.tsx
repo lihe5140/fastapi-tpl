@@ -1,5 +1,5 @@
+import { homePath } from '@root/config/routes/paths';
 import { Button, Card, Result } from 'antd';
-import { homePath } from '../../config/dashboard';
 
 const descriptions = {
   '403': '当前账号没有访问此页面的权限。如需访问，请联系管理员。',

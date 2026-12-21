@@ -2,6 +2,7 @@
 
 import argparse
 import hashlib
+import json
 import os
 import secrets
 import shutil
@@ -81,8 +82,19 @@ def restore(db, backup):
             db.execute(ddl)
         for table, (_, records) in backup.items():
             if records:
-                params = ",".join(["%s"] * len(records[0]))
-                db.executemany(f"INSERT INTO `{table}` VALUES ({params})", records)
+                # MySQL recomputes generated columns (e.g. admin_department.parent_key).
+                columns = rows(db, f"SHOW COLUMNS FROM `{table}`")
+                writable = [
+                    i
+                    for i, col in enumerate(columns)
+                    if "STORED GENERATED" not in col[5] and "VIRTUAL GENERATED" not in col[5]
+                ]
+                names = ",".join(f"`{columns[i][0]}`" for i in writable)
+                params = ",".join(["%s"] * len(writable))
+                db.executemany(
+                    f"INSERT INTO `{table}` ({names}) VALUES ({params})",
+                    [tuple(record[i] for i in writable) for record in records],
+                )
     finally:
         db.execute("SET FOREIGN_KEY_CHECKS=1")
     assert snapshot(db) == backup
@@ -133,6 +145,7 @@ def serve(folder):
 
 def populate(api):
     root = api.login("smoke_owner", "Owner-test-only")["access_token"]
+    api.call("POST", API + "/departments", token=root, data={"name": "设备部"}, status=201)
     api.call(
         "PUT",
         API + "/settings/groups/basic",
@@ -197,11 +210,70 @@ def verify(api, tokens, item, code, client):
     assert hashlib.sha256(content).digest() == hashlib.sha256(FILE).digest()
 
 
-def grants(db):
-    return [
-        rows(db, f"SELECT * FROM {table} ORDER BY id")
-        for table in ("casbin_rule", "admin_menu", "policy_revision", "admin_api_resources")
-    ]
+def grants(db, *, expect_upgrade=False):
+    result = {}
+    for table in ("casbin_rule", "admin_menu", "policy_revision", "admin_api_resources"):
+        with db.connection.cursor(pymysql.cursors.DictCursor) as cursor:
+            result[table] = rows(cursor, f"SELECT * FROM {table} ORDER BY id")
+    if expect_upgrade:
+        # Only the approved menu paths may differ. Compare every other column as before.
+        seed = json.loads((ROOT / "backend/scripts/data/menus.json").read_text())
+        paths = {menu["code"]: menu["path"] for menu in seed}
+        changed = 0
+        for menu in result["admin_menu"]:
+            if menu["code"] in paths and menu["path"] != paths[menu["code"]]:
+                changed += 1
+                menu["path"] = paths[menu["code"]]
+        assert changed == 11
+    return result
+
+
+def check_menu_upgrade(db):
+    template = ROOT / "backend"
+    run(template, "-m", "alembic", "upgrade", "0012_users")
+    db.execute("""
+        INSERT INTO admin_menu
+            (code,name,path,menu_type,sort_order,status,created_at,updated_at)
+        VALUES
+            ('admin.roles','角色','/admin/roles','menu',1,'active',NOW(),NOW()),
+            ('admin.menus','定制菜单','/custom/menus','menu',2,'active',NOW(),NOW()),
+            ('admin.accounts','账号','/admin/accounts','menu',3,'active',NOW(),NOW()),
+            ('custom.accounts','企业账号','/system/accounts','menu',4,'active',NOW(),NOW()),
+            ('admin.logs','外链','/admin/logs','link',5,'active',NOW(),NOW())
+    """)
+    before = grants(db)
+    run(template, "-m", "alembic", "upgrade", "0013_menu_paths")
+    assert dict(rows(db, "SELECT code,path FROM admin_menu")) == {
+        "admin.roles": "/system/roles",
+        "admin.menus": "/custom/menus",
+        "admin.accounts": "/admin/accounts",
+        "custom.accounts": "/system/accounts",
+        "admin.logs": "/admin/logs",
+    }
+    db.execute("""
+        INSERT INTO admin_menu
+            (code,name,path,menu_type,sort_order,status,created_at,updated_at)
+        VALUES
+            ('admin.permissions','开发工具','/system/developer','catalog',1,'active',NOW(),NOW()),
+            ('admin.policies','策略','/company/policies','menu',2,'active',NOW(),NOW()),
+            ('admin.api_resources','资源','/system/developer/resources',
+             'menu',3,'active',NOW(),NOW()),
+            ('custom.resources','定制资源','/developer/resources','menu',4,'active',NOW(),NOW())
+    """)
+    original = grants(db)
+    run(template, "-m", "alembic", "upgrade", "0014_developer")
+    paths = dict(rows(db, "SELECT code,path FROM admin_menu"))
+    assert paths["admin.permissions"] == "/developer"
+    assert paths["admin.policies"] == "/company/policies"
+    assert paths["admin.api_resources"] == "/system/developer/resources"
+    run(template, "-m", "alembic", "downgrade", "0013_menu_paths")
+    assert grants(db) == original
+    db.execute("""
+        DELETE FROM admin_menu WHERE code IN
+            ('admin.permissions','admin.policies','admin.api_resources','custom.resources')
+    """)
+    run(template, "-m", "alembic", "downgrade", "0012_users")
+    assert grants(db) == before
 
 
 def drill(tmp):
@@ -230,6 +302,7 @@ def drill(tmp):
             "token_family,expires_at,created_at) "
             "SELECT id,'fixture','fixture',NOW()+INTERVAL 1 DAY,NOW() FROM user_account"
         )
+        check_menu_upgrade(db)
         run(new, "-m", "alembic", "upgrade", "head")
         assert rows(db, "SELECT revoked_at IS NOT NULL FROM user_refresh_token") == ((1,),)
         assert rows(
@@ -265,7 +338,7 @@ def drill(tmp):
             "SELECT username FROM sys_operation_log WHERE module='equipment' "
             "AND operation='create'",
         ) == (("writer",),)
-        before = grants(db)
+        before = grants(db, expect_upgrade=True)
         backup = snapshot(db)
         shutil.copytree(files, tmp / "backup")
         for _ in range(2):
@@ -290,9 +363,7 @@ def drill(tmp):
         with serve(old) as api:
             verify(api, *sample)
         elapsed = time.monotonic() - start
-        print(
-            f"Restored {len(backup)} tables and private file in {elapsed:.2f}s. No lost rows."
-        )
+        print(f"Restored {len(backup)} tables and private file in {elapsed:.2f}s. No lost rows.")
         assert elapsed <= RTO
 
 

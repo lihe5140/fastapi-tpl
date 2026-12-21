@@ -15,13 +15,13 @@ import AdminTable, { type AdminRecord } from '@/components/AdminTable';
 import DepartmentTreeSelect, {
   type DepartmentOption,
 } from '@/components/DepartmentTreeSelect';
+import { usePermissions } from '@/hooks/usePermissions';
 import {
   adminRequest,
   backendError,
   getAdminModuleData,
 } from '@/services/backend';
-import { usePermissions } from '../usePermissions';
-import Members from './Members';
+import Members from './components/Members';
 
 const endpoint = '/api/v1/admin/departments';
 type Editor = {
