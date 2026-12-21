@@ -52,7 +52,11 @@ async def page(
     )
 
 
-@router.get("", summary="查询本人文件")
+@router.get(
+    "",
+    summary="查询本人文件",
+    description="分页查询当前管理员未回收的私有文件，可按文件名、类别、存储实例和上传时间筛选。",
+)
 async def files(
     request: Request,
     session: DBSession,
@@ -62,7 +66,11 @@ async def files(
     return await page(request, session, admin, q, "active")
 
 
-@router.get("/recycle", summary="查询本人回收站")
+@router.get(
+    "/recycle",
+    summary="查询本人回收站",
+    description="分页查询当前管理员已回收的文件，按回收时间倒序排列，并返回回收站保留天数。",
+)
 async def recycle(
     request: Request,
     session: DBSession,
@@ -72,7 +80,11 @@ async def recycle(
     return await page(request, session, admin, q, "deleted")
 
 
-@router.get("/limits", summary="查询上传限制")
+@router.get(
+    "/limits",
+    summary="查询上传限制",
+    description="返回当前上传开关、允许的文件格式、批量数量限制以及文件和图片的大小上限。",
+)
 async def limits(
     request: Request,
     session: DBSession,
@@ -84,7 +96,15 @@ async def limits(
     )
 
 
-@router.post("/upload", status_code=201, summary="上传私有文件")
+@router.post(
+    "/upload",
+    status_code=201,
+    summary="上传私有文件",
+    description=(
+        "通过 multipart/form-data 的 file 字段上传单个私有文件并返回文件信息。"
+        "格式不允许时返回 422，超过大小限制时返回 413。"
+    ),
+)
 async def upload(
     request: Request,
     session: DBSession,
@@ -129,7 +149,11 @@ async def upload(
     return FileInfo.model_validate(row)
 
 
-@router.get("/{code}/detail", summary="查询本人文件详情")
+@router.get(
+    "/{code}/detail",
+    summary="查询本人文件详情",
+    description="通过文件标识读取当前管理员的有效文件元数据。下载文件内容请使用下载接口。",
+)
 async def detail(
     code: str,
     session: DBSession,
@@ -138,7 +162,11 @@ async def detail(
     return Detail.model_validate(await service.find(session, admin.id, code, owner_type="admin"))
 
 
-@router.get("/{code}/references", summary="查询本人文件引用")
+@router.get(
+    "/{code}/references",
+    summary="查询本人文件引用",
+    description="查询本人文件在个人中心头像或业务附件中的引用情况，便于回收前确认需解除的关联。",
+)
 async def references(
     code: str,
     session: DBSession,
@@ -153,7 +181,11 @@ async def references(
     return ["个人中心头像" if ref == "admin_profile" else "业务附件" for ref in refs]
 
 
-@router.get("/{code}/download", summary="下载本人文件")
+@router.get(
+    "/{code}/download",
+    summary="下载本人文件",
+    description="通过文件标识下载当前管理员的有效文件。成功时返回文件二进制内容和下载文件名。",
+)
 async def download(
     code: str,
     request: Request,
@@ -174,7 +206,11 @@ async def download(
     )
 
 
-@router.get("/{code}/preview", summary="预览本人图片")
+@router.get(
+    "/{code}/preview",
+    summary="预览本人图片",
+    description="读取本人图片并返回 WebP 预览内容。非图片文件返回 422。",
+)
 async def preview(
     code: str,
     request: Request,
@@ -190,7 +226,12 @@ async def preview(
     return Response(result, media_type="image/webp", headers={"Cache-Control": "private, no-store"})
 
 
-@router.delete("/{code}", status_code=204, summary="移入回收站")
+@router.delete(
+    "/{code}",
+    status_code=204,
+    summary="移入回收站",
+    description="将本人文件标记为已回收，保留期内可申请恢复。仍有业务引用时返回 409。",
+)
 async def remove(
     code: str,
     request: Request,
@@ -215,7 +256,11 @@ async def remove(
     await session.commit()
 
 
-@router.post("/{code}/restore", summary="恢复已回收文件")
+@router.post(
+    "/{code}/restore",
+    summary="恢复已回收文件",
+    description="按文件标识恢复本人回收站中的文件并返回文件信息。原文件已丢失时返回 409。",
+)
 async def restore(
     code: str,
     request: Request,

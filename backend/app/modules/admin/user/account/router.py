@@ -23,12 +23,20 @@ from app.modules.shared.user.account.service import (
     revoke_user_sessions,
 )
 
-router = APIRouter(prefix="/users", tags=["用户"])
+router = APIRouter(prefix="/users", tags=["用户管理"])
 PageNumber = Annotated[int, Query(ge=1, description="页码")]
 Size = Annotated[int, Query(ge=1, le=100, description="每页条数")]
 
 
-@router.get("", summary="分页查询用户", response_model_exclude_unset=True)
+@router.get(
+    "",
+    summary="分页查询用户",
+    response_model_exclude_unset=True,
+    description=(
+        "按用户 ID、昵称、完整联系方式、登录身份类型、"
+        "账号状态或时间范围筛选客户端用户，分页返回结果。"
+    ),
+)
 async def users(
     request: Request,
     session: DBSession,
@@ -65,7 +73,14 @@ async def users(
     )
 
 
-@router.get("/{user_id}", summary="查看用户资料")
+@router.get(
+    "/{user_id}",
+    summary="查看用户资料",
+    description=(
+        "按用户 ID 查询客户端账号及个人资料，"
+        "包括登录身份类型和密码变更状态。完整联系方式需单独授权查询。"
+    ),
+)
 async def detail(
     user_id: int,
     session: DBSession,
@@ -87,7 +102,11 @@ async def detail(
     )
 
 
-@router.get("/{user_id}/avatar/{code}", summary="读取用户头像")
+@router.get(
+    "/{user_id}/avatar/{code}",
+    summary="读取用户头像",
+    description="按用户 ID 和头像标识读取该用户当前头像的图片内容，不能用于读取其他私有文件。",
+)
 async def photo(
     user_id: int,
     code: str,
@@ -101,7 +120,14 @@ async def photo(
     return await avatar.read_avatar(session, request, user_id, code)
 
 
-@router.get("/{user_id}/contacts", summary="查看完整联系方式")
+@router.get(
+    "/{user_id}/contacts",
+    summary="查看完整联系方式",
+    description=(
+        "查询用户未脱敏的邮箱和手机号。"
+        "需要敏感信息查看权限，每次成功查看都会写入操作审计。"
+    ),
+)
 async def contacts(
     user_id: int,
     request: Request,
@@ -118,7 +144,11 @@ async def contacts(
     return result
 
 
-@router.get("/{user_id}/identities", summary="查看客户端登录身份")
+@router.get(
+    "/{user_id}/identities",
+    summary="查看客户端登录身份",
+    description="返回指定用户绑定的登录身份类型、脱敏标识、提供方和创建时间，不返回登录凭据。",
+)
 async def identities(
     user_id: int,
     session: DBSession,
@@ -141,7 +171,11 @@ async def identities(
     ]
 
 
-@router.get("/{user_id}/login-logs", summary="查看客户端登录记录")
+@router.get(
+    "/{user_id}/login-logs",
+    summary="查看客户端登录记录",
+    description="按记录 ID 倒序分页返回指定客户端用户的登录事件，不包含管理员登录记录。",
+)
 async def logs(
     user_id: int,
     session: DBSession,
@@ -169,7 +203,15 @@ async def logs(
     )
 
 
-@router.post("", status_code=201, summary="新增用户")
+@router.post(
+    "",
+    status_code=201,
+    summary="新增用户",
+    description=(
+        "使用邮箱或手机号及临时密码创建客户端用户。"
+        "需同时具备新增权限并启用后台新增开关，否则返回 403。"
+    ),
+)
 async def create(
     body: schema.Create,
     request: Request,
@@ -188,7 +230,11 @@ async def create(
     return schema.Created(id=user.id)
 
 
-@router.get("/{user_id}/management", summary="查看用户管理信息")
+@router.get(
+    "/{user_id}/management",
+    summary="查看用户管理信息",
+    description="返回后台维护的用户备注及停用信息。尚未建立管理记录时返回默认值。",
+)
 async def management(
     user_id: int,
     session: DBSession,
@@ -201,7 +247,12 @@ async def management(
     return schema.Management.model_validate(info) if info else schema.Management()
 
 
-@router.patch("/{user_id}/remark", status_code=204, summary="修改用户管理备注")
+@router.patch(
+    "/{user_id}/remark",
+    status_code=204,
+    summary="修改用户管理备注",
+    description="更新指定用户的内部管理备注并记录操作日志，不修改用户在客户端维护的个人资料。",
+)
 async def remark(
     user_id: int,
     body: schema.Remark,
@@ -217,7 +268,15 @@ async def remark(
     await service.audit(session, request, admin, user_id, "remark", "修改用户管理备注")
 
 
-@router.patch("/{user_id}/status", status_code=204, summary="设置用户状态")
+@router.patch(
+    "/{user_id}/status",
+    status_code=204,
+    summary="设置用户状态",
+    description=(
+        "启用或停用客户端用户。停用时记录操作人和时间并撤销现有会话。"
+        "目标状态与当前状态相同时返回 409。"
+    ),
+)
 async def status(
     user_id: int,
     body: schema.Status,
@@ -247,7 +306,15 @@ async def status(
     )
 
 
-@router.post("/{user_id}/reset-password", status_code=204, summary="重置用户密码")
+@router.post(
+    "/{user_id}/reset-password",
+    status_code=204,
+    summary="重置用户密码",
+    description=(
+        "为用户的本地登录身份设置临时密码，"
+        "撤销所有现有会话并要求下次登录后改密。没有本地身份时返回 409。"
+    ),
+)
 async def reset(
     user_id: int,
     body: schema.Reset,
@@ -262,7 +329,12 @@ async def reset(
     await service.audit(session, request, admin, user_id, "reset", "重置用户密码")
 
 
-@router.delete("/{user_id}/sessions", status_code=204, summary="撤销客户端全部会话")
+@router.delete(
+    "/{user_id}/sessions",
+    status_code=204,
+    summary="撤销客户端全部会话",
+    description="撤销指定客户端用户在所有设备上的会话。账号状态和密码保持不变，用户可重新登录。",
+)
 async def revoke(
     user_id: int,
     request: Request,

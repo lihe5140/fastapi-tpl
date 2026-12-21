@@ -106,7 +106,14 @@ async def list_policy_resources(
     )
 
 
-@router.get("/policy-resources/{resource_id}/roles", summary="查询 API 资源关联角色")
+@router.get(
+    "/policy-resources/{resource_id}/roles",
+    summary="查询 API 资源关联角色",
+    description=(
+        "按资源 ID 查询匹配该路径和请求方法的角色编码，"
+        "包含适用的通配授权。资源不存在返回 404，已失效返回 409。"
+    ),
+)
 async def list_resource_roles(
     resource_id: int,
     session: DBSession,

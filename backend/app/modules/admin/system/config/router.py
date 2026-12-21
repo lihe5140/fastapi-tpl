@@ -29,7 +29,14 @@ def readable(request: Request, admin: AdminAccount, group: Group) -> bool:
     return request.app.state.policy_manager.enforce(str(admin.id), resource.path, resource.method)
 
 
-@router.get(PATH, summary="查询可查看的系统配置组")
+@router.get(
+    PATH,
+    summary="查询可查看的系统配置组",
+    description=(
+        "按当前管理员的读取权限筛选配置组，"
+        "返回组编码和名称。具体参数请通过对应的分组接口读取。"
+    ),
+)
 async def groups(
     request: Request,
     admin: Annotated[
@@ -43,7 +50,14 @@ def register(group: Group) -> None:
     prefix = f"system.config.{group.code}"
     path = f"{PATH}/{group.code}"
 
-    @router.get(path, summary=f"查看{group.label}")
+    @router.get(
+        path,
+        summary=f"查看{group.label}",
+        description=(
+            f"读取{group.label}的生效值、字段定义和修订号，"
+            "并标明由部署环境锁定的字段和已覆盖的默认值。"
+        ),
+    )
     async def read(
         request: Request,
         session: DBSession,
@@ -56,7 +70,14 @@ def register(group: Group) -> None:
             request.app.state.settings, group, await overrides(session, group), revision
         )
 
-    @router.put(path, summary=f"修改{group.label}")
+    @router.put(
+        path,
+        summary=f"修改{group.label}",
+        description=(
+            f"提交当前修订号和需要修改的{group.label}字段。"
+            "修改锁定字段返回 403，修订号过期返回 409。"
+        ),
+    )
     async def update(
         body: SaveGroup,
         request: Request,
@@ -67,7 +88,14 @@ def register(group: Group) -> None:
     ) -> GroupDetail:
         return await service.save(session, request, admin, group, body)
 
-    @router.post(path + "/reset", summary=f"恢复默认{group.label}")
+    @router.post(
+        path + "/reset",
+        summary=f"恢复默认{group.label}",
+        description=(
+            f"提交当前修订号，移除{group.label}中可重置的配置覆盖值并返回生效结果。"
+            "修订号过期时返回 409。"
+        ),
+    )
     async def reset(
         body: Revision,
         request: Request,
@@ -83,7 +111,11 @@ for definition in GROUPS:
     register(definition)
 
 
-@router.get(ROOT + "/history", summary="查询配置变更记录")
+@router.get(
+    ROOT + "/history",
+    summary="查询配置变更记录",
+    description="按配置组编码分页查询变更记录，按修订号从新到旧排列。还需具备该组的读取权限。",
+)
 async def history(
     request: Request,
     session: DBSession,

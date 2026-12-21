@@ -32,7 +32,14 @@ return n
 """
 
 
-@router.post("/settings/mail/test", summary="使用已保存的配置发送测试邮件")
+@router.post(
+    "/settings/mail/test",
+    summary="使用已保存的配置发送测试邮件",
+    description=(
+        "提交收件地址和已保存的邮件配置修订号。每位管理员每分钟最多测试 3 次。"
+        "成功表示 SMTP 服务器已接收邮件，不保证最终送达。"
+    ),
+)
 async def test_mail(
     body: TestMail,
     request: Request,

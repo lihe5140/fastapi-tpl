@@ -14,7 +14,11 @@ from app.modules.shared.dict.service import options, read_item
 router = APIRouter(tags=["数据字典"])
 
 
-@router.get("/dict-types", summary="查询字典类型")
+@router.get(
+    "/dict-types",
+    summary="查询字典类型",
+    description="按排序值和 ID 返回全部字典类型，含停用类型，供后台维护使用。",
+)
 async def types(
     session: DBSession,
     admin: Annotated[AdminAccount, Depends(require_admin_permission("dict.types", "数据字典"))],
@@ -23,7 +27,14 @@ async def types(
     return [s.TypeRead.model_validate(row) for row in rows]
 
 
-@router.get("/dict-types/{type_id}/items", summary="查询字典项")
+@router.get(
+    "/dict-types/{type_id}/items",
+    summary="查询字典项",
+    description=(
+        "按字典类型 ID 查询全部字典项，含停用项，"
+        "按排序值和 ID 排列。类型不存在时返回 404。"
+    ),
+)
 async def items(
     type_id: int,
     session: DBSession,
@@ -38,7 +49,11 @@ async def items(
     return [read_item(row, group) for row in rows]
 
 
-@router.get("/dictionaries/{code}", summary="获取业务字典选项")
+@router.get(
+    "/dictionaries/{code}",
+    summary="获取业务字典选项",
+    description="按编码读取启用的业务选项。类型不存在、已停用或没有启用项时返回空数组。",
+)
 async def lookup(
     code: s.Code,
     session: DBSession,
@@ -47,7 +62,11 @@ async def lookup(
     return (await options(session, [code]))[code]
 
 
-@router.post("/dictionaries/batch", summary="批量获取业务字典选项")
+@router.post(
+    "/dictionaries/batch",
+    summary="批量获取业务字典选项",
+    description="提交字典编码列表，返回按编码分组的启用选项。没有可用选项的编码对应空数组。",
+)
 async def batch(
     body: s.Batch,
     session: DBSession,
@@ -56,7 +75,12 @@ async def batch(
     return await options(session, body.codes)
 
 
-@router.post("/dict-types", summary="新增字典类型", status_code=201)
+@router.post(
+    "/dict-types",
+    summary="新增字典类型",
+    status_code=201,
+    description="指定唯一编码、名称及字符串或整数值类型。编码重复时返回 409。",
+)
 async def create_type(
     body: s.TypeCreate,
     request: Request,
@@ -70,7 +94,11 @@ async def create_type(
     return s.TypeRead.model_validate(row)
 
 
-@router.patch("/dict-types/{type_id}", summary="编辑字典类型")
+@router.patch(
+    "/dict-types/{type_id}",
+    summary="编辑字典类型",
+    description="按 ID 修改名称、状态、排序值或备注。字典编码和值类型创建后不可修改。",
+)
 async def update_type(
     type_id: int,
     body: s.TypePatch,
@@ -87,7 +115,12 @@ async def update_type(
     return s.TypeRead.model_validate(row)
 
 
-@router.delete("/dict-types/{type_id}", summary="删除字典类型", status_code=204)
+@router.delete(
+    "/dict-types/{type_id}",
+    summary="删除字典类型",
+    status_code=204,
+    description="仅允许删除没有字典项的非内置类型。内置类型或仍有字典项时返回 409。",
+)
 async def delete_type(
     type_id: int,
     request: Request,
@@ -100,7 +133,15 @@ async def delete_type(
     await service.persist(session, request, admin, row, "delete")
 
 
-@router.post("/dict-items", summary="新增字典项", status_code=201)
+@router.post(
+    "/dict-items",
+    summary="新增字典项",
+    status_code=201,
+    description=(
+        "在指定类型下添加选项，实际值必须符合字典值类型且在组内唯一。"
+        "设置新默认项会取消原默认项。"
+    ),
+)
 async def create_item(
     body: s.ItemCreate,
     request: Request,
@@ -115,7 +156,11 @@ async def create_item(
     return read_item(row, group)
 
 
-@router.patch("/dict-items/{item_id}", summary="编辑字典项")
+@router.patch(
+    "/dict-items/{item_id}",
+    summary="编辑字典项",
+    description="修改显示名称、样式、排序或默认状态等属性，保留实际值。停用选项会取消其默认标记。",
+)
 async def update_item(
     item_id: int,
     body: s.ItemPatch,
@@ -132,7 +177,12 @@ async def update_item(
     return read_item(row, group)
 
 
-@router.delete("/dict-items/{item_id}", summary="删除字典项", status_code=204)
+@router.delete(
+    "/dict-items/{item_id}",
+    summary="删除字典项",
+    status_code=204,
+    description="按 ID 删除非内置字典项。内置项返回 409，字典项不存在时返回 404。",
+)
 async def delete_item(
     item_id: int,
     request: Request,

@@ -14,7 +14,11 @@ from app.modules.admin.system.policy.dependencies import require_admin_permissio
 router = APIRouter(prefix="/equipment", tags=["设备台账"])
 
 
-@router.get("", summary="分页查询设备")
+@router.get(
+    "",
+    summary="分页查询设备",
+    description="按设备名称关键词筛选设备，按 ID 倒序返回分页记录、总数和当前管理员的登记权限。",
+)
 async def list_equipment(
     request: Request,
     admin: Annotated[AdminAccount, Depends(require_admin_permission("equipment.list", "设备台账"))],
@@ -41,7 +45,12 @@ async def list_equipment(
     )
 
 
-@router.post("", status_code=201, summary="登记设备")
+@router.post(
+    "",
+    status_code=201,
+    summary="登记设备",
+    description="提交设备名称及唯一设备编号，登记成功后返回设备信息。编号已存在时返回 409。",
+)
 async def create_equipment(
     body: EquipmentCreate,
     request: Request,

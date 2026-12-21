@@ -19,7 +19,14 @@ from app.modules.admin.system.policy.dependencies import require_admin_permissio
 router = APIRouter(tags=["部门管理"])
 
 
-@router.get("/departments", summary="查询部门树及直接成员数")
+@router.get(
+    "/departments",
+    summary="查询部门树及直接成员数",
+    description=(
+        "按名称和状态筛选部门，保留匹配节点的上级路径。"
+        "成员数只统计直接归属该部门且未删除的管理员。"
+    ),
+)
 async def tree(
     session: DBSession,
     admin: Annotated[
@@ -31,7 +38,11 @@ async def tree(
     return await service.views(session, name=name, status=status)
 
 
-@router.get("/department-options", summary="查询分配部门选项")
+@router.get(
+    "/department-options",
+    summary="查询分配部门选项",
+    description="返回用于分配部门的树形选项，包含部门状态，便于回显已有归属并区分停用部门。",
+)
 async def options(
     session: DBSession,
     admin: Annotated[
@@ -41,7 +52,11 @@ async def options(
     return service.options(await service.departments(session))
 
 
-@router.get("/department-leaders", summary="查询可任命的部门负责人")
+@router.get(
+    "/department-leaders",
+    summary="查询可任命的部门负责人",
+    description="按账号名称排序返回已启用且未删除的管理员 ID 和账号，供选择部门负责人。",
+)
 async def leaders(
     session: DBSession,
     admin: Annotated[
@@ -63,7 +78,11 @@ async def detail(session: DBSession, department_id: int) -> DepartmentView:
     return rows[0]
 
 
-@router.get("/departments/{department_id}", summary="查询部门详情")
+@router.get(
+    "/departments/{department_id}",
+    summary="查询部门详情",
+    description="根据部门 ID 获取部门资料、负责人和直接成员数。部门不存在时返回 404。",
+)
 async def read(
     department_id: int,
     session: DBSession,
@@ -74,7 +93,15 @@ async def read(
     return await detail(session, department_id)
 
 
-@router.post("/departments", summary="新增部门", status_code=201)
+@router.post(
+    "/departments",
+    summary="新增部门",
+    status_code=201,
+    description=(
+        "创建顶级部门或指定上级部门，可选择启用中的管理员担任负责人。"
+        "部门编码或同级名称重复时返回 409。"
+    ),
+)
 async def create(
     body: DepartmentCreate,
     request: Request,
@@ -87,7 +114,14 @@ async def create(
     return await detail(session, key)
 
 
-@router.patch("/departments/{department_id}", summary="修改部门")
+@router.patch(
+    "/departments/{department_id}",
+    summary="修改部门",
+    description=(
+        "更新部门资料、上级、负责人或状态。"
+        "不能移至自己或下级部门之下，仍有启用的子部门时不能停用。"
+    ),
+)
 async def update(
     department_id: int,
     body: DepartmentPatch,
@@ -101,7 +135,12 @@ async def update(
     return await detail(session, department_id)
 
 
-@router.delete("/departments/{department_id}", summary="删除部门", status_code=204)
+@router.delete(
+    "/departments/{department_id}",
+    summary="删除部门",
+    status_code=204,
+    description="删除没有子部门和直属成员的部门。仍有关联的子部门或管理员时返回 409。",
+)
 async def remove(
     department_id: int,
     request: Request,

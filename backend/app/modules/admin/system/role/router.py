@@ -31,7 +31,11 @@ def role_response(role: AdminRole, scope: RoleScope) -> RoleResponse:
     return result
 
 
-@router.get("/role-options", summary="查询可分配角色")
+@router.get(
+    "/role-options",
+    summary="查询可分配角色",
+    description="返回当前管理员有权分配且处于启用状态的角色 ID 和名称，供账号表单单选。",
+)
 async def role_options(
     session: DBSession,
     admin: Annotated[
@@ -46,7 +50,14 @@ async def role_options(
     ]
 
 
-@router.get("/role-permission-tree", summary="配置角色菜单和操作权限")
+@router.get(
+    "/role-permission-tree",
+    summary="配置角色菜单和操作权限",
+    description=(
+        "返回角色授权编辑所需的菜单树、可选操作和权限依赖。"
+        "此接口仅读取选项，授权随角色保存。"
+    ),
+)
 async def permission_tree(
     request: Request,
     session: DBSession,
@@ -97,7 +108,14 @@ async def list_roles(
     )
 
 
-@router.get("/roles/{role_id}", summary="查询管理员角色详情")
+@router.get(
+    "/roles/{role_id}",
+    summary="查询管理员角色详情",
+    description=(
+        "返回角色资料、成员数和可管理状态。"
+        "仅对当前管理员可管理的普通角色返回已选菜单和操作。"
+    ),
+)
 async def get_role(
     role_id: int,
     request: Request,
@@ -190,7 +208,15 @@ async def save_role(
     return role_response(role, scope)
 
 
-@router.post("/roles", status_code=201, summary="创建管理员角色和授权")
+@router.post(
+    "/roles",
+    status_code=201,
+    summary="创建管理员角色和授权",
+    description=(
+        "创建角色，可同时提交菜单和操作授权。"
+        "授权范围不能超出当前管理员的权限，角色编码重复时返回 409。"
+    ),
+)
 async def create_role(
     body: RoleCreate,
     request: Request,
@@ -202,7 +228,14 @@ async def create_role(
     return await save_role(request, session, admin, body)
 
 
-@router.patch("/roles/{role_id}", summary="更新管理员角色和授权")
+@router.patch(
+    "/roles/{role_id}",
+    summary="更新管理员角色和授权",
+    description=(
+        "修改角色资料或授权。省略 permissions 保留原授权，"
+        "停用角色将撤销成员会话。超级管理员角色不能停用或修改授权。"
+    ),
+)
 async def update_role(
     role_id: int,
     body: RoleUpdate,
@@ -215,7 +248,12 @@ async def update_role(
     return await save_role(request, session, admin, body, role_id)
 
 
-@router.delete("/roles/{role_id}", status_code=204, summary="删除无成员角色")
+@router.delete(
+    "/roles/{role_id}",
+    status_code=204,
+    summary="删除无成员角色",
+    description="删除当前管理员有权管理的无成员角色。内置超级管理员角色或仍有成员的角色返回 409。",
+)
 async def delete_role(
     role_id: int,
     request: Request,

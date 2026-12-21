@@ -111,6 +111,16 @@ class ArchitectureTests(TestCase):
             )
             self.assertEqual(settings.check_resources_on_startup, expected)
 
+    def test_operation_descriptions(self):
+        for path, operations in app.openapi()["paths"].items():
+            for method, operation in operations.items():
+                if not isinstance(operation, dict) or "responses" not in operation:
+                    continue
+                with self.subTest(path=path, method=method):
+                    description = operation.get("description", "").strip()
+                    self.assertRegex(description, r"[一-鿿]", "请补充中文接口说明")
+                    self.assertNotEqual(description, operation.get("summary", "").strip())
+
     def test_public_contract(self):
         schema = app.openapi()
         self.assertEqual(

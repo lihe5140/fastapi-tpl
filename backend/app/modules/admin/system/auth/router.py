@@ -119,7 +119,15 @@ async def me(
     return result
 
 
-@router.post("/password", status_code=204, summary="修改本人密码并撤销已有会话")
+@router.post(
+    "/password",
+    status_code=204,
+    summary="修改本人密码并撤销已有会话",
+    description=(
+        "验证当前密码后设置新密码，"
+        "解除强制改密要求并撤销所有管理员会话。成功后需重新登录。"
+    ),
+)
 async def change_password(
     body: PasswordChange,
     request: Request,
@@ -148,12 +156,23 @@ async def change_password(
     await session.commit()
 
 
-@router.get("/profile", summary="查看本人资料")
+@router.get(
+    "/profile",
+    summary="查看本人资料",
+    description="返回当前管理员的账号、角色、所属部门路径、联系方式及头像等个人资料。",
+)
 async def read_profile(admin: CurrentAdmin, session: DBSession) -> ProfileResponse:
     return await profile_response(session, admin, await get_profile(session, admin.id))
 
 
-@router.patch("/profile", summary="更新本人资料")
+@router.patch(
+    "/profile",
+    summary="更新本人资料",
+    description=(
+        "按提交字段更新姓名、邮箱、手机号、岗位或个人简介。"
+        "账号、角色和部门由管理员账号管理接口维护。"
+    ),
+)
 async def update_profile(
     body: ProfileUpdate, request: Request, admin: CurrentAdmin, session: DBSession
 ) -> ProfileResponse:
@@ -177,7 +196,11 @@ async def update_profile(
     return result
 
 
-@router.get("/avatar/{filename}", summary="读取本人头像")
+@router.get(
+    "/avatar/{filename}",
+    summary="读取本人头像",
+    description="按文件名读取当前管理员正在使用的 WebP 头像。文件名与本人当前头像不符时返回 404。",
+)
 async def read_avatar(
     filename: str, request: Request, admin: CurrentAdmin, session: DBSession
 ) -> Response:
@@ -283,13 +306,24 @@ async def change_avatar(
     return AvatarResponse(avatar=new)
 
 
-@router.post("/avatar", summary="上传本人头像")
+@router.post(
+    "/avatar",
+    summary="上传本人头像",
+    description=(
+        "通过 file 字段上传头像，"
+        "校验图片格式和大小后转换为 WebP，替换当前头像并返回新地址。"
+    ),
+)
 async def upload_avatar(
     file: UploadFile, request: Request, admin: CurrentAdmin, session: DBSession
 ) -> AvatarResponse:
     return await change_avatar(request, admin, session, await file.read(MAX_BYTES + 1))
 
 
-@router.delete("/avatar", summary="恢复默认头像")
+@router.delete(
+    "/avatar",
+    summary="恢复默认头像",
+    description="解除当前管理员的自定义头像关联，返回空头像地址，供客户端显示默认头像。",
+)
 async def reset_avatar(request: Request, admin: CurrentAdmin, session: DBSession) -> AvatarResponse:
     return await change_avatar(request, admin, session, None)

@@ -110,7 +110,15 @@ async def logout(
     )
 
 
-@router.post("/password", status_code=204, summary="修改本人密码并撤销全部会话")
+@router.post(
+    "/password",
+    status_code=204,
+    summary="修改本人密码并撤销全部会话",
+    description=(
+        "校验当前密码后更新本地登录密码并撤销全部客户端会话。"
+        "当前密码错误或新旧密码相同时返回 400。"
+    ),
+)
 async def password(
     body: PasswordChange, user: AuthenticatedUser, session: DBSession, request: Request
 ) -> None:
@@ -166,7 +174,11 @@ async def update_profile(
     return UserProfileResponse.model_validate(profile)
 
 
-@profile_router.get("/avatar/{code}", summary="读取本人头像")
+@profile_router.get(
+    "/avatar/{code}",
+    summary="读取本人头像",
+    description="根据头像标识读取当前登录用户的头像图片，仅允许访问本人当前关联的头像。",
+)
 async def read_avatar(
     code: str, user: CurrentUser, session: DBSession, request: Request
 ) -> Response:
@@ -182,14 +194,25 @@ async def save_avatar(
     return UserProfileResponse.model_validate(profile)
 
 
-@profile_router.post("/avatar", summary="更新本人头像")
+@profile_router.post(
+    "/avatar",
+    summary="更新本人头像",
+    description=(
+        "通过 file 字段上传图片，"
+        "校验并处理后替换当前客户端用户的头像，返回更新后的个人资料。"
+    ),
+)
 async def upload_avatar(
     file: UploadFile, user: CurrentUser, session: DBSession, request: Request
 ) -> UserProfileResponse:
     return await save_avatar(session, request, user, await file.read(avatar.MAX_BYTES + 1))
 
 
-@profile_router.delete("/avatar", summary="恢复默认头像")
+@profile_router.delete(
+    "/avatar",
+    summary="恢复默认头像",
+    description="清除当前登录用户的自定义头像关联，恢复默认头像，保留其他个人资料。",
+)
 async def reset_avatar(
     user: CurrentUser, session: DBSession, request: Request
 ) -> UserProfileResponse:

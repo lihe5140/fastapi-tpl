@@ -68,7 +68,14 @@ def assignable(scope: RoleScope, role_id: int) -> AdminRole:
     return role
 
 
-@router.get("", summary="分页查询管理员账号")
+@router.get(
+    "",
+    summary="分页查询管理员账号",
+    description=(
+        "按账号、联系方式、角色、部门和状态筛选管理员。"
+        "部门 ID 为 0 表示未分配，可选择包含下级部门。"
+    ),
+)
 async def list_accounts(
     session: DBSession,
     admin: Annotated[
@@ -256,7 +263,12 @@ async def save_account(
     return result
 
 
-@router.post("", status_code=201, summary="创建管理员并分配角色")
+@router.post(
+    "",
+    status_code=201,
+    summary="创建管理员并分配角色",
+    description="创建管理员并绑定一个可分配的启用角色，可指定部门和账号状态。账号重复时返回 409。",
+)
 async def create_account(
     body: AdminCreate,
     request: Request,
@@ -268,7 +280,11 @@ async def create_account(
     return await save_account(session, request, actor, body)
 
 
-@router.patch("/{account_id}", summary="编辑管理员账号")
+@router.patch(
+    "/{account_id}",
+    summary="编辑管理员账号",
+    description="更新指定管理员的资料、角色或部门。变更角色须有分配权限，不能修改自己的角色。",
+)
 async def update_account(
     account_id: int,
     body: AdminUpdate,
@@ -281,7 +297,11 @@ async def update_account(
     return await save_account(session, request, actor, body, account_id)
 
 
-@router.patch("/{account_id}/status", summary="启用或禁用管理员账号")
+@router.patch(
+    "/{account_id}/status",
+    summary="启用或禁用管理员账号",
+    description="软删除指定管理员并撤销其会话。不能删除本人，部门负责人需先完成交接。",
+)
 async def update_account_status(
     account_id: int,
     body: AdminStatusUpdate,
@@ -301,7 +321,12 @@ async def update_account_status(
     )
 
 
-@router.delete("/{account_id}", status_code=204, summary="删除管理员账号")
+@router.delete(
+    "/{account_id}",
+    status_code=204,
+    summary="删除管理员账号",
+    description="启用或停用指定管理员。不能停用本人，停用部门负责人前需先移交或清空负责人。",
+)
 async def delete_account(
     account_id: int,
     request: Request,
@@ -342,7 +367,12 @@ async def delete_account(
     await _notify_policy_change(request)
 
 
-@router.post("/{account_id}/reset-password", status_code=204, summary="设置临时密码")
+@router.post(
+    "/{account_id}/reset-password",
+    status_code=204,
+    summary="设置临时密码",
+    description="为指定管理员设置临时密码并撤销其已有会话。该管理员下次登录后必须修改密码。",
+)
 async def reset_password(
     account_id: int,
     body: NewPassword,
@@ -375,7 +405,12 @@ async def reset_password(
     await session.commit()
 
 
-@router.delete("/{account_id}/sessions", status_code=204, summary="撤销账号所有设备会话")
+@router.delete(
+    "/{account_id}/sessions",
+    status_code=204,
+    summary="撤销账号所有设备会话",
+    description="使指定管理员在所有设备上的会话失效，保留账号状态、角色和密码。",
+)
 async def revoke_sessions(
     account_id: int,
     request: Request,

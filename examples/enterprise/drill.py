@@ -531,11 +531,18 @@ def drill(tmp):
             "assets.update",
             "assets.delete",
         }
+        from app.main import app
+
+        # 旧库的空说明按模板路由补齐，其他字段仍与原记录逐项比对。
+        descriptions = app.state.permission_resources
         for code, resource in old_api.items():
             if code in {"user.account.update", "user.account.delete"}:
                 assert new_api[code]["status"] == "inactive"
             else:
                 expected = dict(resource)
+                if not resource["description"] and code in descriptions:
+                    expected["description"] = descriptions[code].description
+                    expected["updated_at"] = new_api[code]["updated_at"]
                 if code.startswith("user.account.") and resource["group_name"] == "客户端用户":
                     expected["group_name"] = "用户"
                     expected["name"] = resource["name"].replace("客户端用户", "用户")
