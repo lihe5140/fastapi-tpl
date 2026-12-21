@@ -9,14 +9,14 @@ from app.database.base import Base
 
 class UserManagement(Base):
     __tablename__ = "user_management"
-    __table_args__ = {"comment": "客户端用户内部管理信息"}
+    __table_args__ = {"comment": "用户内部管理信息"}
 
     user_id: Mapped[int] = mapped_column(
         BigInteger,
         ForeignKey("user_account.id", ondelete="CASCADE"),
         primary_key=True,
         autoincrement=False,
-        comment="客户端用户 ID",
+        comment="用户 ID",
     )
     remark: Mapped[str | None] = mapped_column(String(500), comment="内部管理备注")
     disabled_reason: Mapped[str | None] = mapped_column(String(255), comment="当前停用原因")

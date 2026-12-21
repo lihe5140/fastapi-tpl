@@ -132,7 +132,7 @@
   {
     "code": "users.accounts",
     "parent_code": "users",
-    "name": "客户端用户",
+    "name": "用户管理",
     "path": "/users/accounts",
     "icon": "user",
     "menu_type": "menu",

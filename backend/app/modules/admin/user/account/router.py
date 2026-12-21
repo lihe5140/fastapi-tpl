@@ -23,17 +23,17 @@ from app.modules.shared.user.account.service import (
     revoke_user_sessions,
 )
 
-router = APIRouter(prefix="/users", tags=["客户端用户"])
+router = APIRouter(prefix="/users", tags=["用户"])
 PageNumber = Annotated[int, Query(ge=1, description="页码")]
 Size = Annotated[int, Query(ge=1, le=100, description="每页条数")]
 
 
-@router.get("", summary="分页查询客户端用户", response_model_exclude_unset=True)
+@router.get("", summary="分页查询用户", response_model_exclude_unset=True)
 async def users(
     request: Request,
     session: DBSession,
     admin: Annotated[
-        AdminAccount, Depends(require_admin_permission("user.account.list", "客户端用户"))
+        AdminAccount, Depends(require_admin_permission("user.account.list", "用户"))
     ],
     page: PageNumber = 1,
     page_size: Size = 20,
@@ -65,12 +65,12 @@ async def users(
     )
 
 
-@router.get("/{user_id}", summary="查看客户端用户资料")
+@router.get("/{user_id}", summary="查看用户资料")
 async def detail(
     user_id: int,
     session: DBSession,
     _admin: Annotated[
-        AdminAccount, Depends(require_admin_permission("user.account.detail", "客户端用户"))
+        AdminAccount, Depends(require_admin_permission("user.account.detail", "用户"))
     ],
 ) -> schema.Detail:
     user = await service.account(session, user_id)
@@ -87,14 +87,14 @@ async def detail(
     )
 
 
-@router.get("/{user_id}/avatar/{code}", summary="读取客户端用户头像")
+@router.get("/{user_id}/avatar/{code}", summary="读取用户头像")
 async def photo(
     user_id: int,
     code: str,
     request: Request,
     session: DBSession,
     _admin: Annotated[
-        AdminAccount, Depends(require_admin_permission("user.account.avatar", "客户端用户"))
+        AdminAccount, Depends(require_admin_permission("user.account.avatar", "用户"))
     ],
 ) -> Response:
     await service.account(session, user_id)
@@ -107,13 +107,13 @@ async def contacts(
     request: Request,
     session: DBSession,
     admin: Annotated[
-        AdminAccount, Depends(require_admin_permission("user.account.view_sensitive", "客户端用户"))
+        AdminAccount, Depends(require_admin_permission("user.account.view_sensitive", "用户"))
     ],
 ) -> schema.Contacts:
     user = await service.account(session, user_id)
     result = schema.Contacts(email=user.email, mobile=user.mobile)
     await service.audit(
-        session, request, admin, user_id, "contacts", "查看客户端用户完整联系方式", 200
+        session, request, admin, user_id, "contacts", "查看用户完整联系方式", 200
     )
     return result
 
@@ -123,7 +123,7 @@ async def identities(
     user_id: int,
     session: DBSession,
     _admin: Annotated[
-        AdminAccount, Depends(require_admin_permission("user.account.identities", "客户端用户"))
+        AdminAccount, Depends(require_admin_permission("user.account.identities", "用户"))
     ],
 ) -> list[schema.Identity]:
     await service.account(session, user_id)
@@ -146,7 +146,7 @@ async def logs(
     user_id: int,
     session: DBSession,
     _admin: Annotated[
-        AdminAccount, Depends(require_admin_permission("user.account.logs", "客户端用户"))
+        AdminAccount, Depends(require_admin_permission("user.account.logs", "用户"))
     ],
     page: PageNumber = 1,
     page_size: Size = 20,
@@ -169,31 +169,31 @@ async def logs(
     )
 
 
-@router.post("", status_code=201, summary="新增客户端用户")
+@router.post("", status_code=201, summary="新增用户")
 async def create(
     body: schema.Create,
     request: Request,
     session: DBSession,
     admin: Annotated[
-        AdminAccount, Depends(require_admin_permission("user.account.create", "客户端用户"))
+        AdminAccount, Depends(require_admin_permission("user.account.create", "用户"))
     ],
 ) -> schema.Created:
     config = await runtime_values(request, session, USER)
     if not config["admin_creation_enabled"]:
-        raise HTTPException(403, "系统配置已关闭后台新增客户端用户")
+        raise HTTPException(403, "系统配置已关闭后台新增用户")
     user = await create_user(
         session, body.identity_type, body.identifier, body.password, temporary=True
     )
-    await service.audit(session, request, admin, user.id, "create", "新增客户端用户", 201)
+    await service.audit(session, request, admin, user.id, "create", "新增用户", 201)
     return schema.Created(id=user.id)
 
 
-@router.get("/{user_id}/management", summary="查看客户端用户管理信息")
+@router.get("/{user_id}/management", summary="查看用户管理信息")
 async def management(
     user_id: int,
     session: DBSession,
     _admin: Annotated[
-        AdminAccount, Depends(require_admin_permission("user.account.management", "客户端用户"))
+        AdminAccount, Depends(require_admin_permission("user.account.management", "用户"))
     ],
 ) -> schema.Management:
     await service.account(session, user_id)
@@ -201,30 +201,30 @@ async def management(
     return schema.Management.model_validate(info) if info else schema.Management()
 
 
-@router.patch("/{user_id}/remark", status_code=204, summary="修改客户端用户管理备注")
+@router.patch("/{user_id}/remark", status_code=204, summary="修改用户管理备注")
 async def remark(
     user_id: int,
     body: schema.Remark,
     request: Request,
     session: DBSession,
     admin: Annotated[
-        AdminAccount, Depends(require_admin_permission("user.account.remark", "客户端用户"))
+        AdminAccount, Depends(require_admin_permission("user.account.remark", "用户"))
     ],
 ) -> None:
     await service.account(session, user_id, lock=True)
     info = await service.management_for_update(session, user_id, admin.id)
     info.remark = body.remark or None
-    await service.audit(session, request, admin, user_id, "remark", "修改客户端用户管理备注")
+    await service.audit(session, request, admin, user_id, "remark", "修改用户管理备注")
 
 
-@router.patch("/{user_id}/status", status_code=204, summary="设置客户端用户状态")
+@router.patch("/{user_id}/status", status_code=204, summary="设置用户状态")
 async def status(
     user_id: int,
     body: schema.Status,
     request: Request,
     session: DBSession,
     admin: Annotated[
-        AdminAccount, Depends(require_admin_permission("user.account.status", "客户端用户"))
+        AdminAccount, Depends(require_admin_permission("user.account.status", "用户"))
     ],
 ) -> None:
     user = await service.account(session, user_id, lock=True)
@@ -243,23 +243,23 @@ async def status(
         admin,
         user_id,
         "status",
-        "停用客户端用户" if body.status == "disabled" else "启用客户端用户",
+        "停用用户" if body.status == "disabled" else "启用用户",
     )
 
 
-@router.post("/{user_id}/reset-password", status_code=204, summary="重置客户端用户密码")
+@router.post("/{user_id}/reset-password", status_code=204, summary="重置用户密码")
 async def reset(
     user_id: int,
     body: schema.Reset,
     request: Request,
     session: DBSession,
     admin: Annotated[
-        AdminAccount, Depends(require_admin_permission("user.account.reset", "客户端用户"))
+        AdminAccount, Depends(require_admin_permission("user.account.reset", "用户"))
     ],
 ) -> None:
     user = await service.account(session, user_id, lock=True)
     await change_password(session, user, body.password)
-    await service.audit(session, request, admin, user_id, "reset", "重置客户端用户密码")
+    await service.audit(session, request, admin, user_id, "reset", "重置用户密码")
 
 
 @router.delete("/{user_id}/sessions", status_code=204, summary="撤销客户端全部会话")
@@ -268,7 +268,7 @@ async def revoke(
     request: Request,
     session: DBSession,
     admin: Annotated[
-        AdminAccount, Depends(require_admin_permission("user.account.revoke", "客户端用户"))
+        AdminAccount, Depends(require_admin_permission("user.account.revoke", "用户"))
     ],
 ) -> None:
     user = await service.account(session, user_id, lock=True)

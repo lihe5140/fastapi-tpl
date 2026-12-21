@@ -1,4 +1,4 @@
-"""客户端用户内部管理信息，首次管理操作时写入。"""
+"""用户内部管理信息，首次管理操作时写入。"""
 
 import sqlalchemy as sa
 from alembic import op
@@ -16,7 +16,7 @@ def upgrade() -> None:
             sa.ForeignKey("user_account.id", ondelete="CASCADE"),
             primary_key=True,
             autoincrement=False,
-            comment="客户端用户 ID",
+            comment="用户 ID",
         ),
         sa.Column("remark", sa.String(500), comment="内部管理备注"),
         sa.Column("disabled_reason", sa.String(255), comment="当前停用原因"),
@@ -25,7 +25,7 @@ def upgrade() -> None:
         sa.Column("updated_by", sa.BigInteger(), nullable=False, comment="最后操作管理员 ID"),
         sa.Column("created_at", sa.DateTime(), nullable=False, comment="创建时间"),
         sa.Column("updated_at", sa.DateTime(), nullable=False, comment="更新时间"),
-        comment="客户端用户内部管理信息",
+        comment="用户内部管理信息",
     )
 
 

@@ -237,7 +237,7 @@ export default function Users() {
       paginated
       actionRef={action}
       columns={columns}
-      headerTitle="客户端用户"
+      headerTitle="用户管理"
       columnsState={{ defaultValue: { gender: { show: false } } }}
       onRecordsLoaded={(_, page) =>
         setCreationEnabled(

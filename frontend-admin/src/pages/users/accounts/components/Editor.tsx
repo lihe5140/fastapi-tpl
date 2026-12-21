@@ -48,7 +48,7 @@ function Password() {
 }
 
 const titles = {
-  create: '新增客户端用户',
+  create: '新增用户',
   reset: '重置密码',
   remark: '编辑管理备注',
   disable: '停用用户',

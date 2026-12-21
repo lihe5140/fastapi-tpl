@@ -48,7 +48,7 @@ class Contacts(BaseModel):
 
 
 class Summary(Contacts):
-    id: int = Field(description="客户端用户 ID")
+    id: int = Field(description="用户 ID")
     nickname: str | None = Field(description="昵称")
     avatar: str | None = Field(description="受保护的头像地址")
     gender: int | None = Field(description="性别编码")
@@ -94,7 +94,7 @@ class Page[T](BaseModel):
 
 
 class UserPage(Page[ListItem]):
-    admin_creation_enabled: bool = Field(description="允许后台新增客户端用户")
+    admin_creation_enabled: bool = Field(description="允许后台新增用户")
 
 
 class Created(BaseModel):
