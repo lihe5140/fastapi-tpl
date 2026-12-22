@@ -42,6 +42,7 @@ P1、P2 每次只引入一个可独立验收的能力。立项时写明调用方
 ├── backend/
 │   ├── app/
 │   │   ├── main.py                  应用启动、健康依赖、异常处理
+│   │   ├── api/tags.py              OpenAPI 分组名称、中文说明和展示顺序
 │   │   ├── api/v1/                  router、admin、app、public、health
 │   │   ├── core/                    环境、时间、令牌及限流算法
 │   │   ├── database/                Base、异步会话、模型汇总
@@ -159,6 +160,9 @@ uv run --no-sync python -m scripts.check_contract --compare "$baseline_dir/basel
 - `api/v1/router.py` 统一挂载 `/api/v1/admin`、`/api/v1/app`、`/api/v1/public`。端级文件汇总模块。模块只声明本地前缀，例如 `/equipment`。健康探针保留 `/health/live`、`/health/ready`。公开接口仅返回明确允许的字段。
 - 路径资源名用小写，多个单词用短横线，字段和查询参数用 snake_case。GET 读取，POST 创建或触发动作，PATCH 部分修改，PUT 替换指定资源，DELETE 删除或撤销。PATCH 明确区分省略、空值和清空。重要写操作说明重试和幂等策略。
 - 新分页接口默认 `page=1`、`page_size=20`，每页 1–100 条。先过滤再计数，排序以唯一键兜底，空页返回空数组和真实总数。新接口返回 `items`、`total`、`page`、`page_size`。保留资产列表的附加能力字段和角色接口省略两个分页参数时的数组响应。
+- OpenAPI 分组在 [api/tags.py](../backend/app/api/tags.py) 统一管理。优先复用已有分组。新增分组时在 `ApiTag` 定义名称，并按展示顺序在 `OPENAPI_TAGS` 注册名称和中文说明。
+- 在 `api/v1/admin.py`、`app.py` 或 `router.py` 挂载时指定分组，例如 `router.include_router(asset_router, tags=[ApiTag.ASSET])`。业务模块只声明本地路由与接口说明，不反向导入 `app.api`。多个路由模块可共享同一分组。移除最后一个使用者时同步删除注册项和常量。
+- 在 backend 下运行 `uv run --no-sync python -m unittest tests.test_architecture` 检查分组覆盖、重复、闲置和中文说明。核对 OpenAPI 差异后按契约基线流程更新快照。分组名称不参与 Casbin 授权。
 - Pydantic 输入与输出分离，明确可写字段、长度、枚举、时区、空值和默认值。避免原样输出 ORM。新增接口提供中文 `summary` 和 `description`、字段描述、成功结构和错误条件。摘要概括操作，说明补充调用前提、数据范围、返回内容或关键副作用，避免重复摘要。动态注册的路由同样适用。保留 OpenAPI 的 operationId、引用名称和已有响应体结构。
 - 读取或更新成功通常返回 200，创建返回 201，无响应体返回 204。未认证 401，权限不足 403，资源不存在 404，状态或唯一性冲突 409，超限 413，字段校验失败 422，限流 429。错误返回 `code`、`message`、`request_id` 并保留 FastAPI `detail`，校验失败允许结构化明细。使用 `X-Request-ID` 排障，500 响应不得透出栈或敏感内容。
 

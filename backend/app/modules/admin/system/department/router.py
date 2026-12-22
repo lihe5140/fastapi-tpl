@@ -16,7 +16,7 @@ from app.modules.admin.system.department.schemas import (
 )
 from app.modules.admin.system.policy.dependencies import require_admin_permission
 
-router = APIRouter(tags=["部门管理"])
+router = APIRouter()
 
 
 @router.get(

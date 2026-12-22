@@ -40,7 +40,7 @@ from app.modules.shared.files.validation import MB, image_bytes
 from app.modules.shared.session.schemas import RefreshRequest, TokenResponse
 from app.modules.shared.session.service import revoke_refresh_token, rotate_refresh_token
 
-router = APIRouter(prefix="/auth", tags=["管理员认证"])
+router = APIRouter(prefix="/auth")
 
 
 @router.post(

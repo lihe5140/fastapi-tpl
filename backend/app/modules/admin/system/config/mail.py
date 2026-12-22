@@ -13,7 +13,7 @@ from app.modules.shared.config.service import effective, overrides, version
 from app.modules.shared.mail.config import SECRET, Mail, address
 from app.modules.shared.mail.service import send_mail
 
-router = APIRouter(tags=["系统配置"])
+router = APIRouter()
 
 
 class TestMail(Revision):

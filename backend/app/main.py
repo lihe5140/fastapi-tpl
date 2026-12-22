@@ -14,6 +14,7 @@ from sqlalchemy import text
 
 from app.api.docs import register_docs
 from app.api.openapi import TemplateAPI
+from app.api.tags import OPENAPI_TAGS
 from app.api.v1.router import router as api_router
 from app.core.config import get_settings
 from app.core.errors import error_response, register_errors
@@ -111,40 +112,7 @@ def create_app() -> FastAPI:
         debug=settings.debug,
         version=version,
         lifespan=lifespan,
-        openapi_tags=[
-            {
-                "name": "健康检查",
-                "description": "检查 API 进程及其运行依赖的状态。",
-            },
-            {
-                "name": "管理员认证",
-                "description": "管理员登录、令牌刷新、退出及当前账号信息。",
-            },
-            {
-                "name": "管理员账号",
-                "description": "后台管理员账号的查询、创建、状态管理和删除。",
-            },
-            {
-                "name": "菜单管理",
-                "description": "后台菜单维护、静态路由映射及当前管理员的动态菜单。",
-            },
-            {
-                "name": "角色与权限",
-                "description": ("管理员角色、角色成员、Casbin 菜单授权、API 授权资源和策略查询。"),
-            },
-            {
-                "name": "审计日志",
-                "description": "管理员与用户的登录日志及后台操作日志。",
-            },
-            {
-                "name": "用户认证",
-                "description": ("用户注册、登录、令牌刷新、退出及当前账号信息。"),
-            },
-            {
-                "name": "用户资料",
-                "description": "当前登录用户个人资料的查询和更新。",
-            },
-        ],
+        openapi_tags=OPENAPI_TAGS,
     )
     register_errors(application)
     if settings.serve_docs:

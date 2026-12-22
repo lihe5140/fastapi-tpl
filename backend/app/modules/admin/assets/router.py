@@ -23,7 +23,7 @@ async def enabled(request: Request) -> None:
         raise BusinessError(404, "ASSETS_DISABLED", "资产示例未启用")
 
 
-router = APIRouter(prefix="/assets", tags=["资产登记"], dependencies=[Depends(enabled)])
+router = APIRouter(prefix="/assets", dependencies=[Depends(enabled)])
 
 
 @router.get(

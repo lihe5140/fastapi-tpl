@@ -21,7 +21,7 @@ from app.modules.admin.system.policy.service import GrantCatalog, RoleScope, loa
 from app.modules.admin.system.role.models import AdminRole
 from app.modules.admin.system.role.schemas import RoleCreate, RoleOption, RoleResponse, RoleUpdate
 
-router = APIRouter(tags=["角色与权限"])
+router = APIRouter()
 
 
 def role_response(role: AdminRole, scope: RoleScope) -> RoleResponse:

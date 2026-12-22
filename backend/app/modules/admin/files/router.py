@@ -16,7 +16,7 @@ from app.modules.shared.files.models import FileReference, StoredFile
 from app.modules.shared.files.schemas import Detail, FileInfo, Filters, Page
 from app.modules.shared.files.validation import IMAGES, MB, extension, image_bytes, validate
 
-router = APIRouter(prefix="/files", tags=["文件管理"])
+router = APIRouter(prefix="/files")
 
 
 async def page(

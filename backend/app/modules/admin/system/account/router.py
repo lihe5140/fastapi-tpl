@@ -28,7 +28,7 @@ from app.modules.admin.system.policy.models import CasbinRule
 from app.modules.admin.system.policy.service import RoleScope, load_scope
 from app.modules.admin.system.role.models import AdminRole
 
-router = APIRouter(prefix="/accounts", tags=["管理员账号"])
+router = APIRouter(prefix="/accounts")
 
 
 def account_roles(scope: RoleScope, account_id: int) -> list[str]:

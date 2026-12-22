@@ -26,8 +26,8 @@ from app.modules.shared.user.account.models import UserProfile
 from app.modules.shared.user.account.schemas import UserProfileUpdate, UserRegisterRequest
 from app.modules.shared.user.account.service import change_password
 
-router = APIRouter(prefix="/auth", tags=["用户认证"])
-profile_router = APIRouter(prefix="/profile", tags=["用户资料"])
+router = APIRouter(prefix="/auth")
+profile_router = APIRouter(prefix="/profile")
 
 
 @router.post(

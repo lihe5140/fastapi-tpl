@@ -123,7 +123,7 @@ def backend(target: Path, legacy: Path | None = None) -> None:
         route,
         "router.include_router(asset_router",
         "router.include_router(equipment_router"
-        + (', prefix="/api/v1"' if legacy else "")
+        + (', prefix="/api/v1", tags=["设备台账"]' if legacy else ", tags=[ApiTag.EQUIPMENT]")
         + ")\nrouter.include_router(asset_router",
     )
     if legacy:
@@ -136,6 +136,14 @@ def backend(target: Path, legacy: Path | None = None) -> None:
         ]:
             replace(modules / "equipment/router.py", before, after)
     else:
+        tags = app / "api/tags.py"
+        replace(tags, "class ApiTag:", 'class ApiTag:\n    EQUIPMENT = "设备台账"')
+        replace(
+            tags,
+            "OPENAPI_TAGS = [",
+            'OPENAPI_TAGS = [\n    {"name": ApiTag.EQUIPMENT, '
+            '"description": "分页查询设备并按唯一编号登记设备。"},',
+        )
         replace(perms, "    ASSETS,", "    ASSETS,\n    EQUIPMENT,")
         tests = target / "tests/test_architecture.py"
         replace(tests, '    "assets",', '    "assets",\n    "equipment",')

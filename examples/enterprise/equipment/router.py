@@ -11,7 +11,7 @@ from app.modules.admin.system.account.models import AdminAccount
 from app.modules.admin.system.log.service import add_operation_log
 from app.modules.admin.system.policy.dependencies import require_admin_permission
 
-router = APIRouter(prefix="/equipment", tags=["设备台账"])
+router = APIRouter(prefix="/equipment")
 
 
 @router.get(

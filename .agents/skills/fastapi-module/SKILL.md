@@ -18,6 +18,10 @@ Apply this skill when adding or changing backend behavior under `backend/`.
 
 Keep profile writes in the authenticated client API. Check both `user.admin_creation_enabled` and `user.account.create` for administrator provisioning. Never expose internal remarks or suspension details to clients. Verify both independent registration settings, role grants, audit redaction and session revocation in [client management](../../../docs/client_users.md).
 
+## OpenAPI groups
+
+Reuse ApiTag constants from app/api/tags.py when mounting routers in app/api/v1. For example, use `router.include_router(asset_router, tags=[ApiTag.ASSET])`. Keep business modules independent of app.api. Register new names and Chinese descriptions in OPENAPI_TAGS in display order. Remove unused entries and constants together. Run tests.test_architecture and review the OpenAPI diff before refreshing the baseline.
+
 ## Route dependencies
 
 Use the existing `Annotated` aliases in route and dependency signatures. Place required injected parameters before defaulted query parameters. Keep `Depends(...)` inside `Annotated` to avoid Ruff B008.

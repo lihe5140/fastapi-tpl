@@ -18,7 +18,7 @@ from app.modules.admin.system.policy.schemas import (
     SyncResult,
 )
 
-router = APIRouter(tags=["角色与权限"])
+router = APIRouter()
 
 
 @router.get(

@@ -4,7 +4,7 @@ from app.database.dependencies import DBSession
 from app.modules.shared.config.public import read_public_settings
 from app.modules.shared.config.registry import Basic
 
-router = APIRouter(tags=["系统配置"])
+router = APIRouter()
 
 
 @router.get(

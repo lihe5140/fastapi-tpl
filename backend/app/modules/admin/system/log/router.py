@@ -15,7 +15,7 @@ from app.modules.admin.system.policy.dependencies import require_admin_permissio
 from app.modules.shared.log.models import LoginLog, OperationLog
 from app.modules.shared.user.account.masking import mask
 
-router = APIRouter(prefix="/logs", tags=["审计日志"])
+router = APIRouter(prefix="/logs")
 
 
 @router.get(

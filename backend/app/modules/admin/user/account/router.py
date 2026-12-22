@@ -23,7 +23,7 @@ from app.modules.shared.user.account.service import (
     revoke_user_sessions,
 )
 
-router = APIRouter(prefix="/users", tags=["用户管理"])
+router = APIRouter(prefix="/users")
 PageNumber = Annotated[int, Query(ge=1, description="页码")]
 Size = Annotated[int, Query(ge=1, le=100, description="每页条数")]
 

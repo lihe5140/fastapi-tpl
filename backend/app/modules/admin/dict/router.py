@@ -11,7 +11,7 @@ from app.modules.shared.dict import schemas as s
 from app.modules.shared.dict.models import DictItem, DictType
 from app.modules.shared.dict.service import options, read_item
 
-router = APIRouter(tags=["数据字典"])
+router = APIRouter()
 
 
 @router.get(

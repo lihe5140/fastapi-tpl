@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Request, Response, status
 from sqlalchemy import text
 
-router = APIRouter(tags=["健康检查"])
+router = APIRouter()
 
 
 @router.get(

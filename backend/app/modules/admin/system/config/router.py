@@ -19,7 +19,7 @@ from app.modules.shared.config.schemas import (
 )
 from app.modules.shared.config.service import overrides, version
 
-router = APIRouter(tags=["系统配置"])
+router = APIRouter()
 ROOT = "/settings"
 PATH = ROOT + "/groups"
 

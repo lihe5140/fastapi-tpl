@@ -6,6 +6,7 @@
 
 ### 接口文档
 
+- 在 [api/tags.py](backend/app/api/tags.py) 集中维护 14 个接口分组的名称、说明及顺序，增加分组注册与覆盖检查。
 - 为 91 个接口补充中文 `description`，覆盖全部 116 个 OpenAPI 操作。另补充企业设备示例的两个接口。已有库从上一开发提交升级时，先运行 `./run.sh check-resources`。本次只更新 80 项 API 资源的说明，确认无新增、退役或撤权后执行 `./run.sh sync-resources`，再复查差异。
 
 ### 菜单编码

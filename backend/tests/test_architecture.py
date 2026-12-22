@@ -7,6 +7,7 @@ from unittest import TestCase
 
 from fastapi.routing import iter_route_contexts
 
+from app.api.tags import OPENAPI_TAGS, ApiTag
 from app.core.config import get_settings
 from app.main import app
 from app.modules.admin.permissions import ACTIONS, BASE_APIS
@@ -110,6 +111,31 @@ class ArchitectureTests(TestCase):
                 update={"environment": env, "permission_resource_sync_mode": mode}
             )
             self.assertEqual(settings.check_resources_on_startup, expected)
+
+    def test_openapi_tags(self):
+        schema = app.openapi()
+        self.assertEqual(schema.get("tags"), OPENAPI_TAGS)
+        names = [tag["name"] for tag in OPENAPI_TAGS]
+        self.assertEqual(len(names), len(set(names)), "OpenAPI 分组名称重复")
+        constants = [value for key, value in vars(ApiTag).items() if key.isupper()]
+        self.assertCountEqual(names, constants, "标签常量与分组注册表不一致")
+        for tag in OPENAPI_TAGS:
+            with self.subTest(tag=tag["name"]):
+                self.assertRegex(tag["name"], r"[一-鿿]")
+                self.assertRegex(tag.get("description", ""), r"[一-鿿]", "请补充中文分组说明")
+        used = set()
+        for path, operations in schema["paths"].items():
+            for method, operation in operations.items():
+                if not isinstance(operation, dict) or "responses" not in operation:
+                    continue
+                with self.subTest(path=path, method=method):
+                    tags = operation.get("tags", [])
+                    self.assertTrue(tags, "接口缺少 OpenAPI 分组")
+                    self.assertEqual(len(tags), len(set(tags)), "接口重复指定了同一分组")
+                    for tag in tags:
+                        self.assertIn(tag, names, "请在 app/api/tags.py 注册分组")
+                    used.update(tags)
+        self.assertSetEqual(set(names), used, "请清理未使用的 OpenAPI 分组")
 
     def test_operation_descriptions(self):
         for path, operations in app.openapi()["paths"].items():

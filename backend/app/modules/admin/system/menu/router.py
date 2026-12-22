@@ -25,7 +25,7 @@ from app.modules.admin.system.policy.models import CasbinRule, PolicyRevision
 from app.modules.admin.system.policy.resources import MENU_POLICY_ACTION, menu_policy_path
 
 logger = logging.getLogger(__name__)
-router = APIRouter(prefix="/menus", tags=["菜单管理"])
+router = APIRouter(prefix="/menus")
 
 
 def _to_response(menu: AdminMenu) -> AdminMenuResponse:
