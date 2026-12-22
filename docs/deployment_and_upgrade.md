@@ -2,7 +2,7 @@
 
 单机部署可以使用 [Docker Compose](compose.md)。下文保留手动部署和历史开发库升级流程。
 
-初始迁移 `0001_initial` 直接建立 24 张业务表。首版模板仅有这一条迁移，已包含资产完整结构和操作审计字段。迁移冻结表结构，初始菜单、角色及授权由初始化流程写入。开发空库在 `backend/` 执行 `./run.sh init`。已有数据请先阅读[已有开发库](#已有开发库)。
+初始迁移 `0001_initial` 直接建立 24 张业务表。基线包含资产完整结构和操作审计字段。当前模板迁移头为 [0002_user_username](#客户端用户名升级)。迁移冻结表结构，初始菜单、角色及授权由初始化流程写入。开发空库在 `backend/` 执行 `./run.sh init`。已有数据请先阅读[已有开发库](#已有开发库)。
 
 部署前核对[系统配置](system_config.md)、[字典](data_dictionary.md)、[邮件密钥](mail.md#部署)、[文件存储](file_management.md)、[部门归属](department_management.md)和[客户端会话](client_users.md)。自定义脚本的导入路径见[模块映射与检查命令](backend_module_refactor.md#44-后续调整的实际命令)。
 
@@ -86,6 +86,12 @@ uv run --no-sync alembic check
 
 6. 检查 `curl -fsS http://127.0.0.1:8000/health/ready`、浏览器登录、只读账号的菜单和资产查询。将 `/etc/admin/app.env`、企业品牌构建变量、上一版代码与静态产物纳入企业备份。
 
+## 客户端用户名升级
+
+已使用完整基线（如提交 `95bbbc4`）的数据库，先备份并暂停写入，在 `backend/` 下执行 `./run.sh upgrade`，随后运行 `uv run --no-sync alembic check`。更早的开发库先按[已有开发库](#已有开发库)核对迁移链。已升级至 `0002_user_username` 的数据库无需运行基线切换脚本。
+
+[0002_user_username](../backend/migrations/versions/0002_user_username.py) 为已有用户回填唯一用户名 `user_<id>`，保留原账号 ID 和状态。`username_changed_at` 初始为空，每位用户仍可自主修改一次。回退到 `0001_initial` 会丢失用户名和改名记录，重新升级会重置修改机会。回退前请单独保存这两列及账号 ID，恢复服务前核对数据和修改次数。
+
 ## 已有开发库
 
 仅适用于首版发布前从旧迁移链切换的标准开发库。停止写入，备份数据库、配置和上传目录，在恢复出的副本上先演练。确认 `APP_ENV_FILE` 与实际连接目标，以下命令均在 `backend/` 执行。
@@ -113,7 +119,7 @@ uv run --no-sync alembic check
 ./run.sh check-resources
 ```
 
-预期唯一版本为 `0001_initial`。从完整的上一提交切换，95 个权限资源应零差异。切换脚本不修改业务表、种子或授权。从更早的提交升级时，按下文核对累计差异，确认后执行 `./run.sh sync-resources` 并复查。回退需恢复匹配的备份、配置及旧代码。当前 `alembic downgrade base` 会删除全部业务表，仅可在一次性测试库使用。
+执行升级后预期唯一版本为 `0002_user_username`。从完整的上一提交切换，95 个权限资源应零差异。切换脚本不修改业务表、种子或授权。从更早的提交升级时，按下文核对累计差异，确认后执行 `./run.sh sync-resources` 并复查。回退需恢复匹配的备份、配置及旧代码。当前 `alembic downgrade base` 会删除全部业务表，仅可在一次性测试库使用。
 
 ## 操作审计升级
 

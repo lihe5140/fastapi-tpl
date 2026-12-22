@@ -30,6 +30,7 @@ def summary(user: Account, profile: Profile | None, kinds: list[str]) -> schema.
             url = f"/api/v1/admin/users/{user.id}/avatar/{code}"
     return schema.Summary(
         id=user.id,
+        username=user.username,
         nickname=profile.nickname if profile else None,
         gender=profile.gender if profile else None,
         avatar=url,
@@ -69,6 +70,7 @@ async def search(
     if keyword and (term := keyword.strip()):
         stmt = stmt.where(
             or_(
+                Account.username.contains(term, autoescape=True),
                 Profile.nickname.contains(term, autoescape=True),
                 Account.mobile == term,
                 Account.email == term.casefold(),

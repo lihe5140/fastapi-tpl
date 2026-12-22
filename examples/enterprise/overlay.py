@@ -79,6 +79,7 @@ def backend(target: Path, legacy: Path | None = None) -> None:
     extension = legacy.parent / "examples/enterprise" if legacy else HERE
     shutil.copy(extension / "enterprise_01.py", target / "migrations/versions")
     if not legacy:
+        shutil.copy(HERE / "enterprise_merge_username.py", target / "migrations/versions")
         # 仅企业演练副本允许切换已核对的企业旧头。
         rebase = target / "scripts/rebase_dev.py"
         replace(rebase, 'SOURCE = "0004_operation_audit"', 'SOURCE = "enterprise_merge_audit"')

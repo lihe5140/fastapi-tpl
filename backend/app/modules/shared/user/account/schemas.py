@@ -32,6 +32,17 @@ class UserRegisterRequest(BaseModel):
 
 
 class UserProfileUpdate(BaseModel):
+    username: str | None = Field(
+        None, min_length=1, max_length=64, description="用户名，仅允许本人修改一次，省略表示不修改"
+    )
+
+    @field_validator("username", mode="before")
+    @classmethod
+    def validate_username(cls, value: object) -> str:
+        if not isinstance(value, str) or not value.strip() or not value.strip().isprintable():
+            raise ValueError("用户名不能为空或包含控制字符")
+        return value.strip()
+
     nickname: str | None = Field(default=None, max_length=64, description="昵称")
     model_config = ConfigDict(extra="forbid")
     gender: Literal[0, 1, 2] | None = Field(None, description="性别编码")

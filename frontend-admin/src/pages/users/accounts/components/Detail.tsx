@@ -177,6 +177,7 @@ function ProfileTabs({ user }: { user: User }) {
             items={Object.entries({
               头像: <AdminAvatar size={64} avatar={user.avatar} />,
               '用户 ID': user.id,
+              用户名: user.username,
               昵称: user.nickname,
               手机号: display.mobile,
               邮箱: display.email,

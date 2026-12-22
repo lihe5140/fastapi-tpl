@@ -1,7 +1,9 @@
 from fastapi import HTTPException, Request
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.errors import BusinessError
 from app.core.security import (
     verify_password,
 )
@@ -117,3 +119,24 @@ async def user_login(
     )
     await session.commit()
     return result
+
+
+async def rename_user(session: AsyncSession, user: UserAccount, username: str) -> None:
+    # authenticated_user 对写请求已在同一事务中锁定账号行。
+    if user.username == username:
+        return
+    if user.username_changed_at is not None:
+        raise BusinessError(409, "USERNAME_CHANGE_LIMIT", "用户名只能修改一次")
+    user.username = username
+    user.username_changed_at = china_now()
+    try:
+        await session.flush()
+    except IntegrityError as exc:
+        await session.rollback()
+        if (
+            exc.orig
+            and exc.orig.args[:1] == (1062,)
+            and "uq_user_account_username" in str(exc.orig)
+        ):
+            raise BusinessError(409, "USERNAME_TAKEN", "用户名已存在") from exc
+        raise

@@ -321,7 +321,7 @@ def check_prefix(db, archived):
         for name, data in original.items():
             assert current[prefix + name][1] == data, name
         if backend_dir != archived:
-            assert current["alembic_version"][1] == [("0001_initial",)]
+            assert current["alembic_version"][1] == [("0002_user_username",)]
             command(prefix, "alembic", "check")
 
     # 在隔离测试库模拟上一轮同名的 23 表基线和后续开发修订。
@@ -380,6 +380,7 @@ def check_prefix(db, archived):
     assert snapshot(db) == before_switch
     command("tpl_", "scripts.rebase_dev", "--apply")
     command("tpl_", "scripts.rebase_dev", "--apply")
+    command("tpl_", "alembic", "upgrade", "head")
     verify("tpl_")
     command("", "alembic", "upgrade", "head", fails="DATABASE_TABLE_PREFIX")
     command("tpl_", "scripts.rename_tables", "--to", "shop_")
@@ -491,6 +492,9 @@ def drill(tmp, archived):
             "custom.accounts": "/system/accounts",
             "admin.logs": "/admin/logs",
         }
+        assert rows(
+            db, "SELECT username=CONCAT('user_',id),username_changed_at FROM user_account"
+        ) == ((1, None),)
         assert rows(db, "SELECT revoked_at IS NOT NULL FROM user_refresh_token") == ((1,),)
         assert rows(
             db,

@@ -44,7 +44,9 @@ async def users(
     page: PageNumber = 1,
     page_size: Size = 20,
     user_id: int | None = Query(None, ge=1, description="用户 ID"),
-    keyword: str | None = Query(None, max_length=128, description="昵称关键词、完整手机号或邮箱"),
+    keyword: str | None = Query(
+        None, max_length=128, description="用户名或昵称关键词、完整手机号或邮箱"
+    ),
     identity_type: Literal["email", "mobile"] | None = None,
     status: Literal["active", "disabled"] | None = None,
     registered_start: NaiveDatetime | None = None,

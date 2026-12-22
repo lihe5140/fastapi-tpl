@@ -9,6 +9,7 @@ export const formatTime = (value: unknown) =>
   value ? String(value).replace('T', ' ').slice(0, 19) : '—';
 export type User = {
   id: number;
+  username: string;
   nickname: string | null;
   avatar: string | null;
   mobile: string | null;

@@ -1,4 +1,5 @@
 from datetime import date, datetime
+from secrets import token_hex
 
 from sqlalchemy import (
     BigInteger,
@@ -20,6 +21,7 @@ from app.modules.shared.session.models import RefreshRecord
 class UserAccount(Base):
     __tablename__ = table_name("user_account")
     __table_args__ = (
+        UniqueConstraint("username", name="uq_user_account_username"),
         UniqueConstraint("mobile", name="uq_user_account_mobile"),
         UniqueConstraint("email", name="uq_user_account_email"),
         {"comment": "用户账号"},
@@ -27,6 +29,12 @@ class UserAccount(Base):
 
     id: Mapped[int] = mapped_column(
         BigInteger, primary_key=True, autoincrement=True, comment="用户主键 ID"
+    )
+    username: Mapped[str] = mapped_column(
+        String(64), default=lambda: "user_" + token_hex(8), comment="客户端用户名"
+    )
+    username_changed_at: Mapped[datetime | None] = mapped_column(
+        DateTime, comment="用户名自主修改时间"
     )
     mobile: Mapped[str | None] = mapped_column(String(32), comment="用户手机号")
     email: Mapped[str | None] = mapped_column(String(128), comment="用户邮箱")

@@ -71,7 +71,7 @@ export default function Users() {
       dataIndex: 'keyword',
       order: 2,
       hideInTable: true,
-      fieldProps: { placeholder: '昵称关键词、完整手机号或邮箱' },
+      fieldProps: { placeholder: '用户名、昵称、完整手机号或邮箱' },
     },
     {
       title: '用户 ID',
@@ -105,6 +105,13 @@ export default function Users() {
           </div>
         </Space>
       ),
+    },
+    {
+      title: '用户名',
+      dataIndex: 'username',
+      search: false,
+      ellipsis: true,
+      width: 150,
     },
     { title: '手机号', dataIndex: 'mobile', search: false },
     {

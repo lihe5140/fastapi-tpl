@@ -9,7 +9,7 @@ from sqlalchemy import Connection, inspect, text
 
 from app.core.config import get_settings
 from app.database import models as _models  # noqa: F401
-from app.database.base import Base
+from app.database.base import Base, table_name
 from app.database.session import engine
 
 TARGET = "0001_initial"
@@ -19,7 +19,24 @@ SOURCE = "0004_operation_audit"
 def rebase(connection: Connection, apply: bool) -> None:
     if not inspect(connection).has_table("alembic_version"):
         raise RuntimeError("未找到迁移记录。空库请使用 ./run.sh init。")
-    context = MigrationContext.configure(connection, opts={"compare_server_default": True})
+
+    # 只核对合并时的基线。后续用户名列和唯一约束由 0002 负责。
+    def include_object(obj, name, kind, reflected, compare_to):
+        return not (
+            not reflected
+            and compare_to is None
+            and (kind, name)
+            in {
+                ("column", "username_changed_at"),
+                ("column", "username"),
+                ("unique_constraint", "uq_user_account_username"),
+            }
+            and obj.table.name == table_name("user_account")
+        )
+
+    context = MigrationContext.configure(
+        connection, opts={"compare_server_default": True, "include_object": include_object}
+    )
     heads = context.get_current_heads()
     if len(heads) != 1 or heads[0] not in {SOURCE, TARGET}:
         raise RuntimeError(f"不支持的开发库版本 {heads}，请先在合并前的代码上升级至 {SOURCE}。")

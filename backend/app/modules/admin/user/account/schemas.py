@@ -50,6 +50,7 @@ class Contacts(BaseModel):
 
 class Summary(Contacts):
     id: int = Field(description="用户 ID")
+    username: str = Field(description="客户端用户名")
     nickname: str | None = Field(description="昵称")
     avatar: str | None = Field(description="受保护的头像地址")
     gender: int | None = Field(description="性别编码")

@@ -18,6 +18,7 @@ class UserResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int = Field(description="用户 ID")
+    username: str = Field(description="客户端用户名")
     mobile: str | None = Field(description="手机号")
     email: str | None = Field(description="邮箱")
     status: str = Field(description="账号状态")
@@ -30,6 +31,8 @@ class UserProfileResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     user_id: int = Field(description="用户 ID")
+    username: str = Field(description="客户端用户名")
+    can_change_username: bool = Field(description="是否仍可自主修改用户名")
     nickname: str | None = Field(None, description="昵称")
     avatar: str | None = Field(None, description="头像地址")
     gender: int | None = Field(None, description="性别编码")

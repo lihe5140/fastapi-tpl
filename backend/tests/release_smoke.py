@@ -35,11 +35,12 @@ def call(method, path, *, data=None, token=None, status=200):
         response = error
     with response:
         body = response.read()
-        assert response.status == status, (method, path, response.status, status)
+        expected = status if isinstance(status, tuple) else (status,)
+        assert response.status in expected, (method, path, response.status, status)
         if response.headers.get_content_type() in ("image/webp", "application/octet-stream"):
             return body
         result = json.loads(body) if body else None
-        if status >= 400 and __name__ == "__main__":
+        if response.status >= 400 and __name__ == "__main__":
             assert result["request_id"] == response.headers["X-Request-ID"]
             assert result["message"] and result["code"] and "detail" in result
         return result
@@ -476,7 +477,30 @@ def check_settings(root, token, role_path):
     access = signed["access_token"]
     call("GET", prefix + "/auth/me", token=access, status=401)
     call("GET", app + "/auth/me", token=root, status=401)
-    assert call("GET", app + "/profile", token=access)["nickname"] is None
+    profile = app + "/profile"
+    initial = call("GET", profile, token=access)
+    assert initial["nickname"] is None and initial["can_change_username"]
+    generated = initial["username"]
+    assert (
+        generated.startswith("user_")
+        and generated == call("GET", app + "/auth/me", token=access)["username"]
+    )
+    for invalid in [None, "  ", "x" * 65, "a\nb"]:
+        call("PATCH", profile, token=access, data={"username": invalid}, status=422)
+    unchanged = call("PATCH", profile, token=access, data={"username": generated})
+    assert unchanged["can_change_username"]
+    renamed = call("PATCH", profile, token=access, data={"username": "  registered_reader  "})
+    assert not renamed["can_change_username"] and renamed["username"] == "registered_reader"
+    denied = call(
+        "PATCH",
+        profile,
+        token=access,
+        data={"username": "another", "nickname": "未提交"},
+        status=409,
+    )
+    assert denied["code"] == "USERNAME_CHANGE_LIMIT"
+    assert call("GET", profile, token=access)["nickname"] is None
+    assert call("GET", app + "/auth/me", token=access)["username"] == "registered_reader"
     call("PATCH", app + "/profile", token=access, data={"nickname": "注册用户"})
     rotated = call("POST", app + "/auth/refresh", data={"refresh_token": signed["refresh_token"]})
     assert call("GET", app + "/profile", token=rotated["access_token"])["nickname"] == "注册用户"
@@ -516,6 +540,7 @@ def check_users(root, token, role_path):
         data={"permissions": [{"menu_code": "users.accounts", "actions": ["view"]}]},
     )
     call("POST", users, data=body, token=token, status=403)
+    call("POST", users, data={**body, "username": "chosen"}, token=root, status=422)
     result = call("POST", users, data=body, token=root, status=201)
     assert set(result) == {"id"}
     path = users + "/" + str(result["id"])
@@ -663,7 +688,32 @@ def check_users(root, token, role_path):
     signed = sign()
     assert not signed["must_change_password"]
     access = signed["access_token"]
-    profile = call("PATCH", app + "/profile", token=access, data={"nickname": "本人编辑"})
+    personal = app + "/profile"
+    initial = call("GET", personal, token=access)
+    assert initial["username"].startswith("user_") and initial["can_change_username"]
+    conflict = call(
+        "PATCH", personal, token=access, data={"username": "registered_reader"}, status=409
+    )
+    assert conflict["code"] == "USERNAME_TAKEN"
+    assert call("GET", personal, token=access) == initial
+
+    def claim(name):
+        return call("PATCH", personal, token=access, data={"username": name}, status=(200, 409))
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(claim, ["concurrent_one", "concurrent_two"]))
+    [winner] = [item for item in results if "username" in item]
+    [loser] = [item for item in results if "code" in item]
+    assert loser["code"] == "USERNAME_CHANGE_LIMIT" and not winner["can_change_username"]
+    assert call("GET", path, token=root)["username"] == winner["username"]
+    found = call("GET", users + "?keyword=concurrent_", token=token)
+    assert found["total"] == 1 and found["items"][0]["username"] == winner["username"]
+    profile = call(
+        "PATCH",
+        personal,
+        token=access,
+        data={"username": winner["username"], "nickname": "本人编辑"},
+    )
     assert "remark" not in profile and call("GET", path, token=root)["nickname"] == "本人编辑"
     call("PATCH", app + "/profile", token=access, data={"remark": "覆盖"}, status=422)
     avatar = app + "/profile/avatar"
@@ -673,7 +723,9 @@ def check_users(root, token, role_path):
         b'--test-profile\r\nContent-Disposition: form-data; name="file"; filename="a.png"\r\n'
         b"Content-Type: image/png\r\n\r\n" + buf.getvalue() + b"\r\n--test-profile--\r\n"
     )
-    url = call("POST", avatar, token=access, data=upload)["avatar"]
+    uploaded = call("POST", avatar, token=access, data=upload)
+    assert uploaded["username"] == winner["username"] and not uploaded["can_change_username"]
+    url = uploaded["avatar"]
     image = call("GET", url, token=access)
     admin_url = call("GET", path, token=root)["avatar"]
     assert image == call("GET", admin_url, token=token)
