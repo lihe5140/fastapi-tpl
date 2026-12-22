@@ -155,6 +155,8 @@ async def save(
             "footer_enabled",
             "registration_enabled",
             "admin_creation_enabled",
+            "mask_mobile",
+            "mask_email",
             "record_body",
             "record_changes",
             "body_limit_kb",

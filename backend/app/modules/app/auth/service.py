@@ -31,7 +31,7 @@ async def register_user(
         session_version=user.session_version,
     )
     result["must_change_password"] = user.must_change_password
-    add_login_log(
+    await add_login_log(
         session,
         request,
         account_type="user",
@@ -81,7 +81,7 @@ async def user_login(
         and user.deleted_at is None
     )
     if not valid or user is None:
-        add_login_log(
+        await add_login_log(
             session,
             request,
             account_type="user",
@@ -105,7 +105,7 @@ async def user_login(
         session_version=user.session_version,
     )
     result["must_change_password"] = user.must_change_password
-    add_login_log(
+    await add_login_log(
         session,
         request,
         account_type="user",

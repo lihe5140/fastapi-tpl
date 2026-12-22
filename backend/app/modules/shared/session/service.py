@@ -104,7 +104,7 @@ async def rotate_refresh_token(
             )
             .values(revoked_at=now)
         )
-        add_login_log(
+        await add_login_log(
             session,
             request,
             account_type=policy.account_type,
@@ -144,7 +144,7 @@ async def rotate_refresh_token(
         session_version=account.session_version,
     )
     current.replaced_by_id = replacement.id
-    add_login_log(
+    await add_login_log(
         session,
         request,
         account_type=policy.account_type,
@@ -174,7 +174,7 @@ async def revoke_refresh_token(
     )
     if row and row.account_id == account_id and row.revoked_at is None:
         row.revoked_at = china_now()
-        add_login_log(
+        await add_login_log(
             session,
             request,
             account_type=policy.account_type,

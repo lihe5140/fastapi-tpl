@@ -303,10 +303,40 @@ def check_departments(root, token, role_path, account_id):
     pid = parent["id"]
     parent_url = f"{path}/{pid}"
     call("POST", path, token=root, data={"name": "技术部"}, status=409)
-    child_data = {"name": "研发组", "parent_id": pid, "leader_id": account_id}
+    child_data = {
+        "name": "研发组",
+        "parent_id": pid,
+        "leader_id": account_id,
+        "phone": "13812345678",
+        "email": "abcdefgh@example.com",
+    }
     child = call("POST", path, token=root, data=child_data, status=201)
     key = child["id"]
     url = f"{path}/{key}"
+
+    def department_payload():
+        logs = prefix + "/logs/operation"
+        entry = call("GET", f"{logs}?module=department&business_id={key}", token=root)["items"][0]
+        assert entry["request_path"] == url and entry["request_method"] == "PATCH"
+        assert set(entry["request_params"]) == {"department_id"}
+        return call("GET", f"{logs}/{entry['id']}/payload", token=root)
+
+    values = {"phone": "13912340055", "email": "teamwork@example.com"}
+    call("PATCH", url, token=root, data={**values, "remark": "内部信息"})
+    audit = department_payload()
+    masked = {"phone": "139****0055", "email": "te****rk@example.com"}
+    assert audit["request_body"] == masked
+    assert audit["changes"] == {
+        "before": {"phone": "138****5678", "email": "ab****gh@example.com"},
+        "after": masked,
+    }
+    call("PATCH", url, token=root, data={**values, "sort_order": 1})
+    audit = department_payload()
+    assert audit["request_body"] == {**masked, "sort_order": 1}
+    assert audit["changes"] == {"before": {"sort_order": 0}, "after": {"sort_order": 1}}
+    call("PATCH", url, token=root, data={"phone": None, "email": None})
+    audit = department_payload()
+    assert audit["changes"] == {"before": masked, "after": {"phone": None, "email": None}}
     call("POST", path, token=root, data=child_data, status=409)
     call("PATCH", parent_url, token=root, data={"parent_id": key}, status=409)
     call("PATCH", url, token=root, data={"parent_id": key}, status=409)
@@ -332,6 +362,7 @@ def check_departments(root, token, role_path, account_id):
     call("PATCH", url, token=root, data={"leader_id": None, "status": "disabled"})
     assert call("PATCH", account, token=token, data={})["department_id"] == key
     call("PATCH", parent_url, token=root, data={"status": "disabled"})
+
     call("POST", path, token=root, data=child_data, status=409)
     assert (
         call("PATCH", account, token=token, data={"department_id": None})["department_id"] is None
@@ -438,6 +469,10 @@ def check_settings(root, token, role_path):
     credentials = {"identifier": "config-reader@example.com", "password": "Config-test-only"}
     call("POST", app + "/auth/register", data={**credentials, "identity_type": "email"}, status=409)
     signed = call("POST", app + "/auth/login", data=credentials)
+    assert (
+        call("GET", prefix + "/logs/login?account_type=user", token=root)["items"][0]["username"]
+        == "conf****eader@example.com"
+    )
     access = signed["access_token"]
     call("GET", prefix + "/auth/me", token=access, status=401)
     call("GET", app + "/auth/me", token=root, status=401)
@@ -484,6 +519,50 @@ def check_users(root, token, role_path):
     result = call("POST", users, data=body, token=root, status=201)
     assert set(result) == {"id"}
     path = users + "/" + str(result["id"])
+    logs = prefix + "/logs/operation"
+    for kind, masked in [("mobile", "139****0055"), ("email", "ab****gh@example.com")]:
+        if kind == "email":
+            call(
+                "POST",
+                users,
+                data={**body, "identity_type": "email", "identifier": "abcdefgh@example.com"},
+                token=root,
+                status=201,
+            )
+        log = call("GET", logs + "?module=user_management", token=root)["items"][0]
+        assert log["operation"] == "create" and set(log["request_params"]) == {"user_id"}
+        audit = call("GET", logs + f"/{log['id']}/payload", token=root)
+        assert audit["request_body"] == {"identity_type": kind, kind: masked}
+        assert audit["changes"]["after"] == {"status": "active", kind: masked}
+
+    # 关闭邮箱脱敏时，载荷查看权限不能代替客户端完整联系方式权限。
+    settings = prefix + "/settings/groups/log"
+    revision = call("GET", settings, token=root)["revision"]
+    revision = call(
+        "PUT", settings, token=root, data={"revision": revision, "values": {"mask_email": False}}
+    )["revision"]
+    plain = "contact-test@example.com"
+    call(
+        "POST",
+        users,
+        data={**body, "identity_type": "email", "identifier": plain},
+        token=root,
+        status=201,
+    )
+    latest = call("GET", logs + "?module=user_management", token=root)["items"][0]
+    url = logs + f"/{latest['id']}/payload"
+    assert call("GET", url, token=root)["request_body"]["email"] == plain
+    viewer = {"menu_code": "users.accounts", "actions": ["view"]}
+    audit_grant = {"menu_code": "logs.operation", "actions": ["view", "payload"]}
+    call("PATCH", role_path, token=root, data={"permissions": [viewer, audit_grant]})
+    restricted = call("GET", url, token=token)
+    assert (
+        plain not in str(restricted)
+        and restricted["request_body"]["email"] == "cont****test@example.com"
+    )
+    call("PATCH", role_path, token=root, data={"permissions": [viewer]})
+    call("POST", settings + "/reset", token=root, data={"revision": revision})
+    assert call("GET", url, token=root) == restricted
     call("POST", users, data=body, token=root, status=409)
     page = call(
         "GET",
@@ -824,6 +903,52 @@ def check_pages(path, token):
     return items
 
 
+def check_log_masking(root, token):
+    settings = prefix + "/settings/groups/log"
+    logs = prefix + "/logs/operation"
+    group = call("GET", settings, token=root)
+    assert group["values"]["mask_mobile"] and group["values"]["mask_email"]
+    for mobile, email, expected in [
+        (True, False, {"mobile": "138****5678", "email": "abcdefgh@example.com"}),
+        (False, True, {"mobile": "13812345678", "email": "ab****gh@example.com"}),
+    ]:
+        group = call(
+            "PUT",
+            settings,
+            token=root,
+            data={
+                "revision": group["revision"],
+                "values": {"mask_mobile": mobile, "mask_email": email},
+            },
+        )
+        call(
+            "PATCH",
+            prefix + "/auth/profile",
+            token=token,
+            data={"mobile": "13812345678", "email": "abcdefgh@example.com"},
+        )
+        entry = call("GET", logs + "?module=admin_auth", token=root)["items"][0]
+        url = logs + f"/{entry['id']}/payload"
+        assert call("GET", url, token=root)["request_body"] == expected
+        login_logs = prefix + "/logs/login?account_type=user"
+        for key, identifier in [("mobile", "13812345678"), ("email", "abcdefgh@example.com")]:
+            call(
+                "POST",
+                "/api/v1/app/auth/login",
+                data={"identifier": identifier, "password": "Wrong-test-only"},
+                status=401,
+            )
+            entry = call("GET", login_logs, token=root)["items"][0]
+            assert entry["username"] == expected[key]
+    call("POST", settings + "/reset", token=root, data={"revision": group["revision"]})
+    logins = call("GET", login_logs, token=root)["items"]
+    assert [row["username"] for row in logins[:4]] == ["ab****gh@example.com", "138****5678"] * 2
+    assert call("GET", url, token=root)["request_body"] == {
+        "mobile": "138****5678",
+        "email": "ab****gh@example.com",
+    }
+
+
 def check_profile(root, token):
     path = prefix + "/auth/profile"
     avatar = prefix + "/auth/avatar"
@@ -1027,6 +1152,7 @@ def main():
     reader = call("POST", prefix + "/auth/refresh", data={"refresh_token": reader["refresh_token"]})
     token = reader["access_token"]
     check_profile(root, token)
+    check_log_masking(root, token)
     call("POST", catalog + "/sync", token=token, status=403)
     call(
         "PATCH",

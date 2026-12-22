@@ -21,7 +21,7 @@ from app.modules.admin.system.auth.schemas import NewPassword
 from app.modules.admin.system.auth.service import revoke_admin_sessions
 from app.modules.admin.system.department import service as departments
 from app.modules.admin.system.department.models import Department
-from app.modules.admin.system.log.service import add_operation_log, log_change
+from app.modules.admin.system.log.service import log_change
 from app.modules.admin.system.policy.changes import _bump_policy_revision, _notify_policy_change
 from app.modules.admin.system.policy.dependencies import require_admin_permission
 from app.modules.admin.system.policy.models import CasbinRule
@@ -401,7 +401,7 @@ async def reset_password(
     account.failed_login_count = 0
     account.locked_until = None
     await revoke_admin_sessions(session, account)
-    add_operation_log(
+    await log_change(
         session,
         request,
         admin,
@@ -433,7 +433,7 @@ async def revoke_sessions(
     scope.require(request, "system.account.revoke_sessions")
     account = await target(session, scope, account_id)
     await revoke_admin_sessions(session, account)
-    add_operation_log(
+    await log_change(
         session,
         request,
         admin,

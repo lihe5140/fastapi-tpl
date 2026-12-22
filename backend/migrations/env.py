@@ -39,9 +39,25 @@ def do_run_migrations(connection) -> None:
             tables = set(inspect(connection).get_table_names())
             if table_name("admin_account") not in tables:
                 raise RuntimeError("DATABASE_TABLE_PREFIX 与已安装的数据库不匹配，请恢复原配置。")
-            if table_name("user_management") not in tables or any(
-                head in {"0002_user_management", "0003_user_labels", "0004_table_prefix"}
-                for head in heads
+            retired = {
+                "0014_developer",
+                "0002_user_management",
+                "0003_user_labels",
+                "0004_table_prefix",
+                "0002_asset_example",
+                "0003_menu_codes",
+                "0004_operation_audit",
+            }
+            if retired.intersection(heads) or (
+                "0001_initial" in heads
+                and (
+                    table_name("user_management") not in tables
+                    or table_name("sys_operation_log") not in tables
+                    or not {"request_id", "business_id", "request_body", "changes"}.issubset(
+                        c["name"]
+                        for c in inspect(connection).get_columns(table_name("sys_operation_log"))
+                    )
+                )
             ):
                 raise RuntimeError("旧开发库请先使用 scripts.rebase_dev 核对并切换基线。")
         if settings.database_table_prefix and getattr(config.cmd_opts, "autogenerate", False):

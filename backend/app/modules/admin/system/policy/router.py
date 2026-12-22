@@ -6,7 +6,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.database.dependencies import DBSession
 from app.modules.admin.system.account.models import AdminAccount
-from app.modules.admin.system.log.service import add_operation_log
+from app.modules.admin.system.log.service import log_change
 from app.modules.admin.system.policy.changes import _notify_policy_change
 from app.modules.admin.system.policy.dependencies import require_admin_permission
 from app.modules.admin.system.policy.models import AdminApiResource, CasbinRule
@@ -158,7 +158,7 @@ async def sync_policy_resources(
         result = await sync_resources(session, request.app.state.permission_resources)
     except (IntegrityError, ValueError) as exc:
         raise HTTPException(409, "资源编码或路径冲突，请检查路由及历史资源。") from exc
-    add_operation_log(
+    await log_change(
         session,
         request,
         admin,

@@ -99,7 +99,7 @@ pnpm dev
 
 ## 数据库与版本维护
 
-- [0001_initial](backend/migrations/versions/0001_initial.py) 是初始基线，后续 [0002_asset_example](backend/migrations/versions/0002_asset_example.py) 增加资产字段，[0003_menu_codes](docs/deployment_and_upgrade.md#菜单编码升级) 迁移内置菜单编码与授权，[0004_operation_audit](docs/deployment_and_upgrade.md#操作审计升级) 增加请求追踪、业务标识和审计载荷。基线按 [DATABASE_TABLE_PREFIX](docs/deployment_and_upgrade.md#数据库表前缀) 直接创建全部 24 张业务表。已有开发库请先[核对并切换基线](docs/deployment_and_upgrade.md#已有开发库)，即使旧修订也叫 `0001_initial`。初始化流程另行写入角色、菜单和权限资源。
+- [0001_initial](backend/migrations/versions/0001_initial.py) 是首版唯一模板迁移。按 [DATABASE_TABLE_PREFIX](docs/deployment_and_upgrade.md#数据库表前缀) 创建 24 张业务表，包含完整资产字段、操作日志载荷和索引。初始化流程另行写入当前菜单编码、角色和权限资源。
 - **旧开发库请勿直接执行初始化、重置或强制标记版本。** 旧链也包含同名的 `0001_initial`。请按[切换流程](docs/deployment_and_upgrade.md#已有开发库)备份、核对旧链末版及实际表结构。
 - 生产环境按[首次生产部署](docs/deployment_and_upgrade.md#首次生产部署)配置密钥、持久化目录和首个管理员。默认上传目录 `backend/static/upload` 存放私有文件，禁止直接公开整个 `static/` 目录。
 - 模板版本由 [VERSION](VERSION)、后端和前端包版本共同维护。发布前按[分阶段验收说明](docs/stage_checks.md)验证全新安装、企业升级和备份恢复。

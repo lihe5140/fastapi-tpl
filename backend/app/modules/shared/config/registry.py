@@ -83,11 +83,21 @@ class User(Parameters):
 
 
 class Log(Parameters):
+    mask_mobile: bool = Field(
+        True,
+        title="手机号脱敏",
+        description="登录与操作日志中间 4 位替换为 ****，关闭后新增日志可能保存完整手机号",
+    )
+    mask_email: bool = Field(
+        True,
+        title="邮箱脱敏",
+        description="邮箱用户名中间 4 位替换为 ****，保留域名。关闭后新增日志可能保存完整邮箱",
+    )
     record_body: bool = Field(
-        True, title="记录请求载荷", description="仅记录业务模块允许的脱敏字段，关闭后保留历史数据"
+        True, title="记录请求载荷", description="仅记录业务模块允许的字段，关闭后保留历史数据"
     )
     record_changes: bool = Field(
-        True, title="记录字段变更", description="记录脱敏后的变更前后值，独立于请求载荷开关"
+        True, title="记录字段变更", description="记录允许字段的变更前后值，独立于请求载荷开关"
     )
     body_limit_kb: int = Field(
         16,

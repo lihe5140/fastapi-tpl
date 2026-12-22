@@ -129,7 +129,7 @@ async def mutate(
         row = rows[department_id]
     else:
         row = Department(code="dept_" + uuid4().hex, status="active")
-    fields = {"code", "name", "sort_order", "parent_id", "leader_id", "status"}
+    fields = {"code", "name", "sort_order", "parent_id", "leader_id", "status", "phone", "email"}
     before = {} if action == "create" else pick(row, fields)
     children = [d for d in rows.values() if d.parent_id == department_id] if department_id else []
     if body is None:

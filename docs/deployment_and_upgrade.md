@@ -2,7 +2,7 @@
 
 单机部署可以使用 [Docker Compose](compose.md)。下文保留手动部署和历史开发库升级流程。
 
-初始迁移 `0001_initial` 直接建立 24 张业务表。当前模板头为 `0004_operation_audit`，已在初始基线的库可直接执行[资产示例升级](#资产示例升级)。迁移冻结表结构，初始菜单、角色及授权由初始化流程写入。开发空库在 `backend/` 执行 `./run.sh init`。已有数据请先阅读[已有开发库](#已有开发库)。
+初始迁移 `0001_initial` 直接建立 24 张业务表。首版模板仅有这一条迁移，已包含资产完整结构和操作审计字段。迁移冻结表结构，初始菜单、角色及授权由初始化流程写入。开发空库在 `backend/` 执行 `./run.sh init`。已有数据请先阅读[已有开发库](#已有开发库)。
 
 部署前核对[系统配置](system_config.md)、[字典](data_dictionary.md)、[邮件密钥](mail.md#部署)、[文件存储](file_management.md)、[部门归属](department_management.md)和[客户端会话](client_users.md)。自定义脚本的导入路径见[模块映射与检查命令](backend_module_refactor.md#44-后续调整的实际命令)。
 
@@ -90,55 +90,38 @@ uv run --no-sync alembic check
 
 仅适用于首版发布前从旧迁移链切换的标准开发库。停止写入，备份数据库、配置和上传目录，在恢复出的副本上先演练。确认 `APP_ENV_FILE` 与实际连接目标，以下命令均在 `backend/` 执行。
 
-先用原代码确认旧修订、数据库和前缀。旧链从未发布，只有开发环境可使用以下切换脚本。即使旧记录已经是 `0001_initial`，也要根据实际表结构判断。不要在旧库上直接执行 init、reset 或 stamp。
+首版基线已重新冻结。**旧链中的 `0001_initial` 与当前迁移同名，表结构可能不同。** 不要直接执行 init、reset、stamp 或 downgrade。先用原代码确认数据库、前缀及所属迁移链。
 
-| 旧单头 | 操作 |
+| 现有开发库 | 切换前准备 |
 | --- | --- |
-| 原始 14 条链 | 若早于 `0014_developer`，先在旧提交 `db3d034` 升级至该末版，再切换新代码 |
-| `0014_developer` 或上一轮 23 表的 `0001_initial` | 校验原有结构后补建空的 `user_management` 表，保留业务数据 |
-| `0002_user_management` | 核对并更新旧版表注释和字段注释 |
-| `0003_user_labels`、`0004_table_prefix` | 原样保留表名和数据，结构一致时仅更新迁移记录 |
-| 当前 24 表的 `0001_initial` | 复核结构，重复执行无写入 |
+| 合并前的 `0004_operation_audit` | 直接使用下方当前脚本，完整结构一致时只改版本记录 |
+| 上一轮 24 表的 `0001_initial`、`0002_asset_example`、`0003_menu_codes` | 在合并前提交 `9fcff4a` 执行 `./run.sh upgrade` 到 `0004_operation_audit` |
+| 23 表的 `0001_initial`、`0014_developer`、`0002_user_management`、`0003_user_labels`、`0004_table_prefix` | 在 `9fcff4a` 先运行该提交的 `scripts.rebase_dev` 预览并加 `--apply` 补齐历史结构，再运行 `./run.sh upgrade` |
+| 最早 14 条链且早于 `0014_developer` | 先用 `db3d034` 升级到 `0014_developer`，再按上一行处理 |
+| 当前完整基线 `0001_initial` | 重复核对不写入 |
 
-对需要补表或从 0002 切换的库，仅更新原父目录、路径、类型和名称均匹配的“客户端用户”内置菜单。企业自有迁移、未知修订和多头数据库需单独评审。
+历史代码可用 `git worktree add --detach ../tpl-before-initial 9fcff4a` 单独检出。在对应的 backend 目录准备依赖，显式指定同一份绝对路径 APP_ENV_FILE 和相同表前缀。旧代码完成升级后先运行 `uv run --no-sync alembic check`，再回到当前代码执行以下命令。企业自有迁移、未知修订和多头数据库需要单独评审，不能套用模板版本号。
 
 ```bash
 export PERMISSION_RESOURCE_SYNC_MODE=check
 uv run --no-sync python -m scripts.rebase_dev
 # 核对预览和备份后执行
 uv run --no-sync python -m scripts.rebase_dev --apply
-# 基线对齐后，继续以下增量升级
 ./run.sh upgrade
-uv run --no-sync python -m scripts.seed_asset_categories
 uv run --no-sync alembic current
 uv run --no-sync alembic check
 ./run.sh check-resources
 ```
 
-预期唯一版本为 `0004_operation_audit`。核对下节列出的新增权限。结构不符时先排查实际差异。MySQL DDL 可能已提交，回退应恢复匹配的备份、配置及旧代码。`alembic downgrade base` 会删除全部业务表，仅可在一次性测试库使用。
+预期唯一版本为 `0001_initial`。从完整的上一提交切换，95 个权限资源应零差异。切换脚本不修改业务表、种子或授权。从更早的提交升级时，按下文核对累计差异，确认后执行 `./run.sh sync-resources` 并复查。回退需恢复匹配的备份、配置及旧代码。当前 `alembic downgrade base` 会删除全部业务表，仅可在一次性测试库使用。
 
 ## 操作审计升级
 
-从上一开发提交升级时，先备份数据库并暂停写入。在 backend 运行 `./run.sh upgrade`，确认迁移至 [0004_operation_audit](../backend/migrations/versions/0004_operation_audit.py)。该修订给操作日志表添加 4 个可空字段和 2 个索引，沿用现有表前缀。大表请提前评估建索引时间。旧日志不回填，已有摘要仅在读取时过滤，旧库与备份仍需严格控制访问。
-
-运行 `./run.sh check-resources`。从上一提交的完整基线应新增 2 条权限、更新 3 条日志配置说明，无退役或撤权。确认后执行 `./run.sh sync-resources`，再次检查应为 95 项且零差异。默认自动同步的开发库可能已完成同步。按需授权[日志详情与载荷](system_config.md#操作日志采集)。已有调用方应改用详情接口读取 user_agent 和 error_message，避免依赖旧摘要中展开的表单值。
-
-回退前导出需要保留的审计证据。降级到 `0003_menu_codes` 会删除新增列、索引及其中的载荷。数据库降级不会清理新增的权限和配置，完整回退请恢复匹配的数据库备份与旧代码，再核对权限资源。
+新基线已包含请求 ID、业务标识、脱敏载荷、变更字段和两个索引。旧日志不回填，已有摘要仅在读取时过滤。旧库与备份仍需严格控制访问。从操作审计功能上线前的提交升级时，核对新增的两项授权及三条日志配置说明。按需授权[日志详情与载荷](system_config.md#操作日志采集)。已有调用方应改用详情接口读取 user_agent 和 error_message。
 
 ## 菜单编码升级
 
-从 `0002_asset_example` 升级时备份数据库、停止所有旧 API 实例和写入任务。先在副本中验证。保持原有环境文件和表前缀，在 backend 下执行以下命令。更早的开发库先按对应基线流程处理，升级到 head 会一并应用此迁移。
-
-```bash
-export PERMISSION_RESOURCE_SYNC_MODE=check
-./run.sh check-resources
-./run.sh upgrade
-uv run --no-sync alembic current
-uv run --no-sync alembic check
-./run.sh check-resources
-```
-
-[0003_menu_codes](../backend/migrations/versions/0003_menu_codes.py) 按固定旧编码和菜单类型匹配。保留菜单 ID、父子关系、企业自定义路径和名称，跳过缺失或类型不同的项。仅变更匹配的菜单编码和 Casbin 精确菜单资源 `/__menu__/{code}`，有变化时递增一次策略版本。已有 API 路径、权限编码、角色关系、通配菜单授权不变。单独升级菜单编码时权限资源无变化，升级至当前头还需执行[操作审计升级](#操作审计升级)。已有第三方角色授权客户端须同步更新 menu_code。
+新库通过 [menus.json](../backend/scripts/data/menus.json) 直接写入当前菜单编码。旧库在合并前的迁移链中完成以下映射和相应 Casbin 精确菜单授权转换，保留主键、父子关系、企业自定义路径与名称。若目标编码或对应授权冲突，应先核对归属，禁止强制跳过。新基线不重复执行数据转换。
 
 | 原编码 | 新编码 |
 | --- | --- |
@@ -154,26 +137,11 @@ uv run --no-sync alembic check
 | `admin.logs.login` | `logs.login` |
 | `admin.logs.operation` | `logs.operation` |
 
-目标编码或对应菜单授权冲突时，迁移在写入前中止。先核对企业菜单归属与角色授权，不能直接删除冲突行或强制 stamp。该数据迁移依赖在线检查，不使用离线 SQL。验证完成后部署配套前端并重启 API，检查普通角色菜单、授权回显和访问权限。需要回退时先停止服务，在已备份的副本验证 `uv run --no-sync alembic downgrade 0002_asset_example` 后再切回旧版程序。若升级后重新分配了相关编码，先人工核对或恢复配套备份。
-
 ## 资产示例升级
 
-已确认使用 24 表初始基线的库先停止写入并备份数据库、文件、配置，在 backend 下执行以下操作。已按上一节完成增量升级的库只需复核。
+新基线包含资产分类、状态、部门外键、创建和更新信息、软删除与索引。旧版资产增量升级在合并前的代码上执行。历史资产保留主键和名称，状态为 active，未知归属、时间和创建人留空。切换 self 前先处理历史归属。
 
-```bash
-export PERMISSION_RESOURCE_SYNC_MODE=check
-./run.sh upgrade
-uv run --no-sync alembic check
-uv run --no-sync python -m scripts.seed_asset_categories
-./run.sh check-resources
-# 确认差异后执行
-./run.sh sync-resources
-./run.sh check-resources
-```
-
-从原 89 项资源升级只应新增 assets.detail、assets.update、assets.delete 和 assets.status，旧授权无退役、无撤销。首次只读检查有差异时会返回非零。普通角色按需补授权。新增分类仅在启用且字典不存在时写入。历史资产保留主键和名称，状态为 active，未知归属、时间和创建人留空。切换 self 前先处理历史归属。
-
-回退将丢失新增字段。检测到软删除或附件引用时在线 downgrade 会停止。优先恢复配套数据库、文件和旧程序备份，避免直接降级或离线执行破坏性 SQL。
+缺少资产分类时，在当前 backend 执行 `uv run --no-sync python -m scripts.seed_asset_categories`。核对新增的 assets.detail、assets.update、assets.delete 和 assets.status 权限，按需授权。
 
 ## 客户端用户管理升级
 

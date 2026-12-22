@@ -51,8 +51,8 @@ class OperationDetail(OperationLogResponse):
 
 
 class OperationPayload(BaseModel):
-    request_body: dict | None = Field(description="白名单内的脱敏请求载荷")
-    changes: dict | None = Field(description="脱敏后的字段变更前后值")
+    request_body: dict | None = Field(description="按日志配置处理的请求载荷")
+    changes: dict | None = Field(description="按日志配置处理的字段变更前后值")
 
 
 class LoginLogPage(PageResult[LoginLogResponse]):

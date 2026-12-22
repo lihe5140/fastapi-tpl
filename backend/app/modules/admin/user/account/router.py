@@ -219,6 +219,8 @@ async def create(
     user = await create_user(
         session, body.identity_type, body.identifier, body.password, temporary=True
     )
+    # 将登录标识映射到统一的联系方式字段，供审计服务按字段脱敏。
+    contact = {"mobile": user.mobile} if body.identity_type == "mobile" else {"email": user.email}
     await service.audit(
         session,
         request,
@@ -227,8 +229,8 @@ async def create(
         "create",
         "新增用户",
         201,
-        body={"identity_type": body.identity_type},
-        after={"status": user.status},
+        body={"identity_type": body.identity_type, **contact},
+        after={"status": user.status, **contact},
     )
     return schema.Created(id=user.id)
 

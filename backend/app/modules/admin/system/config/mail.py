@@ -5,7 +5,7 @@ from pydantic import Field, field_validator
 
 from app.database.dependencies import DBSession
 from app.modules.admin.system.account.models import AdminAccount
-from app.modules.admin.system.log.service import add_operation_log
+from app.modules.admin.system.log.service import log_change
 from app.modules.admin.system.policy.dependencies import require_admin_permission
 from app.modules.shared.config.registry import MAIL
 from app.modules.shared.config.schemas import Revision
@@ -73,7 +73,7 @@ async def test_mail(
         status = exc.status_code
         raise
     finally:
-        add_operation_log(
+        await log_change(
             session,
             request,
             admin,

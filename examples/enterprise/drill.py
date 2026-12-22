@@ -17,7 +17,7 @@ from urllib.error import URLError
 from urllib.request import urlopen
 
 import pymysql
-from overlay import HERE, ROOT, backend, frontend, legacy_checkout
+from overlay import BEFORE_INITIAL, HERE, ROOT, backend, frontend, legacy_checkout
 
 sys.path.insert(0, str(ROOT / "backend"))
 from app.core.config import get_settings  # noqa: E402
@@ -289,9 +289,9 @@ def check_menu_upgrade(db, template):
     assert grants(db) == before
 
 
-def check_prefix(db):
+def check_prefix(db, archived):
     """在独立库验证单一基线、旧库切换、冲突保护、往返改名和降级。"""
-    backend_dir = ROOT / "backend"
+    backend_dir = archived
 
     def command(prefix, module, *args, fails=""):
         result = subprocess.run(
@@ -307,6 +307,10 @@ def check_prefix(db):
             raise RuntimeError(result.stderr)
 
     command("", "alembic", "upgrade", "0001_initial")
+    backend_dir = ROOT / "backend"
+    command("", "alembic", "upgrade", "head", fails="scripts.rebase_dev")
+    command("", "scripts.rebase_dev", "--apply", fails="数据库结构与当前模型不一致")
+    backend_dir = archived
     command("", "scripts.seed_data", "--fresh-install")
     original = {k: v[1] for k, v in snapshot(db).items() if k != "alembic_version"}
     assert len(original) == 24 and original["casbin_rule"]
@@ -316,7 +320,8 @@ def check_prefix(db):
         assert set(current) == {"alembic_version", *(prefix + k for k in original)}
         for name, data in original.items():
             assert current[prefix + name][1] == data, name
-        if current["alembic_version"][1] == [("0004_operation_audit",)]:
+        if backend_dir != archived:
+            assert current["alembic_version"][1] == [("0001_initial",)]
             command(prefix, "alembic", "check")
 
     # 在隔离测试库模拟上一轮同名的 23 表基线和后续开发修订。
@@ -368,6 +373,14 @@ def check_prefix(db):
     assert updated[0][1] == original["policy_revision"][0][1] + 2
     original["policy_revision"] = updated
     verify("tpl_")
+    backend_dir = ROOT / "backend"
+    before_switch = snapshot(db)
+    command("tpl_", "alembic", "upgrade", "head", fails="scripts.rebase_dev")
+    command("tpl_", "scripts.rebase_dev")
+    assert snapshot(db) == before_switch
+    command("tpl_", "scripts.rebase_dev", "--apply")
+    command("tpl_", "scripts.rebase_dev", "--apply")
+    verify("tpl_")
     command("", "alembic", "upgrade", "head", fails="DATABASE_TABLE_PREFIX")
     command("tpl_", "scripts.rename_tables", "--to", "shop_")
     verify("tpl_")
@@ -391,11 +404,24 @@ def check_equipment_menu(new):
         assert rows(db, "SELECT path FROM admin_menu WHERE code='equipment'") == (("/equipment",),)
 
 
-def drill(tmp):
+def drill(tmp, archived):
     old, new = tmp / "old", tmp / "new"
     bridge = legacy_checkout(tmp / "bridge")
     backend(old, legacy=bridge)
     backend(new)
+    # 用合并前提交的原始模板与企业合并链完成最后一轮增量升级。
+    previous = tmp / "previous-enterprise"
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "from overlay import backend; from pathlib import Path; import sys; "
+            "backend(Path(sys.argv[1]))",
+            previous,
+        ],
+        cwd=archived.parent / "examples/enterprise",
+        check=True,
+    )
     # 验证企业扩展在带前缀的新基线上可以直接安装。
     with database() as db:
         for args in [("upgrade", "head"), ("check",)]:
@@ -449,8 +475,10 @@ def drill(tmp):
         check_menu_upgrade(db, bridge)
         run(bridge, "-m", "alembic", "upgrade", "head")
         template = ROOT / "backend"
-        run(template, "-m", "scripts.rebase_dev")
+        run(archived, "-m", "scripts.rebase_dev")
         assert rows(db, "SELECT version_num FROM alembic_version") == (("0014_developer",),)
+        run(archived, "-m", "scripts.rebase_dev", "--apply")
+        run(archived, "-m", "alembic", "upgrade", "head")
         run(template, "-m", "scripts.rebase_dev", "--apply")
         assert rows(db, "SELECT version_num FROM alembic_version") == (("0001_initial",),)
         run(template, "-m", "alembic", "upgrade", "head")
@@ -504,7 +532,10 @@ def drill(tmp):
             shutil.copy(migration, bridge / "migrations/versions")
         run(bridge, "-m", "alembic", "upgrade", "head")
         assert grants(db) == before
+        run(previous, "-m", "scripts.rebase_dev", "--apply")
+        run(previous, "-m", "alembic", "upgrade", "head")
         run(new, "-m", "scripts.rebase_dev", "--apply")
+        assert rows(db, "SELECT version_num FROM alembic_version") == (("enterprise_01",),)
         run(new, "-m", "alembic", "upgrade", "head")
         run(new, "-m", "scripts.sync_resources")
         after = grants(db)
@@ -624,14 +655,15 @@ if __name__ == "__main__":
         sys.exit(0)
     # 旧版夹具的原生 SQL 固定使用无前缀表名。
     os.environ["DATABASE_TABLE_PREFIX"] = ""
-    with database() as prefix_db:
-        check_prefix(prefix_db)
     with TemporaryDirectory() as folder:
         tmp = Path(folder)
+        archived = legacy_checkout(tmp / "before-initial", BEFORE_INITIAL)
+        with database() as prefix_db:
+            check_prefix(prefix_db, archived)
         if os.environ.get("CHECK_UI") == "1":
             ui = tmp / "frontend-admin"
             frontend(ui)
             shutil.copy(ROOT / "VERSION", tmp)
             for cmd in (["install", "--frozen-lockfile"], ["run", "tsc"], ["run", "build"]):
                 subprocess.run(["pnpm", *cmd], cwd=ui, check=True)
-        drill(tmp)
+        drill(tmp, archived)

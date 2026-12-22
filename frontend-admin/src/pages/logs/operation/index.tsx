@@ -78,6 +78,37 @@ function JsonBlock({ data }: { data?: unknown }) {
   );
 }
 
+const contactLabels = { mobile: '手机号', phone: '联系电话', email: '邮箱' };
+
+function TargetContacts({ data }: { data: Payload }) {
+  const before = data.changes?.before;
+  const after = data.changes?.after;
+  const items = Object.entries(contactLabels).flatMap(([key, label]) => {
+    const value = after && key in after ? after[key] : data.request_body?.[key];
+    const old = before?.[key];
+    if (!value && !old) return [];
+    return [
+      {
+        key,
+        label,
+        children: (
+          <span style={{ overflowWrap: 'anywhere' }}>
+            {old ? <>{String(old)} → </> : null}
+            {value ? String(value) : '已清空'}
+          </span>
+        ),
+      },
+    ];
+  });
+  if (!items.length) return null;
+  return (
+    <>
+      <Divider>操作对象联系方式</Divider>
+      <Descriptions bordered size="small" column={1} items={items} />
+    </>
+  );
+}
+
 function Changes({ changes }: { changes: Payload['changes'] }) {
   if (changes?._truncated)
     return <Alert type="info" title="变更内容超过记录上限，已截断" />;
@@ -105,11 +136,12 @@ function Changes({ changes }: { changes: Payload['changes'] }) {
       rowKey="field"
       dataSource={fields.map((field) => ({
         field,
+        label: contactLabels[field as keyof typeof contactLabels] ?? field,
         old: before[field],
         current: after[field],
       }))}
       columns={[
-        { title: '字段', dataIndex: 'field', width: '25%' },
+        { title: '字段', dataIndex: 'label', width: '25%' },
         { title: '修改前', dataIndex: 'old', render: cell },
         { title: '修改后', dataIndex: 'current', render: cell },
       ]}
@@ -225,11 +257,19 @@ export default function OperationLogs() {
           {editor?.log && (
             <>
               <Metadata log={editor.log} />
+              {payload && editor.payload && (
+                <TargetContacts data={editor.payload} />
+              )}
               <Divider>请求摘要</Divider>
               <JsonBlock data={editor.log.request_params} />
+              {!payload && (
+                <Typography.Text type="secondary">
+                  查看请求载荷、联系方式和字段变更需要「查看载荷与变更」权限。
+                </Typography.Text>
+              )}
               {payload && editor.payload && (
                 <>
-                  <Divider>请求载荷（已脱敏）</Divider>
+                  <Divider>请求载荷</Divider>
                   {editor.payload.request_body?._truncated === true ? (
                     <Alert type="info" title="请求载荷超过记录上限，已截断" />
                   ) : (

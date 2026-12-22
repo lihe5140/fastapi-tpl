@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import func, select
 from sqlalchemy.orm import defer
 
@@ -15,8 +15,10 @@ from app.modules.admin.system.log.schemas import (
     OperationPayload,
 )
 from app.modules.admin.system.policy.dependencies import require_admin_permission
+from app.modules.shared.config.registry import LOG
+from app.modules.shared.config.service import runtime_values
 from app.modules.shared.log.models import LoginLog, OperationLog
-from app.modules.shared.user.account.masking import mask
+from app.modules.shared.log.sanitizer import clean, contact, operation_identity
 
 operation_query = select(OperationLog).options(
     defer(OperationLog.request_body), defer(OperationLog.changes)
@@ -31,6 +33,7 @@ router = APIRouter(prefix="/logs")
     description=("按时间倒序查询管理员和用户的登录事件，可按账号类型及账号 ID 筛选。"),
 )
 async def list_login_logs(
+    request: Request,
     session: DBSession,
     _admin: Annotated[
         AdminAccount, Depends(require_admin_permission("system.log.login", "审计日志"))
@@ -59,10 +62,11 @@ async def list_login_logs(
             .limit(page_size)
         )
     ).all()
+    config = await runtime_values(request, session, LOG)
     return LoginLogPage(
         items=[
             LoginLogResponse.model_validate(row).model_copy(
-                update={"username": mask(row.username)} if row.account_type == "user" else {}
+                update={"username": contact(row.username, config, row.login_type)}
             )
             for row in rows
         ],
@@ -79,6 +83,7 @@ async def list_login_logs(
     description=("按时间倒序查询后台操作审计记录，可按账号类型、账号 ID 和业务模块筛选。"),
 )
 async def list_operation_logs(
+    request: Request,
     session: DBSession,
     _admin: Annotated[
         AdminAccount, Depends(require_admin_permission("system.log.operation", "审计日志"))
@@ -118,8 +123,14 @@ async def list_operation_logs(
             .limit(page_size)
         )
     ).all()
+    config = await runtime_values(request, session, LOG)
     return OperationLogPage(
-        items=[OperationLogResponse.model_validate(row) for row in rows],
+        items=[
+            OperationLogResponse.model_validate(row).model_copy(
+                update=operation_identity(row.username, row.description, config)
+            )
+            for row in rows
+        ],
         total=total or 0,
         page=page,
         page_size=page_size,
@@ -133,6 +144,7 @@ async def list_operation_logs(
 )
 async def operation_detail(
     log_id: int,
+    request: Request,
     session: DBSession,
     _admin: Annotated[
         AdminAccount, Depends(require_admin_permission("system.log.operation.detail", "审计日志"))
@@ -141,16 +153,20 @@ async def operation_detail(
     row = await session.scalar(operation_query.where(OperationLog.id == log_id))
     if row is None:
         raise HTTPException(404, "操作日志不存在")
-    return OperationDetail.model_validate(row)
+    config = await runtime_values(request, session, LOG)
+    return OperationDetail.model_validate(row).model_copy(
+        update=operation_identity(row.username, row.description, config)
+    )
 
 
 @router.get(
     "/operation/{log_id}/payload",
     summary="查看操作载荷与变更",
-    description="仅返回已脱敏的请求载荷和变更字段，未采集或历史记录返回空值。",
+    description="返回允许记录的请求载荷和变更字段。手机号和邮箱按日志配置脱敏，未采集的内容返回空值。",
 )
 async def operation_payload(
     log_id: int,
+    request: Request,
     session: DBSession,
     _admin: Annotated[
         AdminAccount, Depends(require_admin_permission("system.log.operation.payload", "审计日志"))
@@ -158,9 +174,22 @@ async def operation_payload(
 ) -> OperationPayload:
     row = (
         await session.execute(
-            select(OperationLog.request_body, OperationLog.changes).where(OperationLog.id == log_id)
+            select(
+                OperationLog.request_body,
+                OperationLog.changes,
+                OperationLog.module,
+                OperationLog.business_id,
+            ).where(OperationLog.id == log_id)
         )
     ).one_or_none()
     if row is None:
         raise HTTPException(404, "操作日志不存在")
-    return OperationPayload(request_body=row.request_body, changes=row.changes)
+    config = await runtime_values(request, session, LOG)
+    # 关闭日志脱敏时，仍需用户联系方式权限才能读取客户端用户的明文。
+    if row.module == "user_management" and not request.app.state.policy_manager.enforce(
+        str(_admin.id), f"/api/v1/admin/users/{row.business_id}/contacts", "GET"
+    ):
+        config = {**config, "mask_mobile": True, "mask_email": True}
+    return OperationPayload(
+        request_body=clean(row.request_body, config), changes=clean(row.changes, config)
+    )

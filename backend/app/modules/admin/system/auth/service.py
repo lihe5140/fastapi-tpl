@@ -30,7 +30,7 @@ async def admin_login(
         .with_for_update()
     )
     if admin is None:
-        add_login_log(
+        await add_login_log(
             session,
             request,
             account_type="admin",
@@ -49,7 +49,7 @@ async def admin_login(
         or (admin.locked_until and admin.locked_until > now)
         or not await has_active_role(session, admin.id)
     ):
-        add_login_log(
+        await add_login_log(
             session,
             request,
             account_type="admin",
@@ -67,7 +67,7 @@ async def admin_login(
         admin.failed_login_count += 1
         if admin.failed_login_count >= limits.admin_login_max_failures:
             admin.locked_until = now + timedelta(minutes=limits.admin_login_lock_minutes)
-        add_login_log(
+        await add_login_log(
             session,
             request,
             account_type="admin",
@@ -92,7 +92,7 @@ async def admin_login(
         account_id=admin.id,
         session_version=admin.session_version,
     )
-    add_login_log(
+    await add_login_log(
         session,
         request,
         account_type="admin",

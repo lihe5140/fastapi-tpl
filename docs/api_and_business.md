@@ -46,7 +46,7 @@
 ## 从资产示例扩展业务
 
 1. 默认 `ASSETS_ENABLED=true`。设为 false 后重启，当前菜单隐藏，资产 API 返回 404。保留数据库表、静态路由、资源编码与原授权，避免移除功能引发策略退役。新装关闭后再启用可单独运行 `uv run --no-sync python -m scripts.seed_asset_categories`。该命令仅补建缺失的资产分类字典，已有字典由企业维护。
-2. 后端按权限前缀建包，模型按需组合 AuditMixin、SoftDeleteMixin，注册到数据库元数据。时间及操作者由服务端写入。创建迁移并在空前缀与带前缀的库验证。企业迁移分支遇到两个头时参见 [merge 示例](../examples/enterprise/enterprise_merge_assets.py)。
+2. 后端按权限前缀建包，模型按需组合 AuditMixin、SoftDeleteMixin，注册到数据库元数据。时间及操作者由服务端写入。创建迁移并在空前缀与带前缀的库验证。企业扩展以当前模板头为起点，参见[设备迁移示例](../examples/enterprise/enterprise_01.py)。出现两个独立迁移头时，评审依赖和执行顺序后新增合并修订。
 3. 在 service 中统一过滤软删除和数据范围。默认 `ASSET_DATA_SCOPE=all`，有相应接口授权的账号可操作全公司资产。self 只允许本人创建，包含超级管理员，历史记录创建人为空时无法访问。先确认历史归属再切换。部门是业务字段，尚无角色级部门隔离。
 4. 登记只要求 name。编辑必须提交 name，省略可选字段保留原值，显式 null 清空。分类使用 asset_category 的启用值，部门需启用。关联字段变更额外校验字典读取、部门分配及文件列表权限。附件仅绑定本人私有文件，其他人只能看到关联状态。删除为软删除并解除引用，不删除文件本体。批量启停每次最多 100 项，任一不可访问则整批不写入。业务变更及操作日志在同一事务提交。
 5. 注册路由、菜单动作和基线。只读检查后再同步。普通角色按需授权查看、详情、登记、编辑、启停和删除。编辑依赖详情。使用附件需文件列表权限，上传另需上传及限制查询权限。企业自有路由写入 config/routes/business.ts，页面使用 AdminTable、AdminEditorDrawer、DictSelect、DepartmentTreeSelect、PrivateFileSelect。

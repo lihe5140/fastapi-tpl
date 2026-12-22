@@ -198,13 +198,6 @@ def upgrade() -> None:
         comment="后台管理员角色",
     )
     op.create_table(
-        table_name("asset"),
-        sa.Column("id", sa.BigInteger(), nullable=False, comment="资产 ID"),
-        sa.Column("name", sa.String(length=100), nullable=False, comment="资产名称"),
-        sa.PrimaryKeyConstraint("id", name=op.f("pk_asset")),
-        comment="企业资产登记",
-    )
-    op.create_table(
         table_name("casbin_rule"),
         sa.Column(
             "id", sa.Integer(), autoincrement=True, nullable=False, comment="策略规则主键 ID"
@@ -414,8 +407,16 @@ def upgrade() -> None:
         sa.Column("result", sa.String(length=16), nullable=False, comment="操作结果"),
         sa.Column("error_message", sa.Text(), nullable=True, comment="错误信息"),
         sa.Column("created_at", sa.DateTime(), nullable=False, comment="操作发生时间"),
+        sa.Column("request_id", sa.String(64), nullable=True, comment="请求追踪 ID"),
+        sa.Column("business_id", sa.String(64), nullable=True, comment="业务对象标识"),
+        sa.Column("request_body", mysql.JSON(), nullable=True, comment="脱敏请求载荷"),
+        sa.Column("changes", mysql.JSON(), nullable=True, comment="脱敏字段变更"),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_sys_operation_log")),
         comment="后台操作审计日志",
+    )
+    op.create_index("ix_operation_request_id", table_name("sys_operation_log"), ["request_id"])
+    op.create_index(
+        "ix_operation_module_business", table_name("sys_operation_log"), ["module", "business_id"]
     )
     op.create_index(
         "ix_sys_operation_account_created",
@@ -513,6 +514,32 @@ def upgrade() -> None:
         ["parent_id"],
         unique=False,
     )
+    op.create_table(
+        table_name("asset"),
+        sa.Column("id", sa.BigInteger(), nullable=False, comment="资产 ID"),
+        sa.Column("name", sa.String(length=100), nullable=False, comment="资产名称"),
+        sa.Column("category", sa.String(128), comment="资产分类字典值"),
+        sa.Column(
+            "status", sa.String(16), server_default="active", nullable=False, comment="资产状态"
+        ),
+        sa.Column("department_id", sa.BigInteger(), comment="归属部门 ID"),
+        sa.Column("created_at", sa.DateTime(), comment="创建时间"),
+        sa.Column("updated_at", sa.DateTime(), comment="更新时间"),
+        sa.Column("created_by", sa.BigInteger(), comment="创建管理员 ID"),
+        sa.Column("updated_by", sa.BigInteger(), comment="更新管理员 ID"),
+        sa.Column("deleted_at", sa.DateTime(), comment="删除时间"),
+        sa.ForeignKeyConstraint(
+            ["department_id"],
+            [table_name("admin_department") + ".id"],
+            name=op.f("fk_asset_department_id_admin_department"),
+            ondelete="SET NULL",
+        ),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_asset")),
+        comment="企业资产登记",
+    )
+    op.create_index("ix_asset_live", table_name("asset"), ["deleted_at", "id"])
+    op.create_index("ix_asset_department", table_name("asset"), ["department_id"])
+    op.create_index("ix_asset_owner", table_name("asset"), ["created_by", "deleted_at"])
     op.create_table(
         table_name("admin_refresh_token"),
         sa.Column(
@@ -772,6 +799,7 @@ def downgrade() -> None:
     op.drop_table(table_name("sys_file_reference"))
     op.drop_table(table_name("sys_dict_item"))
     op.drop_table(table_name("admin_refresh_token"))
+    op.drop_table(table_name("asset"))
     op.drop_table(table_name("admin_department"))
     op.drop_table(table_name("user_account"))
     op.drop_table(table_name("sys_operation_log"))
@@ -783,7 +811,6 @@ def downgrade() -> None:
     op.drop_table(table_name("sys_config"))
     op.drop_table(table_name("policy_revision"))
     op.drop_table(table_name("casbin_rule"))
-    op.drop_table(table_name("asset"))
     op.drop_table(table_name("admin_role"))
     op.drop_table(table_name("admin_menu"))
     op.drop_table(table_name("admin_api_resources"))

@@ -20,12 +20,14 @@ def add_operation_log(
     params: dict | None = None,
     response_status: int = 200,
     business_id: str | int | None = None,
+    config: dict | None = None,
 ) -> OperationLog:
     return record_operation(
         session,
         request,
         business_id=business_id,
         account_type="admin",
+        config=config,
         account_id=admin.id,
         username=admin.username,
         module=module,
@@ -51,6 +53,7 @@ async def log_change(
     before: dict | None = None,
     after: dict | None = None,
 ) -> None:
+    config = await runtime_values(request, session, LOG)
     row = add_operation_log(
         session,
         request,
@@ -61,7 +64,7 @@ async def log_change(
         params=params,
         response_status=response_status,
         business_id=business_id,
+        config=config,
     )
     if body or before or after:
-        config = await runtime_values(request, session, LOG)
         row.request_body, row.changes = payload(config, body, before, after)

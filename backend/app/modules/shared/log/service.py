@@ -4,11 +4,13 @@ from fastapi import Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.time import china_now
+from app.modules.shared.config.registry import LOG
+from app.modules.shared.config.service import runtime_values
 from app.modules.shared.log.models import LoginLog, OperationLog
-from app.modules.shared.log.sanitizer import IDENTIFIERS, summary
+from app.modules.shared.log.sanitizer import IDENTIFIERS, contact, operation_identity, summary
 
 
-def add_login_log(
+async def add_login_log(
     session: AsyncSession,
     request: Request,
     *,
@@ -20,6 +22,9 @@ def add_login_log(
     status: str,
     fail_reason: str | None = None,
 ) -> None:
+    if event_type not in {"refresh", "replay_detected"}:
+        config = await runtime_values(request, session, LOG)
+        username = contact(username.strip(), config, login_type)
     session.add(
         LoginLog(
             account_type=account_type,
@@ -49,6 +54,7 @@ def add_operation_log(
     params: dict | None = None,
     response_status: int = 200,
     business_id: str | int | None = None,
+    config: dict | None = None,
 ) -> OperationLog:
     params = summary(params)
     if business_id is None and params:
@@ -58,10 +64,9 @@ def add_operation_log(
         business_id=str(business_id)[:64] if business_id is not None else None,
         account_type=account_type,
         account_id=account_id,
-        username=username,
+        **operation_identity(username, description, config or {}),
         module=module,
         operation=operation,
-        description=description,
         request_method=request.method,
         request_path=request.url.path,
         request_params=params,
