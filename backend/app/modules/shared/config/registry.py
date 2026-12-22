@@ -83,6 +83,28 @@ class User(Parameters):
 
 
 class Log(Parameters):
+    record_body: bool = Field(
+        True, title="记录请求载荷", description="仅记录业务模块允许的脱敏字段，关闭后保留历史数据"
+    )
+    record_changes: bool = Field(
+        True, title="记录字段变更", description="记录脱敏后的变更前后值，独立于请求载荷开关"
+    )
+    body_limit_kb: int = Field(
+        16,
+        ge=1,
+        le=16,
+        title="载荷大小上限",
+        description="超过上限仅保存截断标记",
+        json_schema_extra={"unit": "KB"},
+    )
+    changes_limit_kb: int = Field(
+        32,
+        ge=1,
+        le=32,
+        title="变更大小上限",
+        description="超过上限仅保存截断标记",
+        json_schema_extra={"unit": "KB"},
+    )
     login_retention_days: int = Field(
         180,
         ge=1,
@@ -182,7 +204,12 @@ BASIC, SECURITY, USER, LOG = (
     Group("basic", "基础配置", BasicSettings, {}),
     Group("security", "登录限制", Security, {k: k for k in Security.model_fields}),
     Group("user", "用户注册", User, {"registration_enabled": "user_registration_enabled"}),
-    Group("log", "日志保留", Log, {k: "audit_retention_days" for k in Log.model_fields}),
+    Group(
+        "log",
+        "日志配置",
+        Log,
+        {k: "audit_retention_days" for k in Log.model_fields if k.endswith("_retention_days")},
+    ),
 )
 
 

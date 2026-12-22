@@ -11,10 +11,13 @@ from app.modules.admin.assets.models import Asset
 from app.modules.admin.assets.schemas import AssetCreate, AssetDetail, AssetQuery
 from app.modules.admin.system.account.models import AdminAccount
 from app.modules.admin.system.department.models import Department
-from app.modules.admin.system.log.service import add_operation_log
+from app.modules.admin.system.log.service import log_change
 from app.modules.shared.dict.service import options
 from app.modules.shared.files.models import FileReference, StoredFile
 from app.modules.shared.files.service import find
+from app.modules.shared.log.sanitizer import pick
+
+AUDIT_FIELDS = {"name", "department_id", "category", "status"}
 
 
 def scoped(request: Request, admin: AdminAccount):
@@ -112,6 +115,7 @@ async def save(
     asset: Asset | None = None,
 ) -> Asset:
     creating = asset is None
+    before = pick(asset, AUDIT_FIELDS)
     if asset is None:
         asset = Asset(name=body.name, created_by=admin.id, status="active")
         session.add(asset)
@@ -142,20 +146,41 @@ async def save(
     await session.flush()
     if "file_code" in body.model_fields_set and (body.file_code or not creating):
         require("files")
+        old_ref = await session.scalar(attachment(asset.id))
+        if old_ref:
+            before["file_id"] = old_ref.file_id
         await bind(session, asset, admin, body.file_code)
+        await session.flush()
     await session.refresh(asset)
-    audit(session, request, admin, "create" if creating else "update", [asset.id])
+    after = pick(asset, AUDIT_FIELDS)
+    if "file_code" in body.model_fields_set:
+        current = await session.scalar(attachment(asset.id))
+        after["file_id"] = current.file_id if current else None
+    await audit(
+        session,
+        request,
+        admin,
+        "create" if creating else "update",
+        [asset.id],
+        body=pick(body, AUDIT_FIELDS),
+        before=before,
+        after=after,
+    )
     await session.commit()
     return asset
 
 
-def audit(
+async def audit(
     session: AsyncSession,
     request: Request,
     admin: AdminAccount,
     operation: str,
     ids: list[int],
     status: str | None = None,
+    *,
+    body: dict | None = None,
+    before: dict | None = None,
+    after: dict | None = None,
 ) -> None:
     label = {
         "create": "登记资产",
@@ -163,11 +188,15 @@ def audit(
         "delete": "删除资产",
         "status": "变更资产状态",
     }
-    add_operation_log(
+    await log_change(
         session,
         request,
         admin,
         module="asset",
+        body=body,
+        before=before,
+        after=after,
+        business_id=ids[0] if len(ids) == 1 else None,
         operation=operation,
         description=label[operation],
         params={"ids": ids, "status": status} if status else {"id": ids[0]},

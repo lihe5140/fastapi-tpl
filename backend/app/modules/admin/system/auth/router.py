@@ -31,12 +31,13 @@ from app.modules.admin.system.auth.service import (
     revoke_admin_sessions,
 )
 from app.modules.admin.system.auth.session import POLICY
-from app.modules.admin.system.log.service import add_operation_log
+from app.modules.admin.system.log.service import log_change
 from app.modules.admin.system.policy.dependencies import require_admin_permission
 from app.modules.shared.config.dependencies import enforce_login_rate_limit
 from app.modules.shared.files import service as files
 from app.modules.shared.files.models import FileReference, StoredFile
 from app.modules.shared.files.validation import MB, image_bytes
+from app.modules.shared.log.sanitizer import pick
 from app.modules.shared.session.schemas import RefreshRequest, TokenResponse
 from app.modules.shared.session.service import revoke_refresh_token, rotate_refresh_token
 
@@ -124,8 +125,7 @@ async def me(
     status_code=204,
     summary="修改本人密码并撤销已有会话",
     description=(
-        "验证当前密码后设置新密码，"
-        "解除强制改密要求并撤销所有管理员会话。成功后需重新登录。"
+        "验证当前密码后设置新密码，解除强制改密要求并撤销所有管理员会话。成功后需重新登录。"
     ),
 )
 async def change_password(
@@ -144,11 +144,12 @@ async def change_password(
     admin.password_changed_at = china_now()
     admin.must_change_password = False
     await revoke_admin_sessions(session, admin)
-    add_operation_log(
+    await log_change(
         session,
         request,
         admin,
         module="admin_auth",
+        business_id=admin.id,
         operation="change_password",
         description="修改本人密码",
         response_status=204,
@@ -180,14 +181,20 @@ async def update_profile(
     if not changes:
         raise HTTPException(422, "请提供要修改的字段")
     profile = await editable_profile(session, admin)
+    fields = {"email", "mobile"}
+    before = pick(admin, fields)
     for key, value in changes.items():
         setattr(admin if key in {"email", "mobile"} else profile, key, value)
-    add_operation_log(
+    await log_change(
         session,
         request,
         admin,
         module="admin_auth",
+        business_id=admin.id,
         operation="update_profile",
+        body=pick(changes, fields),
+        before=before,
+        after=pick(admin, fields),
         description="更新本人资料",
         params={"fields": sorted(changes)},
     )
@@ -294,12 +301,15 @@ async def change_avatar(
             )
             new = AVATAR_PREFIX + entry.file_code + ".webp"
         profile.avatar = new
-        add_operation_log(
+        await log_change(
             session,
             request,
             admin,
             module="admin_auth",
+            business_id=admin.id,
             operation="upload_avatar" if new else "reset_avatar",
+            before={"has_avatar": bool(old)},
+            after={"has_avatar": bool(new)},
             description="更换本人头像" if new else "恢复默认头像",
         )
         await session.commit()
@@ -310,8 +320,7 @@ async def change_avatar(
     "/avatar",
     summary="上传本人头像",
     description=(
-        "通过 file 字段上传头像，"
-        "校验图片格式和大小后转换为 WebP，替换当前头像并返回新地址。"
+        "通过 file 字段上传头像，校验图片格式和大小后转换为 WebP，替换当前头像并返回新地址。"
     ),
 )
 async def upload_avatar(

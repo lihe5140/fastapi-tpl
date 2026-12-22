@@ -11,7 +11,7 @@ from app.database.dependencies import DBSession
 from app.modules.admin.permissions import ACTIONS, PROTECTED_CATALOGS
 from app.modules.admin.system.account.models import AdminAccount
 from app.modules.admin.system.auth.dependencies import CurrentAdmin
-from app.modules.admin.system.log.service import add_operation_log
+from app.modules.admin.system.log.service import log_change
 from app.modules.admin.system.menu.models import AdminMenu
 from app.modules.admin.system.menu.schemas import (
     AdminMenuCreate,
@@ -23,8 +23,22 @@ from app.modules.admin.system.menu.schemas import (
 from app.modules.admin.system.policy.dependencies import require_admin_permission
 from app.modules.admin.system.policy.models import CasbinRule, PolicyRevision
 from app.modules.admin.system.policy.resources import MENU_POLICY_ACTION, menu_policy_path
+from app.modules.shared.log.sanitizer import pick
 
 logger = logging.getLogger(__name__)
+AUDIT_FIELDS = {
+    "status",
+    "icon",
+    "parent_id",
+    "menu_type",
+    "sort_order",
+    "name",
+    "is_visible",
+    "hide_children_in_menu",
+    "flat_menu",
+    "hide_in_breadcrumb",
+    "code",
+}
 router = APIRouter(prefix="/menus")
 
 
@@ -273,14 +287,16 @@ async def create_menu(
     session.add(menu)
     try:
         await session.flush()
-        add_operation_log(
+        await log_change(
             session,
             request,
             admin,
             module="admin_menu",
             operation="create_menu",
             description=f"Created menu {menu.code}",
-            params={"code": menu.code, "menu_type": menu.menu_type},
+            body=pick(body, AUDIT_FIELDS),
+            after=pick(menu, AUDIT_FIELDS),
+            params={"menu_id": menu.id, "code": menu.code, "menu_type": menu.menu_type},
             response_status=status.HTTP_201_CREATED,
         )
         await session.commit()
@@ -355,6 +371,7 @@ async def update_menu(
         changes.get("permission_method", menu.permission_method),
     )
 
+    before = pick(menu, AUDIT_FIELDS)
     old_code = menu.code
     for field, value in changes.items():
         setattr(menu, field, value)
@@ -388,14 +405,17 @@ async def update_menu(
         if policy_changed:
             await _bump_policy_revision(session)
 
-    add_operation_log(
+    await log_change(
         session,
         request,
         admin,
         module="admin_menu",
         operation="update_menu",
         description=f"Updated menu {old_code} to {menu.code}",
-        params={"menu_id": menu.id, **changes},
+        params={"menu_id": menu.id},
+        body=pick(body, AUDIT_FIELDS),
+        before=before,
+        after=pick(menu, AUDIT_FIELDS),
     )
     try:
         await session.commit()
@@ -447,12 +467,13 @@ async def delete_menu(
     )
     if isinstance(deleted_policies, CursorResult) and deleted_policies.rowcount:
         await _bump_policy_revision(session)
-    add_operation_log(
+    await log_change(
         session,
         request,
         admin,
         module="admin_menu",
         operation="delete_menu",
+        before=pick(menu, AUDIT_FIELDS),
         description=f"Deleted menu {menu.code}",
         params={"menu_id": menu.id, "code": menu.code},
         response_status=status.HTTP_204_NO_CONTENT,

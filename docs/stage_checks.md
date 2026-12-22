@@ -26,7 +26,7 @@ CI 分别以空前缀和 `tpl_` 执行新装。升级演练使用独立临时库
 
 ## S0 与 S1
 
-- 初次基线提交 `57028de`，三处版本一致。当前模板迁移头为 `0003_menu_codes`，88 条路径、116 个操作、93 个 API 权限资源、24 个 ORM 表。开发库只读检查 created、updated、retired、revoked 均为 0。Alembic check 无待生成 DDL，客户端用户接口和权限变化见[升级说明](deployment_and_upgrade.md#客户端用户管理升级)。
+- 初次基线提交 `57028de`，三处版本一致。当前模板迁移头为 `0004_operation_audit`，90 条路径、118 个操作、95 个 API 权限资源、24 个 ORM 表。开发库只读检查 created、updated、retired、revoked 均为 0。Alembic check 无待生成 DDL，客户端用户接口和权限变化见[升级说明](deployment_and_upgrade.md#客户端用户管理升级)。
 - [公开基线](../backend/tests/template_contract.json)保存版本、迁移头、示例环境变量名、计数及契约摘要。修改契约时先查明差异，记录影响及迁移方案，再在 backend 执行 `uv run --no-sync python -m scripts.check_baseline --write` 并评审差异。常规 CI 只读。本地用临时文件模拟错误迁移头，确认检查返回非零。涉及现有授权时仍须按规范第 5 节在同库执行 check_contract 和只读资源检查。数据库快照留在仓库外。
 - 本机 Python 3.12.16、Node 24.19.0、pnpm 11.24.0。Ruff 和 MyPy 通过，8 个后端单测通过。空库跑通迁移、初始化、资源失效与撤权、重复同步、首个管理员、服务启动及 HTTP 冒烟。覆盖两端登录与撤销、角色和部门、个人中心、用户、设置、文件、字典、审计等。前端 16 个测试文件、75 个测试通过，类型检查、Biome 和生产构建通过。邮件验证使用测试环境，未投递真实邮件。
 

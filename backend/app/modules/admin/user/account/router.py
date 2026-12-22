@@ -40,9 +40,7 @@ Size = Annotated[int, Query(ge=1, le=100, description="每页条数")]
 async def users(
     request: Request,
     session: DBSession,
-    admin: Annotated[
-        AdminAccount, Depends(require_admin_permission("user.account.list", "用户"))
-    ],
+    admin: Annotated[AdminAccount, Depends(require_admin_permission("user.account.list", "用户"))],
     page: PageNumber = 1,
     page_size: Size = 20,
     user_id: int | None = Query(None, ge=1, description="用户 ID"),
@@ -124,8 +122,7 @@ async def photo(
     "/{user_id}/contacts",
     summary="查看完整联系方式",
     description=(
-        "查询用户未脱敏的邮箱和手机号。"
-        "需要敏感信息查看权限，每次成功查看都会写入操作审计。"
+        "查询用户未脱敏的邮箱和手机号。需要敏感信息查看权限，每次成功查看都会写入操作审计。"
     ),
 )
 async def contacts(
@@ -138,9 +135,7 @@ async def contacts(
 ) -> schema.Contacts:
     user = await service.account(session, user_id)
     result = schema.Contacts(email=user.email, mobile=user.mobile)
-    await service.audit(
-        session, request, admin, user_id, "contacts", "查看用户完整联系方式", 200
-    )
+    await service.audit(session, request, admin, user_id, "contacts", "查看用户完整联系方式", 200)
     return result
 
 
@@ -179,9 +174,7 @@ async def identities(
 async def logs(
     user_id: int,
     session: DBSession,
-    _admin: Annotated[
-        AdminAccount, Depends(require_admin_permission("user.account.logs", "用户"))
-    ],
+    _admin: Annotated[AdminAccount, Depends(require_admin_permission("user.account.logs", "用户"))],
     page: PageNumber = 1,
     page_size: Size = 20,
 ) -> schema.Page[schema.Login]:
@@ -226,7 +219,17 @@ async def create(
     user = await create_user(
         session, body.identity_type, body.identifier, body.password, temporary=True
     )
-    await service.audit(session, request, admin, user.id, "create", "新增用户", 201)
+    await service.audit(
+        session,
+        request,
+        admin,
+        user.id,
+        "create",
+        "新增用户",
+        201,
+        body={"identity_type": body.identity_type},
+        after={"status": user.status},
+    )
     return schema.Created(id=user.id)
 
 
@@ -290,6 +293,7 @@ async def status(
     if user.status == body.status:
         raise HTTPException(409, "用户状态已变化，请刷新列表")
     info = await service.management_for_update(session, user_id, admin.id)
+    old_status = user.status
     user.status = body.status
     info.disabled_reason = body.reason
     info.disabled_at = china_now() if body.status == "disabled" else None
@@ -303,6 +307,9 @@ async def status(
         user_id,
         "status",
         "停用用户" if body.status == "disabled" else "启用用户",
+        body={"status": body.status},
+        before={"status": old_status},
+        after={"status": user.status},
     )
 
 
@@ -320,9 +327,7 @@ async def reset(
     body: schema.Reset,
     request: Request,
     session: DBSession,
-    admin: Annotated[
-        AdminAccount, Depends(require_admin_permission("user.account.reset", "用户"))
-    ],
+    admin: Annotated[AdminAccount, Depends(require_admin_permission("user.account.reset", "用户"))],
 ) -> None:
     user = await service.account(session, user_id, lock=True)
     await change_password(session, user, body.password)

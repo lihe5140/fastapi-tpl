@@ -316,7 +316,7 @@ def check_prefix(db):
         assert set(current) == {"alembic_version", *(prefix + k for k in original)}
         for name, data in original.items():
             assert current[prefix + name][1] == data, name
-        if current["alembic_version"][1] == [("0003_menu_codes",)]:
+        if current["alembic_version"][1] == [("0004_operation_audit",)]:
             command(prefix, "alembic", "check")
 
     # 在隔离测试库模拟上一轮同名的 23 表基线和后续开发修订。
@@ -530,6 +530,8 @@ def drill(tmp):
             "assets.detail",
             "assets.update",
             "assets.delete",
+            "system.log.operation.detail",
+            "system.log.operation.payload",
         }
         from app.main import app
 
@@ -541,6 +543,10 @@ def drill(tmp):
             else:
                 expected = dict(resource)
                 if not resource["description"] and code in descriptions:
+                    expected["description"] = descriptions[code].description
+                    expected["updated_at"] = new_api[code]["updated_at"]
+                if code.startswith("system.config.log."):
+                    expected["name"] = resource["name"].replace("日志保留", "日志配置")
                     expected["description"] = descriptions[code].description
                     expected["updated_at"] = new_api[code]["updated_at"]
                 if code.startswith("user.account.") and resource["group_name"] == "客户端用户":

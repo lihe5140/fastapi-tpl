@@ -21,12 +21,13 @@ from app.modules.admin.system.auth.schemas import NewPassword
 from app.modules.admin.system.auth.service import revoke_admin_sessions
 from app.modules.admin.system.department import service as departments
 from app.modules.admin.system.department.models import Department
-from app.modules.admin.system.log.service import add_operation_log
+from app.modules.admin.system.log.service import add_operation_log, log_change
 from app.modules.admin.system.policy.changes import _bump_policy_revision, _notify_policy_change
 from app.modules.admin.system.policy.dependencies import require_admin_permission
 from app.modules.admin.system.policy.models import CasbinRule
 from app.modules.admin.system.policy.service import RoleScope, load_scope
 from app.modules.admin.system.role.models import AdminRole
+from app.modules.shared.log.sanitizer import pick
 
 router = APIRouter(prefix="/accounts")
 
@@ -176,6 +177,8 @@ async def save_account(
         if account_id is None:
             raise HTTPException(404, "账号不存在")
         account = await target(session, scope, account_id)
+    fields = {"email", "mobile", "status"}
+    before = {} if creating else pick(account, fields)
     if "email" in body.model_fields_set:
         account.email = body.email.strip().casefold() if body.email else None
     if "mobile" in body.model_fields_set:
@@ -233,19 +236,19 @@ async def save_account(
         if status_only
         else "update_admin_account"
     )
-    add_operation_log(
+    await log_change(
         session,
         request,
         actor,
         operation=operation,
         description=f"保存管理员 {account.username}",
-        params={
-            "account_id": account.id,
-            "status": account.status,
-            "previous_department_id": old_department,
-            "department_id": profile.department_id if profile else None,
-            "previous_roles": previous,
+        params={"account_id": account.id},
+        body=pick(body, fields | {"role_id", "department_id"}),
+        before={} if creating else {**before, "roles": previous, "department_id": old_department},
+        after={
+            **pick(account, fields),
             "roles": account_roles(scope, account.id),
+            "department_id": profile.department_id if profile else None,
         },
         response_status=201 if creating else 200,
     )
@@ -344,7 +347,11 @@ async def delete_account(
     profile = await session.scalar(
         select(AdminProfile).where(AdminProfile.admin_id == account.id).with_for_update()
     )
-    previous_department = profile.department_id if profile else None
+    before = {
+        "department_id": profile.department_id if profile else None,
+        "status": account.status,
+        "roles": account_roles(scope, account.id),
+    }
     if profile:
         profile.department_id = None
     account.deleted_at = china_now()
@@ -354,13 +361,15 @@ async def delete_account(
         delete(CasbinRule).where(CasbinRule.ptype == "g", CasbinRule.v0 == str(account.id))
     )
     await _bump_policy_revision(session)
-    add_operation_log(
+    await log_change(
         session,
         request,
         actor,
         operation="delete_admin_account",
         description=f"删除管理员 {account.username}",
-        params={"account_id": account.id, "previous_department_id": previous_department},
+        params={"account_id": account.id},
+        before=before,
+        after={"department_id": None, "status": account.status, "roles": []},
         response_status=204,
     )
     await session.commit()

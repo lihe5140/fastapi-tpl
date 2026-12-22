@@ -57,8 +57,7 @@ async def list_assets(
     status_code=201,
     summary="登记资产",
     description=(
-        "提交资产名称，可同时指定启用的部门、"
-        "分类及本人上传的私有附件。成功后返回新资产及其编号。"
+        "提交资产名称，可同时指定启用的部门、分类及本人上传的私有附件。成功后返回新资产及其编号。"
     ),
 )
 async def create_asset(
@@ -86,11 +85,22 @@ async def change_status(
     admin: Annotated[AdminAccount, Depends(require_admin_permission("assets.status", "资产登记"))],
 ) -> None:
     rows = await service.records(request, session, admin, body.ids)
+    before = {str(row.id): row.status for row in rows}
     for row in rows:
         row.status = body.status
         row.updated_by = admin.id
         row.updated_at = china_now()
-    service.audit(session, request, admin, "status", [row.id for row in rows], body.status)
+    await service.audit(
+        session,
+        request,
+        admin,
+        "status",
+        [row.id for row in rows],
+        body.status,
+        body={"ids": body.ids, "status": body.status},
+        before=before,
+        after={str(row.id): row.status for row in rows},
+    )
     await session.commit()
 
 
@@ -113,8 +123,7 @@ async def get_asset(
     "/{asset_id}",
     summary="编辑资产",
     description=(
-        "提交资产名称和需要调整的部门、分类或附件。"
-        "省略可选字段保留原值，传入 null 清除对应关联。"
+        "提交资产名称和需要调整的部门、分类或附件。省略可选字段保留原值，传入 null 清除对应关联。"
     ),
 )
 async def edit_asset(
@@ -133,8 +142,7 @@ async def edit_asset(
     status_code=204,
     summary="删除资产",
     description=(
-        "软删除可访问的资产并解除附件引用，保留文件本身。"
-        "资产不存在或超出访问范围时返回 404。"
+        "软删除可访问的资产并解除附件引用，保留文件本身。资产不存在或超出访问范围时返回 404。"
     ),
 )
 async def delete_asset(
@@ -147,5 +155,12 @@ async def delete_asset(
     row.deleted_at = china_now()
     row.updated_by = admin.id
     await service.bind(session, row, admin, None)
-    service.audit(session, request, admin, "delete", [asset_id])
+    await service.audit(
+        session,
+        request,
+        admin,
+        "delete",
+        [asset_id],
+        before=service.pick(row, service.AUDIT_FIELDS),
+    )
     await session.commit()

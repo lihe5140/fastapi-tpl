@@ -1101,6 +1101,65 @@ def main():
     )
     assert edited["category"] == "office" and edited["created_at"].endswith("+08:00")
     assert call("GET", path, token=root)["file_code"] == file_code
+    logs_url = prefix + "/logs/operation"
+    system_logs = call("GET", logs_url + "?account_type=system", token=root)["items"]
+    assert all(item["account_type"] == "system" for item in system_logs)
+    query = logs_url + f"?module=asset&business_id={row['id']}"
+    entry = call("GET", query, token=root)["items"][0]
+    assert entry["request_id"] and "request_body" not in entry and "changes" not in entry
+    detail_url = logs_url + f"/{entry['id']}"
+    assert call("GET", logs_url + "?request_id=" + entry["request_id"], token=root)["items"] == [
+        entry
+    ]
+    detail = call("GET", detail_url, token=root)
+    assert "user_agent" not in entry and "user_agent" in detail
+    assert {k: detail[k] for k in entry} == entry
+    payload_url = detail_url + "/payload"
+    audit_data = call("GET", payload_url, token=root)
+    assert audit_data["request_body"] == {"name": "修改", "category": "office"}
+    assert audit_data["changes"]["before"]["name"] == "测试资产"
+    assert audit_data["changes"]["after"]["name"] == "修改"
+    assert file_code not in str(audit_data)
+    call("GET", logs_url + "/999999999", token=root, status=404)
+    for actions in [["view"], ["view", "detail"], ["view", "payload"]]:
+        call(
+            "PATCH",
+            role_path,
+            token=root,
+            data={"permissions": [{"menu_code": "logs.operation", "actions": actions}]},
+        )
+        assert call("GET", query, token=token)["items"][0] == entry
+        call("GET", detail_url, token=token, status=200 if len(actions) > 1 else 403)
+        call("GET", payload_url, token=token, status=200 if "payload" in actions else 403)
+    call(
+        "PATCH",
+        role_path,
+        token=root,
+        data={"permissions": [{"menu_code": "assets", "actions": ["view"]}]},
+    )
+    settings_url = prefix + "/settings/groups/log"
+    revision = call("GET", settings_url, token=root)["revision"]
+    for capture_body, capture_changes in [(False, True), (True, False), (False, False)]:
+        revision = call(
+            "PUT",
+            settings_url,
+            token=root,
+            data={
+                "revision": revision,
+                "values": {"record_body": capture_body, "record_changes": capture_changes},
+            },
+        )["revision"]
+        name = f"审计开关{capture_body}{capture_changes}"
+        call("PUT", path, token=root, data={"name": name})
+        current = call("GET", query, token=root)["items"][0]
+        saved = call("GET", logs_url + f"/{current['id']}/payload", token=root)
+        assert (
+            bool(saved["request_body"]) == capture_body
+            and bool(saved["changes"]) == capture_changes
+        )
+        assert call("GET", payload_url, token=root) == audit_data
+    call("POST", settings_url + "/reset", token=root, data={"revision": revision})
+    call("PUT", path, token=root, data={"name": "修改"})
     call("DELETE", attachment, token=root, status=409)
     batch = assets + "/batch-status"
     data = {"status": "disabled", "ids": [row["id"]]}

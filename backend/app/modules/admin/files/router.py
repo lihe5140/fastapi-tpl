@@ -9,7 +9,7 @@ from app.core.time import china_now
 from app.database.dependencies import DBSession
 from app.infrastructure.storage.factory import resolve
 from app.modules.admin.system.account.models import AdminAccount
-from app.modules.admin.system.log.service import add_operation_log
+from app.modules.admin.system.log.service import log_change
 from app.modules.admin.system.policy.dependencies import require_admin_permission
 from app.modules.shared.files import service
 from app.modules.shared.files.models import FileReference, StoredFile
@@ -135,12 +135,14 @@ async def upload(
         "image" if ext in IMAGES else "document",
         owner_type="admin",
     ) as row:
-        add_operation_log(
+        await log_change(
             session,
             request,
             admin,
             module="files",
             operation="upload",
+            body={"size": row.size, "extension": row.extension, "category": row.category},
+            after={"status": row.status},
             description="上传文件",
             params={"code": row.file_code},
             response_status=201,
@@ -241,9 +243,10 @@ async def remove(
     row = await service.find(session, admin.id, code, lock=True, owner_type="admin")
     if await service.referenced(session, row):
         raise HTTPException(409, "文件仍在使用，请先解除业务引用")
+    old_status = row.status
     row.status = "deleted"
     row.deleted_at = china_now()
-    add_operation_log(
+    await log_change(
         session,
         request,
         admin,
@@ -251,6 +254,8 @@ async def remove(
         operation="delete",
         description="移入回收站",
         params={"code": code},
+        before={"status": old_status},
+        after={"status": row.status},
         response_status=204,
     )
     await session.commit()
@@ -271,9 +276,10 @@ async def restore(
     driver = resolve(request.app.state.settings, row.storage_name, row.storage_type)
     if not await run_in_threadpool(driver.exists, row.object_key):
         raise HTTPException(409, "原文件缺失，无法恢复")
+    old_status = row.status
     row.status = "active"
     row.deleted_at = None
-    add_operation_log(
+    await log_change(
         session,
         request,
         admin,
@@ -281,6 +287,8 @@ async def restore(
         operation="restore",
         description="恢复文件",
         params={"code": code},
+        before={"status": old_status},
+        after={"status": row.status},
     )
     await session.commit()
     return FileInfo.model_validate(row)

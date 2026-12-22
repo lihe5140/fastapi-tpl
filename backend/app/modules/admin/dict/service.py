@@ -4,8 +4,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.admin.system.account.models import AdminAccount
-from app.modules.admin.system.log.service import add_operation_log
+from app.modules.admin.system.log.service import log_change
 from app.modules.shared.dict.models import DictItem, DictType
+from app.modules.shared.log.sanitizer import pick
 
 
 async def parent(session: AsyncSession, type_id: int, *, lock: bool = True) -> DictType:
@@ -35,12 +36,26 @@ def normalize(value: str | int, group: DictType) -> str:
     return str(value)
 
 
+AUDIT_FIELDS = {
+    "code",
+    "name",
+    "label",
+    "value_type",
+    "dict_type_id",
+    "is_default",
+    "sort_order",
+    "status",
+}
+
+
 async def persist(
     session: AsyncSession,
     request: Request,
     admin: AdminAccount,
     row: DictType | DictItem,
     action: str,
+    body: dict | None = None,
+    before: dict | None = None,
 ) -> None:
     kind = "字典项" if isinstance(row, DictItem) else "字典类型"
     verb = {"delete": "删除", "update": "修改", "create": "新增"}[action]
@@ -67,11 +82,14 @@ async def persist(
         session.add(row)
     try:
         await session.flush()
-        add_operation_log(
+        await log_change(
             session,
             request,
             admin,
             module="system_dict",
+            body=body,
+            before=pick(row, AUDIT_FIELDS) if action == "delete" else before,
+            after=pick(row, AUDIT_FIELDS) if action != "delete" else None,
             operation=action,
             description=verb + kind,
             params={

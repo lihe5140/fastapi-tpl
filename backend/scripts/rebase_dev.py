@@ -21,7 +21,28 @@ def rebase(connection: Connection, apply: bool) -> None:
     inspector = inspect(connection)
     if not inspector.has_table("alembic_version"):
         raise RuntimeError("未找到迁移记录。空库请使用 ./run.sh init。")
-    context = MigrationContext.configure(connection, opts={"compare_server_default": True})
+
+    # 旧链只对齐到 0001，操作审计列及索引由 0004 添加。
+    def include_object(obj, name, kind, reflected, compare_to):
+        return not (
+            not reflected
+            and compare_to is None
+            and kind in {"column", "index"}
+            and obj.table.name == table_name("sys_operation_log")
+            and name
+            in {
+                "business_id",
+                "request_id",
+                "request_body",
+                "changes",
+                "ix_operation_module_business",
+                "ix_operation_request_id",
+            }
+        )
+
+    context = MigrationContext.configure(
+        connection, opts={"compare_server_default": True, "include_object": include_object}
+    )
     heads = context.get_current_heads()
     if len(heads) != 1 or heads[0] not in SOURCES | {TARGET}:
         raise RuntimeError(f"不支持的开发库版本 {heads}，请先核对旧迁移链。")

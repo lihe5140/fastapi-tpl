@@ -2,7 +2,7 @@
 
 单机部署可以使用 [Docker Compose](compose.md)。下文保留手动部署和历史开发库升级流程。
 
-初始迁移 `0001_initial` 直接建立 24 张业务表。当前模板头为 `0003_menu_codes`，已在初始基线的库可直接执行[资产示例升级](#资产示例升级)。迁移冻结表结构，初始菜单、角色及授权由初始化流程写入。开发空库在 `backend/` 执行 `./run.sh init`。已有数据请先阅读[已有开发库](#已有开发库)。
+初始迁移 `0001_initial` 直接建立 24 张业务表。当前模板头为 `0004_operation_audit`，已在初始基线的库可直接执行[资产示例升级](#资产示例升级)。迁移冻结表结构，初始菜单、角色及授权由初始化流程写入。开发空库在 `backend/` 执行 `./run.sh init`。已有数据请先阅读[已有开发库](#已有开发库)。
 
 部署前核对[系统配置](system_config.md)、[字典](data_dictionary.md)、[邮件密钥](mail.md#部署)、[文件存储](file_management.md)、[部门归属](department_management.md)和[客户端会话](client_users.md)。自定义脚本的导入路径见[模块映射与检查命令](backend_module_refactor.md#44-后续调整的实际命令)。
 
@@ -115,7 +115,15 @@ uv run --no-sync alembic check
 ./run.sh check-resources
 ```
 
-预期唯一版本为 `0003_menu_codes`。核对下节列出的新增权限。结构不符时先排查实际差异。MySQL DDL 可能已提交，回退应恢复匹配的备份、配置及旧代码。`alembic downgrade base` 会删除全部业务表，仅可在一次性测试库使用。
+预期唯一版本为 `0004_operation_audit`。核对下节列出的新增权限。结构不符时先排查实际差异。MySQL DDL 可能已提交，回退应恢复匹配的备份、配置及旧代码。`alembic downgrade base` 会删除全部业务表，仅可在一次性测试库使用。
+
+## 操作审计升级
+
+从上一开发提交升级时，先备份数据库并暂停写入。在 backend 运行 `./run.sh upgrade`，确认迁移至 [0004_operation_audit](../backend/migrations/versions/0004_operation_audit.py)。该修订给操作日志表添加 4 个可空字段和 2 个索引，沿用现有表前缀。大表请提前评估建索引时间。旧日志不回填，已有摘要仅在读取时过滤，旧库与备份仍需严格控制访问。
+
+运行 `./run.sh check-resources`。从上一提交的完整基线应新增 2 条权限、更新 3 条日志配置说明，无退役或撤权。确认后执行 `./run.sh sync-resources`，再次检查应为 95 项且零差异。默认自动同步的开发库可能已完成同步。按需授权[日志详情与载荷](system_config.md#操作日志采集)。已有调用方应改用详情接口读取 user_agent 和 error_message，避免依赖旧摘要中展开的表单值。
+
+回退前导出需要保留的审计证据。降级到 `0003_menu_codes` 会删除新增列、索引及其中的载荷。数据库降级不会清理新增的权限和配置，完整回退请恢复匹配的数据库备份与旧代码，再核对权限资源。
 
 ## 菜单编码升级
 
@@ -130,7 +138,7 @@ uv run --no-sync alembic check
 ./run.sh check-resources
 ```
 
-[0003_menu_codes](../backend/migrations/versions/0003_menu_codes.py) 按固定旧编码和菜单类型匹配。保留菜单 ID、父子关系、企业自定义路径和名称，跳过缺失或类型不同的项。仅变更匹配的菜单编码和 Casbin 精确菜单资源 `/__menu__/{code}`，有变化时递增一次策略版本。已有 API 路径、权限编码、角色关系、通配菜单授权不变。两次资源检查均应为 93 项且零差异。已有第三方角色授权客户端须同步更新 menu_code。
+[0003_menu_codes](../backend/migrations/versions/0003_menu_codes.py) 按固定旧编码和菜单类型匹配。保留菜单 ID、父子关系、企业自定义路径和名称，跳过缺失或类型不同的项。仅变更匹配的菜单编码和 Casbin 精确菜单资源 `/__menu__/{code}`，有变化时递增一次策略版本。已有 API 路径、权限编码、角色关系、通配菜单授权不变。单独升级菜单编码时权限资源无变化，升级至当前头还需执行[操作审计升级](#操作审计升级)。已有第三方角色授权客户端须同步更新 menu_code。
 
 | 原编码 | 新编码 |
 | --- | --- |

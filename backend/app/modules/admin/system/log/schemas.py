@@ -1,8 +1,9 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.core.pagination import PageResult
+from app.modules.shared.log.sanitizer import summary
 
 
 class LoginLogResponse(BaseModel):
@@ -33,14 +34,25 @@ class OperationLogResponse(BaseModel):
     description: str | None
     request_method: str
     request_path: str
+    request_id: str | None = Field(description="请求追踪 ID")
+    business_id: str | None = Field(description="业务对象标识")
+    _summary = field_validator("request_params", mode="before")(summary)
     request_params: dict | None
     response_status: int
     ip: str | None
-    user_agent: str | None
     duration_ms: int
     result: str
-    error_message: str | None
     created_at: datetime
+
+
+class OperationDetail(OperationLogResponse):
+    user_agent: str | None = Field(description="客户端标识")
+    error_message: str | None = Field(description="操作失败说明")
+
+
+class OperationPayload(BaseModel):
+    request_body: dict | None = Field(description="白名单内的脱敏请求载荷")
+    changes: dict | None = Field(description="脱敏后的字段变更前后值")
 
 
 class LoginLogPage(PageResult[LoginLogResponse]):

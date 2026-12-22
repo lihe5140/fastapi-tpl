@@ -8,11 +8,12 @@ from app.core.config import Settings
 from app.core.time import china_now
 from app.infrastructure.storage.factory import instances
 from app.modules.admin.system.account.models import AdminAccount
-from app.modules.admin.system.log.service import add_operation_log
+from app.modules.admin.system.log.service import log_change
 from app.modules.shared.config.models import ConfigHistory, ConfigRevision, ConfigValue
 from app.modules.shared.config.registry import MAIL, Group
 from app.modules.shared.config.schemas import GroupDetail, Revision, SaveGroup
 from app.modules.shared.config.service import effective, overrides
+from app.modules.shared.log.sanitizer import pick
 from app.modules.shared.mail.config import SECRET, prepare
 
 
@@ -146,11 +147,43 @@ async def save(
             operator_name=admin.username,
         )
     )
-    add_operation_log(
+    safe_fields = {
+        k
+        for k in changed
+        if k
+        in {
+            "footer_enabled",
+            "registration_enabled",
+            "admin_creation_enabled",
+            "record_body",
+            "record_changes",
+            "body_limit_kb",
+            "changes_limit_kb",
+            "login_retention_days",
+            "operation_retention_days",
+            "enabled",
+            "batch_limit",
+            "file_max_size_mb",
+            "image_max_size_mb",
+            "avatar_max_size_mb",
+            "formats",
+            "image_quality",
+            "file_temp_retention_hours",
+            "file_recycle_retention_days",
+            "login_rate_limit",
+            "login_rate_window_seconds",
+            "admin_login_max_failures",
+            "admin_login_lock_minutes",
+        }
+    }
+    await log_change(
         session,
         request,
         admin,
         module="system_config",
+        body=pick(changes, safe_fields) if not reset else None,
+        before=pick(before, safe_fields),
+        after=pick(after, safe_fields),
         operation=f"config_{op}",
         description=("恢复默认" if reset else "更新") + group.label,
         params={"group": group.code, "revision": row.version, "fields": changed},

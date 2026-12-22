@@ -9,7 +9,7 @@ from app.core.errors import BusinessError
 from app.database.dependencies import DBSession
 from app.modules.admin.system.account.models import AdminAccount
 from app.modules.admin.system.auth.service import revoke_admin_sessions
-from app.modules.admin.system.log.service import add_operation_log
+from app.modules.admin.system.log.service import log_change
 from app.modules.admin.system.policy.changes import _bump_policy_revision, _notify_policy_change
 from app.modules.admin.system.policy.dependencies import require_admin_permission
 from app.modules.admin.system.policy.models import CasbinRule
@@ -20,7 +20,9 @@ from app.modules.admin.system.policy.schemas import (
 from app.modules.admin.system.policy.service import GrantCatalog, RoleScope, load_scope
 from app.modules.admin.system.role.models import AdminRole
 from app.modules.admin.system.role.schemas import RoleCreate, RoleOption, RoleResponse, RoleUpdate
+from app.modules.shared.log.sanitizer import pick
 
+AUDIT_FIELDS = {"status", "code", "name"}
 router = APIRouter()
 
 
@@ -54,8 +56,7 @@ async def role_options(
     "/role-permission-tree",
     summary="配置角色菜单和操作权限",
     description=(
-        "返回角色授权编辑所需的菜单树、可选操作和权限依赖。"
-        "此接口仅读取选项，授权随角色保存。"
+        "返回角色授权编辑所需的菜单树、可选操作和权限依赖。此接口仅读取选项，授权随角色保存。"
     ),
 )
 async def permission_tree(
@@ -112,8 +113,7 @@ async def list_roles(
     "/roles/{role_id}",
     summary="查询管理员角色详情",
     description=(
-        "返回角色资料、成员数和可管理状态。"
-        "仅对当前管理员可管理的普通角色返回已选菜单和操作。"
+        "返回角色资料、成员数和可管理状态。仅对当前管理员可管理的普通角色返回已选菜单和操作。"
     ),
 )
 async def get_role(
@@ -143,6 +143,7 @@ async def save_role(
     role_id: int | None = None,
 ) -> RoleResponse:
     scope = await load_scope(session, admin.id, lock=True)
+    before: dict = {}
     creating = isinstance(body, RoleCreate)
     if isinstance(body, RoleCreate):
         if body.code in scope.roles or body.code == "super_admin":
@@ -156,6 +157,7 @@ async def save_role(
         if not existing:
             raise HTTPException(404, "角色不存在")
         role = existing
+        before = pick(role, AUDIT_FIELDS)
         if not role_response(role, scope).manageable:
             raise HTTPException(403, "无法修改该角色")
         if role.code == "super_admin" and (
@@ -177,12 +179,16 @@ async def save_role(
                 for account in accounts:
                     await revoke_admin_sessions(session, account)
     scope.require(request, "system.role.create" if creating else "system.role.update")
+    after = pick(role, AUDIT_FIELDS)
     if creating or body.permissions is not None:
         if body.permissions is not None:
             scope.require(request, "system.role.grant")
         catalog = await GrantCatalog.load(session, request, lock=True)
         previous = scope.rules[role.code]
         rules = catalog.resolve(body.permissions or [], previous, scope)
+        if not creating:
+            before["permissions"] = [item.model_dump() for item in catalog.selected(previous)]
+        after["permissions"] = [item.model_dump() for item in catalog.selected(rules)]
         await session.execute(
             delete(CasbinRule).where(CasbinRule.ptype == "p", CasbinRule.v0 == role.code)
         )
@@ -190,13 +196,16 @@ async def save_role(
             CasbinRule(ptype="p", v0=role.code, v1=path, v2=method)
             for path, method in sorted(rules)
         )
-    add_operation_log(
+    await log_change(
         session,
         request,
         admin,
         operation="create_role" if creating else "update_role",
         description=f"保存角色 {role.code}",
-        params={"role_code": role.code, **body.model_dump(exclude_unset=True)},
+        params={"role_code": role.code},
+        body=pick(body, AUDIT_FIELDS | {"permissions"}),
+        before=before,
+        after=after,
         response_status=201 if creating else 200,
     )
     try:
@@ -276,13 +285,15 @@ async def delete_role(
     )
     await session.delete(role)
     await _bump_policy_revision(session)
-    add_operation_log(
+    await log_change(
         session,
         request,
         admin,
         operation="delete_role",
         description=f"删除角色 {role.code}",
         params={"role_id": role_id},
+        business_id=role.code,
+        before=pick(role, AUDIT_FIELDS),
         response_status=204,
     )
     await session.commit()

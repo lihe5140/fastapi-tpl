@@ -5,7 +5,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.admin.system.account.models import AdminAccount
-from app.modules.admin.system.log.service import add_operation_log
+from app.modules.admin.system.log.service import log_change
 from app.modules.admin.user.account import schemas as schema
 from app.modules.admin.user.account.models import UserManagement
 from app.modules.shared.user.account import avatar
@@ -131,12 +131,19 @@ async def audit(
     operation: str,
     description: str,
     status: int = 204,
+    *,
+    body: dict | None = None,
+    before: dict | None = None,
+    after: dict | None = None,
 ) -> None:
-    add_operation_log(
+    await log_change(
         session,
         request,
         admin,
         module="user_management",
+        body=body,
+        before=before,
+        after=after,
         operation=operation,
         description=description,
         params={"user_id": uid},

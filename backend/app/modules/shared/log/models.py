@@ -42,6 +42,8 @@ class OperationLog(Base):
     __table_args__ = (
         Index("ix_sys_operation_account_created", "account_type", "account_id", "created_at"),
         Index("ix_sys_operation_created_at", "created_at"),
+        Index("ix_operation_request_id", "request_id"),
+        Index("ix_operation_module_business", "module", "business_id"),
         {"comment": "后台操作审计日志"},
     )
 
@@ -58,6 +60,12 @@ class OperationLog(Base):
     description: Mapped[str | None] = mapped_column(String(255), comment="操作说明")
     request_method: Mapped[str] = mapped_column(String(16), nullable=False, comment="HTTP 请求方法")
     request_path: Mapped[str] = mapped_column(String(512), nullable=False, comment="HTTP 请求路径")
+    request_id: Mapped[str | None] = mapped_column(String(64), comment="请求追踪 ID")
+    business_id: Mapped[str | None] = mapped_column(String(64), comment="业务对象标识")
+    request_body: Mapped[dict | None] = mapped_column(
+        JSON(none_as_null=True), comment="脱敏请求载荷"
+    )
+    changes: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), comment="脱敏字段变更")
     request_params: Mapped[dict | None] = mapped_column(JSON, comment="请求参数摘要")
     response_status: Mapped[int] = mapped_column(nullable=False, comment="HTTP 响应状态码")
     ip: Mapped[str | None] = mapped_column(String(45), comment="客户端 IP 地址")

@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.time import china_now
 from app.modules.shared.log.models import LoginLog, OperationLog
+from app.modules.shared.log.sanitizer import IDENTIFIERS, summary
 
 
 def add_login_log(
@@ -47,26 +48,31 @@ def add_operation_log(
     description: str,
     params: dict | None = None,
     response_status: int = 200,
-) -> None:
-    session.add(
-        OperationLog(
-            account_type=account_type,
-            account_id=account_id,
-            username=username,
-            module=module,
-            operation=operation,
-            description=description,
-            request_method=request.method,
-            request_path=request.url.path,
-            request_params=params,
-            response_status=response_status,
-            ip=request.client.host if request.client else None,
-            user_agent=request.headers.get("user-agent", "")[:512] or None,
-            duration_ms=round(
-                (time.perf_counter() - getattr(request.state, "started_at", time.perf_counter()))
-                * 1000
-            ),
-            result="success" if response_status < 400 else "failure",
-            created_at=china_now(),
-        )
+    business_id: str | int | None = None,
+) -> OperationLog:
+    params = summary(params)
+    if business_id is None and params:
+        business_id = next((params[k] for k in IDENTIFIERS if k in params), None)
+    row = OperationLog(
+        request_id=getattr(request.state, "request_id", None),
+        business_id=str(business_id)[:64] if business_id is not None else None,
+        account_type=account_type,
+        account_id=account_id,
+        username=username,
+        module=module,
+        operation=operation,
+        description=description,
+        request_method=request.method,
+        request_path=request.url.path,
+        request_params=params,
+        response_status=response_status,
+        ip=request.client.host if request.client else None,
+        user_agent=request.headers.get("user-agent", "")[:512] or None,
+        duration_ms=round(
+            (time.perf_counter() - getattr(request.state, "started_at", time.perf_counter())) * 1000
+        ),
+        result="success" if response_status < 400 else "failure",
+        created_at=china_now(),
     )
+    session.add(row)
+    return row

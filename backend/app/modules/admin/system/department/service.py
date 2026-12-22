@@ -13,8 +13,9 @@ from app.modules.admin.system.department.schemas import (
     DepartmentView,
     Status,
 )
-from app.modules.admin.system.log.service import add_operation_log
+from app.modules.admin.system.log.service import log_change
 from app.modules.admin.system.policy.service import load_scope
+from app.modules.shared.log.sanitizer import pick
 
 
 async def departments(session: AsyncSession, *, lock: bool = False) -> dict[int, Department]:
@@ -128,6 +129,8 @@ async def mutate(
         row = rows[department_id]
     else:
         row = Department(code="dept_" + uuid4().hex, status="active")
+    fields = {"code", "name", "sort_order", "parent_id", "leader_id", "status"}
+    before = {} if action == "create" else pick(row, fields)
     children = [d for d in rows.values() if d.parent_id == department_id] if department_id else []
     if body is None:
         if children:
@@ -166,11 +169,14 @@ async def mutate(
         if exc.orig and exc.orig.args[:1] == (1062,):
             raise HTTPException(409, "部门编码或同级名称已存在") from exc
         raise
-    add_operation_log(
+    await log_change(
         session,
         request,
         admin,
         module="department",
+        body=pick(body, fields),
+        before=before,
+        after=pick(row, fields) if body else None,
         operation=action,
         description={"create": "新增部门", "update": "修改部门", "delete": "删除部门"}[action]
         + row.name,

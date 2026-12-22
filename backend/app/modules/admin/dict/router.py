@@ -31,8 +31,7 @@ async def types(
     "/dict-types/{type_id}/items",
     summary="查询字典项",
     description=(
-        "按字典类型 ID 查询全部字典项，含停用项，"
-        "按排序值和 ID 排列。类型不存在时返回 404。"
+        "按字典类型 ID 查询全部字典项，含停用项，按排序值和 ID 排列。类型不存在时返回 404。"
     ),
 )
 async def items(
@@ -90,7 +89,9 @@ async def create_type(
     ],
 ) -> s.TypeRead:
     row = DictType(**body.model_dump())
-    await service.persist(session, request, admin, row, "create")
+    await service.persist(
+        session, request, admin, row, "create", service.pick(body, service.AUDIT_FIELDS)
+    )
     return s.TypeRead.model_validate(row)
 
 
@@ -109,9 +110,12 @@ async def update_type(
     ],
 ) -> s.TypeRead:
     row = await service.parent(session, type_id)
+    before = service.pick(row, service.AUDIT_FIELDS)
     for key, value in body.model_dump(exclude_unset=True).items():
         setattr(row, key, value)
-    await service.persist(session, request, admin, row, "update")
+    await service.persist(
+        session, request, admin, row, "update", service.pick(body, service.AUDIT_FIELDS), before
+    )
     return s.TypeRead.model_validate(row)
 
 
@@ -138,8 +142,7 @@ async def delete_type(
     summary="新增字典项",
     status_code=201,
     description=(
-        "在指定类型下添加选项，实际值必须符合字典值类型且在组内唯一。"
-        "设置新默认项会取消原默认项。"
+        "在指定类型下添加选项，实际值必须符合字典值类型且在组内唯一。设置新默认项会取消原默认项。"
     ),
 )
 async def create_item(
@@ -152,7 +155,9 @@ async def create_item(
 ) -> s.ItemRead:
     group = await service.parent(session, body.dict_type_id)
     row = DictItem(**body.model_dump(exclude={"value"}), value=service.normalize(body.value, group))
-    await service.persist(session, request, admin, row, "create")
+    await service.persist(
+        session, request, admin, row, "create", service.pick(body, service.AUDIT_FIELDS)
+    )
     return read_item(row, group)
 
 
@@ -171,9 +176,12 @@ async def update_item(
     ],
 ) -> s.ItemRead:
     group, row = await service.locked_item(session, item_id)
+    before = service.pick(row, service.AUDIT_FIELDS)
     for key, value in body.model_dump(exclude_unset=True).items():
         setattr(row, key, value)
-    await service.persist(session, request, admin, row, "update")
+    await service.persist(
+        session, request, admin, row, "update", service.pick(body, service.AUDIT_FIELDS), before
+    )
     return read_item(row, group)
 
 

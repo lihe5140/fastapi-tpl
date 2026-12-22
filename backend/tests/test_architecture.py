@@ -162,6 +162,6 @@ class ArchitectureTests(TestCase):
             },
         )
         self.assertEqual(set(schema["components"]["schemas"]["Basic"]["properties"]), PUBLIC_FIELDS)
-        self.assertEqual(len(schema["paths"]), 88)
-        self.assertEqual(sum(map(len, schema["paths"].values())), 116)
-        self.assertEqual(len(app.state.permission_resources), 93)
+        self.assertEqual(len(schema["paths"]), 90)
+        self.assertEqual(sum(map(len, schema["paths"].values())), 118)
+        self.assertEqual(len(app.state.permission_resources), 95)
