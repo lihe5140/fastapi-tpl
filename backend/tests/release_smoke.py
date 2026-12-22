@@ -465,10 +465,10 @@ def check_settings(root, token, role_path):
             },
             status=200 if enabled else 403,
         )
-    call("POST", user + "/reset", token=root, data={"revision": old["revision"]})
     app = "/api/v1/app"
     credentials = {"identifier": "config-reader@example.com", "password": "Config-test-only"}
     call("POST", app + "/auth/register", data={**credentials, "identity_type": "email"}, status=409)
+    call("POST", user + "/reset", token=root, data={"revision": old["revision"]})
     signed = call("POST", app + "/auth/login", data=credentials)
     assert (
         call("GET", prefix + "/logs/login?account_type=user", token=root)["items"][0]["username"]

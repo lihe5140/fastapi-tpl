@@ -4,7 +4,7 @@
 
 参阅[API 规范、生产检查与标准业务示例](docs/api_and_business.md)和[下一版本计划](docs/next_version_plan.md)。
 
-**当前开发版本为 `0.2.1`，尚未发布首个正式版本。** 已使用旧版开发库的项目，请先阅读[开发库切换说明](docs/deployment_and_upgrade.md#已有开发库)。
+**当前模板版本为 `0.3.0`，首版发布准备中。** 全新安装可使用下方 Compose 流程。已有开发库请先核对[开发库切换说明](docs/deployment_and_upgrade.md#已有开发库)和[客户端用户名升级说明](docs/deployment_and_upgrade.md#客户端用户名升级)。
 
 [变更记录](CHANGELOG.md) · [开发规范](docs/development_standards.md) · [部署、升级与恢复](docs/deployment_and_upgrade.md)
 
