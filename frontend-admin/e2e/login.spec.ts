@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/v1/public/settings', (route) =>
-    route.fulfill({ json: { system_name: '企业管理后台' } }),
+    route.fulfill({ json: { system_name: '管理后台' } }),
   );
   await page.route('**/api/v1/admin/auth/login', (route) =>
     route.fulfill({ json: { access_token: 'test', refresh_token: 'test' } }),
